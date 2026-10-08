@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  FAILURE_PERSIST_MS, holdTransientFailures,
   DEFAULT_STALL_BUDGET_MS, FAILURE_ALERT_THRESHOLD, STALL_BUDGET_MS,
   evaluateQueueHealth, stallBudgetMs, type QueueHealthInput
 } from '../server/utils/queueAlert'
@@ -146,5 +147,46 @@ describe('per-queue stall budgets (#426 — the domain divergence from the sourc
     expect(stallBudgetMs('some-future-queue')).toBe(DEFAULT_STALL_BUDGET_MS)
     const out = evaluateQueueHealth([q({ queue: 'some-future-queue', pending: 1, oldestPendingAgeMs: 3 * 60 * MIN })])
     expect(out.map(a => a.kind)).toEqual(['stalled'])
+  })
+})
+
+// Решение владельца 2026-10-08: разовый внешний сбой (Приорбанк отвечал таймаутом/`500`, портал не
+// ответил ночью) приносил пару «⚠️ / ✅» ровно через час. Опрос и запись в CRM объявляются, только
+// если падают ДВА ЧАСА ПОДРЯД; остальные очереди и виды тревог — как прежде.
+describe('holdTransientFailures — опрос и запись в CRM ждут два часа', () => {
+  const H = 60 * MIN
+  const failing = (queue: string) => ({ kind: 'failing' as const, queue, text: `очередь «${queue}»: 6 задач исчерпали все попытки за последний час` })
+
+  it('первый замер — тишина, но отсчёт пошёл', () => {
+    const r = holdTransientFailures([failing('bank-fetch-prior')], {}, 0)
+    expect(r.alerts).toEqual([])
+    expect(r.since).toEqual({ 'bank-fetch-prior': 0 })
+  })
+
+  it('замеренный всплеск (условие держится час) — тишина', () => {
+    const r = holdTransientFailures([failing('bank-fetch-prior')], { 'bank-fetch-prior': 0 }, H)
+    expect(r.alerts).toEqual([])
+  })
+
+  it('два часа подряд — тревога, и в ней сказано, сколько падает', () => {
+    for (const q of ['bank-fetch', 'bank-fetch-prior', 'crm-sync']) {
+      const r = holdTransientFailures([failing(q)], { [q]: 0 }, 2 * H)
+      expect(r.alerts.map(a => a.queue)).toEqual([q])
+      expect(r.alerts[0]!.text).toContain('падают подряд уже больше 2 ч')
+    }
+  })
+
+  it('один здоровый замер сбрасывает отсчёт — «подряд» значит подряд', () => {
+    const healthy = holdTransientFailures([], { 'crm-sync': 0 }, 90 * MIN)
+    expect(healthy.since).toEqual({})
+    const again = holdTransientFailures([failing('crm-sync')], healthy.since, 2 * H)
+    expect(again.alerts).toEqual([])
+  })
+
+  it('прочие очереди и прочие виды тревог — сразу, как раньше', () => {
+    const stalled = { kind: 'stalled' as const, queue: 'crm-sync', text: 'не разгребается' }
+    const r = holdTransientFailures([failing('b24-events'), stalled], {}, 0)
+    expect(r.alerts.map(a => `${a.kind}:${a.queue}`)).toEqual(['failing:b24-events', 'stalled:crm-sync'])
+    expect(FAILURE_PERSIST_MS['b24-events']).toBeUndefined()
   })
 })

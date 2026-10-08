@@ -107,6 +107,62 @@ export const FAILURE_ALERT_THRESHOLD = 3
  *  few jobs an hour, a fifteen-minute window can be empty even while everything is broken. */
 export const FAILURE_WINDOW_MS = 60 * 60 * 1000
 
+/**
+ * Сколько условие «падают» обязано ДЕРЖАТЬСЯ подряд, прежде чем стать тревогой, — по очередям.
+ * Нет в таблице ⇒ тревога сразу, как раньше.
+ *
+ * ⚠ Заведено по живому шуму (решение владельца 2026-10-08): за 7 октября на сервере клиента
+ * пришли три пары «⚠️ упало / ✅ перестало» ровно через час — `bank-fetch-prior` дважды (API
+ * Приорбанка отвечал таймаутом, обрывом и `500` на `GET /accounts`) и `crm-sync` в 3:05 (портал
+ * не ответил на REST вовремя). Все три — внешние сбои, прошедшие сами, а следующий опрос подбирает
+ * операции за то же окно. Тревога о том, что уже прошло, учит не читать канал.
+ *
+ * ⚠ Это ПОРОГ ДЛИТЕЛЬНОСТИ, а не порог числа: поднять `FAILURE_ALERT_THRESHOLD` значило бы
+ * ослепнуть на тихом портале, где за час и падать-то нечему. Здесь число прежнее, но сбой обязан
+ * не пройти за два часа — мёртвый токен или лёгший портал не проходят, поэтому их это ловит, просто
+ * позже. ⚠ Два часа — на САМО условие, а оно уже смотрит на час назад: замеренный всплеск
+ * держал его ровно час (тревога 17:05, «перестали» 18:05), и порог в час стоял бы впритык.
+ *
+ * ⚠ Состояние нужно, и оно в памяти крон-процесса (`failingSinceMs` у `DeliveryState`), а не в
+ * истории BullMQ: упавшие задачи опроса живут ровно час (`FETCH_JOB_RETENTION`), то есть
+ * «за два часа» из `failed` не посчитать вовсе. Рестарт процесса начинает отсчёт заново — сбой,
+ * который и после этого держится, объявится; цена — до двух лишних часов тишины.
+ */
+export const FAILURE_PERSIST_MS: Partial<Record<QueueName, number>> = {
+  [Q_FETCH]: 2 * 60 * 60 * 1000,
+  [Q_FETCH_PRIOR]: 2 * 60 * 60 * 1000,
+  [Q_CRM]: 2 * 60 * 60 * 1000
+}
+
+/**
+ * Придержать тревоги `failing`, пока условие не продержится `FAILURE_PERSIST_MS` подряд.
+ *
+ * `since` — когда для очереди условие стало истинным (с прошлых тиков). Очередь, у которой в этот
+ * раз тревоги `failing` нет, из `since` выпадает: «подряд» значит без единого здорового замера.
+ * Тревоги других видов и очередей вне таблицы проходят нетронутыми.
+ */
+export function holdTransientFailures(
+  alerts: QueueAlert[],
+  since: Record<string, number>,
+  nowMs: number
+): { alerts: QueueAlert[], since: Record<string, number> } {
+  const next: Record<string, number> = {}
+  const out: QueueAlert[] = []
+  for (const a of alerts) {
+    const persist = a.kind === 'failing' ? FAILURE_PERSIST_MS[a.queue as QueueName] : undefined
+    if (persist === undefined) {
+      out.push(a)
+      continue
+    }
+    const start = since[a.queue] ?? nowMs
+    next[a.queue] = start
+    if (nowMs - start >= persist) {
+      out.push({ ...a, text: `${a.text}; падают подряд уже больше ${humanAge(nowMs - start)}` })
+    }
+  }
+  return { alerts: out, since: next }
+}
+
 /** `bank-dead` — НЕ поломка конвейера, а мёртвые банковские подключения (#497 §3,
  *  `bankHealthAlert.ts`). Живёт в этом union потому, что доставку (один раз на эпизод, пол на
  *  переобъявление, «объявлено» = реально доставлено) уже умеет `planAlertDelivery`, и второй такой

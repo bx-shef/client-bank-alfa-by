@@ -57,6 +57,9 @@ export interface DeliveryState {
   announcedAtMs: Record<EpisodeKey, number>
   /** Episodes whose breakage was announced and whose recovery has not been reported yet. */
   awaitingRecovery: EpisodeKey[]
+  /** С какого момента у очереди держится условие «падают» (`holdTransientFailures`). Переносит его
+   *  тик, а не `markAnnounced`/`markRecovered` — те это поле не знают и не трогают. */
+  failingSinceMs?: Record<string, number>
 }
 
 export function emptyDeliveryState(): DeliveryState {
