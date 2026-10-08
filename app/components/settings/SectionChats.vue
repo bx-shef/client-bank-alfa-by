@@ -3,9 +3,9 @@ import { computed } from 'vue'
 import { useChatSettings } from '~/composables/useChatSettings'
 import type { OperationDirection } from '~/types/statement'
 
-// Раздел «Уведомления в чат» (#530): чат уведомлений, направления, чат ошибок.
+// Раздел «Уведомления в чат» (#530): чат уведомлений, чат расходов, направления, чат ошибок.
 
-const { settings, notifyOption, errorOption, chatFetcher } = useChatSettings()
+const { settings, notifyOption, errorOption, debitOption, chatFetcher } = useChatSettings()
 
 // Переключатели направлений — get/set поверх массива правил.
 function directionModel(d: OperationDirection) {
@@ -27,7 +27,7 @@ const notifyDebit = directionModel('debit')
   <div class="space-y-4">
     <B24FormField
       label="Чат для уведомлений"
-      description="Куда слать сообщения о новых операциях. Переключатели ниже решают, какие операции вообще переносятся в CRM."
+      description="Куда слать сообщения о новых операциях — о приходах, а если чат для расходов ниже не выбран, то и о расходах. Переключатели ниже решают, какие операции вообще переносятся в CRM."
     >
       <AsyncSearchSelect
         v-model="settings.chat.dialogId"
@@ -37,6 +37,23 @@ const notifyDebit = directionModel('debit')
         placeholder="Начните вводить название чата"
         data-testid="notify-chat"
         @update:selected-option="(o: any) => (settings.chat.title = o?.label as string | undefined)"
+      />
+    </B24FormField>
+
+    <!-- Отдельный чат расходов (решение владельца 2026-10-08). Необязательный: пустой значит
+         «расходы туда же, куда приходы», поэтому прежние настройки работают как раньше. -->
+    <B24FormField
+      label="Чат для расходов"
+      description="Необязательно. Если выбран, сообщения о расходах уходят сюда, а в чат выше — только о приходах. Не выбран — все сообщения в чат выше."
+    >
+      <AsyncSearchSelect
+        v-model="settings.debitChat.dialogId"
+        :fetcher="chatFetcher"
+        :selected-option="debitOption"
+        clearable
+        placeholder="Тот же чат, что для уведомлений"
+        data-testid="debit-chat"
+        @update:selected-option="(o: any) => (settings.debitChat.title = o?.label as string | undefined)"
       />
     </B24FormField>
 

@@ -4,6 +4,7 @@ import {
   defaultPortalSettings,
   defaultChatSettings,
   defaultRecognitionSettings,
+  notifyDialogFor,
   parsePortalSettings,
   serializePortalSettings
 } from '~/utils/settings'
@@ -23,7 +24,7 @@ describe('defaults', () => {
       dialogId: '', rules: { directions: ['credit', 'debit'], excludePurposePatterns: [], excludeCounterpartyAccounts: [] }
     })
     expect(defaultPortalSettings()).toEqual({
-      chat: defaultChatSettings(), errorChat: { dialogId: '' }, recognition: defaultRecognitionSettings(), allocation: {}, autoDistribute: false, autoEraseActivities: false
+      chat: defaultChatSettings(), errorChat: { dialogId: '' }, debitChat: { dialogId: '' }, recognition: defaultRecognitionSettings(), allocation: {}, autoDistribute: false, autoEraseActivities: false
     })
   })
 
@@ -56,6 +57,7 @@ describe('parsePortalSettings — defensive', () => {
         rules: { directions: ['credit', 'debit'] as OperationDirection[], excludePurposePatterns: ['возврат'], excludeCounterpartyAccounts: ['BY-TAX'] }
       },
       errorChat: { dialogId: 'chat77' },
+      debitChat: { dialogId: '' },
       recognition: {
         alphabet: 'latin' as const,
         matrices: [{ mask: 'СЧ-dddd', kind: 'invoice-number' as const, note: 'счёт' }],
@@ -73,6 +75,7 @@ describe('parsePortalSettings — defensive', () => {
     expect(parsePortalSettings('{"chat":{"dialogId":"chat7"}}')).toEqual({
       chat: { dialogId: 'chat7', rules: { directions: ['credit', 'debit'], excludePurposePatterns: [], excludeCounterpartyAccounts: [] } },
       errorChat: { dialogId: '' },
+      debitChat: { dialogId: '' },
       recognition: defaultRecognitionSettings(),
       allocation: {},
       autoDistribute: false,
@@ -305,5 +308,28 @@ describe('parsePortalSettings — recognition (§4)', () => {
     // the global prototype is untouched
     expect(({} as Record<string, unknown>).UF_X).toBeUndefined()
     expect(Object.prototype).not.toHaveProperty('UF_X')
+  })
+})
+
+// 2026-10-08: отдельный чат для расходов.
+describe('debitChat — отдельный чат расходов', () => {
+  it('по умолчанию не выбран, старый блоб без поля читается пустым', () => {
+    expect(defaultPortalSettings().debitChat).toEqual({ dialogId: '' })
+    expect(parsePortalSettings(JSON.stringify({ chat: { dialogId: 'chat1' } })).debitChat).toEqual({ dialogId: '' })
+  })
+
+  it('разбирается и переживает сериализацию, мусор → пусто', () => {
+    const s = parsePortalSettings(JSON.stringify({ debitChat: { dialogId: ' chat9 ', title: 'Расходы' } }))
+    expect(s.debitChat).toEqual({ dialogId: 'chat9', title: 'Расходы' })
+    expect(parsePortalSettings(serializePortalSettings(s)).debitChat).toEqual(s.debitChat)
+    expect(parsePortalSettings(JSON.stringify({ debitChat: { dialogId: 42 } })).debitChat).toEqual({ dialogId: '' })
+  })
+
+  it('notifyDialogFor: расход — в чат расходов, если выбран; иначе и всегда для прихода — общий', () => {
+    const both = { chat: { dialogId: 'c', rules: {} }, debitChat: { dialogId: 'd' } }
+    expect(notifyDialogFor('debit', both)).toBe('d')
+    expect(notifyDialogFor('credit', both)).toBe('c')
+    const noDebit = { chat: { dialogId: 'c', rules: {} }, debitChat: { dialogId: '' } }
+    expect(notifyDialogFor('debit', noDebit)).toBe('c')
   })
 })
