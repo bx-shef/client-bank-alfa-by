@@ -345,3 +345,42 @@ describe('воркеры: тревога, изоляция и эпизод (#466
     expect(text, 'ушёл общий фолбэк вместо своей фразы').toMatch(/воркеры снова на связи/)
   })
 })
+
+// 2026-10-08: отсчёт «падают подряд» обязан ПЕРЕЖИВАТЬ тик — иначе каждый тик был бы «первым», и
+// тревога по опросу/записи в CRM не пришла бы никогда, даже при мёртвом токене.
+describe('падения опроса придерживаются два часа — состояние едет между тиками', () => {
+  const failingPrior = { 'bank-fetch-prior': [MIN, 2 * MIN, 3 * MIN, 4 * MIN] }
+
+  it('первый тик молчит, тик через два часа — объявляет', async () => {
+    const first = deps({ failedAt: failingPrior })
+    const r1 = await runQueueHealthTick(emptyDeliveryState(), first.d)
+    expect(first.pushed).toEqual([])
+    expect(r1.state.failingSinceMs).toEqual({ 'bank-fetch-prior': T0 })
+
+    const T2 = T0 + 2 * 60 * MIN
+    const later = deps({
+      now: () => T2,
+      reader: {
+        pending: async () => [],
+        failed: async (name: string) => name === 'bank-fetch-prior'
+          ? [MIN, 2 * MIN, 3 * MIN].map(a => ({ finishedOn: T2 - a, failedReason: 'socket hang up' }))
+          : []
+      }
+    })
+    await runQueueHealthTick(r1.state, later.d)
+    expect(later.pushed.join('\n')).toContain('bank-fetch-prior')
+  })
+
+  it('упавший тик не обнуляет отсчёт', async () => {
+    const prev: DeliveryState = { ...emptyDeliveryState(), failingSinceMs: { 'crm-sync': T0 - MIN } }
+    // Отказ чтения очереди изолирован по очереди — роняем шаг записи вердикта, это уже «упавший тик».
+    const broken = deps({
+      record: () => {
+        throw new Error('boom')
+      }
+    })
+    const r = await runQueueHealthTick(prev, broken.d)
+    expect(r.failed).toBe(true)
+    expect(r.state.failingSinceMs).toEqual({ 'crm-sync': T0 - MIN })
+  })
+})

@@ -1,4 +1,4 @@
-import { evaluateQueueHealth } from './queueAlert'
+import { evaluateQueueHealth, holdTransientFailures } from './queueAlert'
 import { evaluateBankHealth, evaluateKeepAlivePulse } from './bankHealthAlert'
 import type { BankHealthRow } from '../../app/utils/bankHealthOverview'
 import type { KeepAlivePulse } from '../../app/utils/keepAlivePulse'
@@ -95,8 +95,17 @@ export async function runQueueHealthTick(
   deps: QueueHealthTickDeps
 ): Promise<QueueHealthTickResult> {
   let plan: ReturnType<typeof planAlertDelivery>
+  let failingSinceMs: Record<string, number>
   try {
-    const alerts = evaluateQueueHealth(await readQueueHealth(deps.reader, deps.now()), deps.now())
+    // Разовый внешний сбой (банк, портал), прошедший сам, тревогой не становится (2026-10-08):
+    // `failing` по опросу и записи в CRM придерживается, пока не продержится два часа подряд.
+    const held = holdTransientFailures(
+      evaluateQueueHealth(await readQueueHealth(deps.reader, deps.now()), deps.now()),
+      previous.failingSinceMs ?? {},
+      deps.now()
+    )
+    failingSinceMs = held.since
+    const alerts = held.alerts
     // Мёртвые банковские подключения — в тот же канал и тем же механизмом эпизодов. ИЗОЛИРОВАНО:
     // недоступная база не должна отменять проверку конвейера, которая уже отработала. Молчание
     // здесь честнее выдумки — состояние подключений мы в этот раз просто не знаем.
@@ -152,5 +161,5 @@ export async function runQueueHealthTick(
     }
   }
 
-  return { state, announced, recovered, failed: false }
+  return { state: { ...state, failingSinceMs }, announced, recovered, failed: false }
 }
