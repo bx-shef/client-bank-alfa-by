@@ -74,6 +74,8 @@ interface FakeOpts {
   triggerRowCreated?: boolean
   /** make writeActivity THROW on its first call only, then succeed (C2 double-fire regression). */
   writeActivityFailFirst?: boolean
+  /** Отдельный чат расходов (2026-10-08); по умолчанию не выбран. */
+  debitChat?: { dialogId: string }
 }
 
 /** Recording fake deps; fetchStatement/parseFile return the given batch. By default
@@ -93,8 +95,9 @@ function fakeDeps(opts: FakeOpts | StatementItem[] = {}): { deps: HandlerDeps, c
   const recognition: RecognitionSettings = o.recognition ?? { alphabet: 'cyrillic', matrices: [], configFields: {} }
   // null chat ⇒ getPortalSettings returns null (settings unavailable); else a full blob.
   const errorChat = o.errorChat ?? { dialogId: '' }
-  const settings: PortalSettings | null = chat === null ? null : { chat, errorChat, recognition, allocation: o.allocation ?? {}, autoDistribute: o.autoDistribute ?? false, autoEraseActivities: false }
-  const calls: Record<string, unknown[]> = { crm: [], activity: [], chat: [], del: [], save: [], find: [], findMy: [], activityNote: [], settings: [], recognized: [], resolve: [], resolvedLog: [], negStage: [], negStageSmart: [], allocLog: [], errChat: [], unresolvedChat: [], settingsChat: [], unmatchedNotify: [], unmatchedClaim: [], unmatchedSummary: [], allocApplied: [], allocApply: [], trigApply: [], trigEnqueue: [], activityFails: [], responsible: [], activityResponsible: [], ledger: [], trigHas: [], trigRec: [], opLog: [], registry: [], backfill: [], bind: [], regRetry: [], bindRetry: [], sysUser: [] }
+  const debitChat = o.debitChat ?? { dialogId: '' }
+  const settings: PortalSettings | null = chat === null ? null : { chat, errorChat, debitChat, recognition, allocation: o.allocation ?? {}, autoDistribute: o.autoDistribute ?? false, autoEraseActivities: false }
+  const calls: Record<string, unknown[]> = { crm: [], activity: [], chat: [], chatTo: [], del: [], save: [], find: [], findMy: [], activityNote: [], settings: [], recognized: [], resolve: [], resolvedLog: [], negStage: [], negStageSmart: [], allocLog: [], errChat: [], unresolvedChat: [], settingsChat: [], unmatchedNotify: [], unmatchedClaim: [], unmatchedSummary: [], allocApplied: [], allocApply: [], trigApply: [], trigEnqueue: [], activityFails: [], responsible: [], activityResponsible: [], ledger: [], trigHas: [], trigRec: [], opLog: [], registry: [], backfill: [], bind: [], regRetry: [], bindRetry: [], sysUser: [] }
   const negativeStage = o.negativeStage === undefined ? null : o.negativeStage
   const deps: HandlerDeps = {
     fetchStatement: async () => batch,
@@ -175,8 +178,9 @@ function fakeDeps(opts: FakeOpts | StatementItem[] = {}): { deps: HandlerDeps, c
     onOperation: (it, outcome, memberId) => {
       calls.opLog.push([it.docId, outcome.owner, outcome.recognized, outcome.activityId, memberId])
     },
-    notifyChat: async (it, _dialogId, memberId) => {
+    notifyChat: async (it, dialogId, memberId) => {
       calls.chat.push([it.docId, memberId])
+      calls.chatTo.push([it.docId, dialogId])
     },
     isTargetApplied: async (it, target, memberId, applyOpts) => {
       calls.allocApplied.push([it.docId, target.kind, target.id, memberId, applyOpts?.invoicePaidStageId])
@@ -600,6 +604,28 @@ describe('handleCrmSyncJob', () => {
     // All three CRM ops receive the portal memberId ('M').
     expect(calls.find).toEqual([['d1', 'M'], ['d2', 'M']])
     expect(calls.chat).toEqual([['d1', 'M'], ['d2', 'M']])
+  })
+
+  // Решение владельца 2026-10-08: приходы и расходы — в разные чаты. Чат расходов необязателен.
+  it('расход уходит в чат расходов, приход — в общий', async () => {
+    const { deps, calls } = fakeDeps({ debitChat: { dialogId: 'chat-debit' } })
+    await handleCrmSyncJob(job([item('d1', 'credit'), item('d2', 'debit')]), deps)
+    expect(calls.chatTo).toEqual([['d1', 'chat1'], ['d2', 'chat-debit']])
+  })
+
+  it('чат расходов не выбран — всё в общий чат, как раньше', async () => {
+    const { deps, calls } = fakeDeps()
+    await handleCrmSyncJob(job([item('d1', 'credit'), item('d2', 'debit')]), deps)
+    expect(calls.chatTo).toEqual([['d1', 'chat1'], ['d2', 'chat1']])
+  })
+
+  it('общий чат не выбран, чат расходов выбран — объявляются только расходы', async () => {
+    const { deps, calls } = fakeDeps({
+      chat: { dialogId: '', rules: { directions: ['credit', 'debit'] as OperationDirection[] } },
+      debitChat: { dialogId: 'chat-debit' }
+    })
+    await handleCrmSyncJob(job([item('d1', 'credit'), item('d2', 'debit')]), deps)
+    expect(calls.chatTo).toEqual([['d2', 'chat-debit']])
   })
 
   it('is idempotent across job redelivery (round-trip through the B24 marker)', async () => {

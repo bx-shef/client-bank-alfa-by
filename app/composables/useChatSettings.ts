@@ -47,6 +47,7 @@ function create() {
   // before the menu is opened. Resolved from the recent-chats list on load.
   const notifyOption = ref<ChatOption | undefined>()
   const errorOption = ref<ChatOption | undefined>()
+  const debitOption = ref<ChatOption | undefined>()
 
   // Clear the "Сохранено ✓" indicator as soon as the user edits again (explicit-save UX):
   // otherwise the green "saved" would linger next to unsaved changes. One-way flag clear —
@@ -100,7 +101,7 @@ function create() {
    *  about is still the configured one. `load()` re-runs on the cross-instance pull, so a
    *  slow lookup from the previous run could otherwise paste the OLD chat's name onto the
    *  NEW chat's id — and that wrong name would be saved into app.option on the next Save. */
-  async function adoptTitle(key: 'chat' | 'errorChat', target: Ref<ChatOption | undefined>): Promise<void> {
+  async function adoptTitle(key: 'chat' | 'errorChat' | 'debitChat', target: Ref<ChatOption | undefined>): Promise<void> {
     const dialogId = settings[key].dialogId
     if (!dialogId || target.value) return
     const opt = await resolveOption(dialogId)
@@ -136,13 +137,15 @@ function create() {
       } catch { /* leave recent empty → id fallback */ }
       notifyOption.value = seedOption(settings.chat.dialogId, settings.chat.title, recent)
       errorOption.value = seedOption(settings.errorChat.dialogId, settings.errorChat.title, recent)
+      debitOption.value = seedOption(settings.debitChat.dialogId, settings.debitChat.title, recent)
       // Names still unknown → ask the portal. In PARALLEL: they are independent, and
       // serialized they would hold the form on «Загрузка настроек…» for both round-trips.
       // Cache the title back into the settings so the next open is free — the same field
       // the picker writes when a chat is chosen by hand.
       await Promise.all([
         adoptTitle('chat', notifyOption),
-        adoptTitle('errorChat', errorOption)
+        adoptTitle('errorChat', errorOption),
+        adoptTitle('debitChat', debitOption)
       ])
     } catch (e) {
       loadFailed.value = true
@@ -179,5 +182,5 @@ function create() {
     }
   }
 
-  return { settings, enabled, loading, saving, savedOk, loaded, loadFailed, error, notifyOption, errorOption, chatFetcher, load, save }
+  return { settings, enabled, loading, saving, savedOk, loaded, loadFailed, error, notifyOption, errorOption, debitOption, chatFetcher, load, save }
 }

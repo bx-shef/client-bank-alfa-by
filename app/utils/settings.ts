@@ -115,6 +115,13 @@ export interface PortalSettings {
   /** Error chat — where the app reports processing failures (separate from the
    *  notification chat; см. PROCESSING.md §5, чат ошибок а не пользователь). */
   errorChat: ChatTarget
+  /**
+   * Отдельный чат для РАСХОДОВ (решение владельца 2026-10-08: «разделить приходы и расходы по
+   * разным чатам»). Пусто ⇒ расходы идут в общий чат `chat`, как раньше, — поэтому порталы,
+   * настроенные до появления поля, не меняются никак. Правила (направления, исключения) остаются
+   * ОДНИ, в `chat.rules`: это гейт загрузки, а не свойство чата (#44).
+   */
+  debitChat: ChatTarget
   /** Payment-purpose recognition (matrices + alphabet + config-field map, §4). */
   recognition: RecognitionSettings
   /** Allocation-mutation config (target stages/triggers, §2/§4). */
@@ -149,7 +156,7 @@ export function defaultRecognitionSettings(): RecognitionSettings {
 }
 
 export function defaultPortalSettings(): PortalSettings {
-  return { chat: defaultChatSettings(), errorChat: { dialogId: '' }, recognition: defaultRecognitionSettings(), allocation: {}, autoDistribute: false, autoEraseActivities: false }
+  return { chat: defaultChatSettings(), errorChat: { dialogId: '' }, debitChat: { dialogId: '' }, recognition: defaultRecognitionSettings(), allocation: {}, autoDistribute: false, autoEraseActivities: false }
 }
 
 /** Normalise the allocation-mutation config: keep only a non-blank, length-clamped
@@ -263,6 +270,7 @@ export function parsePortalSettings(raw: string | null | undefined): PortalSetti
   const chatRaw = (obj.chat ?? {}) as Record<string, unknown>
   const rulesRaw = (chatRaw.rules ?? {}) as Record<string, unknown>
   const errorRaw = (obj.errorChat ?? {}) as Record<string, unknown>
+  const debitRaw = (obj.debitChat ?? {}) as Record<string, unknown>
   return {
     chat: withTitle(chatRaw.title, {
       dialogId: cleanDialogId(chatRaw.dialogId),
@@ -273,6 +281,7 @@ export function parsePortalSettings(raw: string | null | undefined): PortalSetti
       }
     }),
     errorChat: withTitle(errorRaw.title, { dialogId: cleanDialogId(errorRaw.dialogId) }),
+    debitChat: withTitle(debitRaw.title, { dialogId: cleanDialogId(debitRaw.dialogId) }),
     recognition: cleanRecognition(obj.recognition),
     allocation: cleanAllocation(obj.allocation),
     // Only a literal `true` enables auto-distribution — any other value (missing,
@@ -296,6 +305,18 @@ function cleanDialogId(v: unknown): string {
 function withTitle<T extends { dialogId: string }>(raw: unknown, target: T): T {
   const title = clampStr(raw, MAX_ITEM_LEN)
   return title && target.dialogId ? { ...target, title } : target
+}
+
+/**
+ * В какой чат объявлять операцию: расход — в отдельный чат расходов, если он выбран, иначе всё в
+ * общий. Пустая строка — объявлять некуда.
+ *
+ * ⚠ Отдельный чат есть только у РАСХОДОВ, общий остаётся чатом приходов и «всего остального»:
+ * так прежние настройки значат ровно то же, что раньше, и нового обязательного поля не появилось.
+ */
+export function notifyDialogFor(direction: OperationDirection, s: Pick<PortalSettings, 'chat' | 'debitChat'>): string {
+  if (direction === 'debit' && s.debitChat?.dialogId) return s.debitChat.dialogId
+  return s.chat?.dialogId ?? ''
 }
 
 /** Serialize settings to the JSON string stored in `app.option`. */

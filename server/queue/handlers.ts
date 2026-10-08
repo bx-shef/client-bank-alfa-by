@@ -14,7 +14,7 @@ import { landedCleanly } from '../../app/utils/opLogPolicy'
 import { amountVerdict, dedupKey, isDirectionEnabled, isExcludedOperation, shouldNotifyChat, splitByDirection } from '../../app/utils/statement'
 import { MAX_UNMATCHED_NOTICES, unmatchedClientNote, type UnmatchedSummary } from '../../app/utils/unmatchedNotice'
 import { makeProgramSample, type ProgramSample } from '../../app/utils/programFeedback'
-import type { PortalSettings } from '../../app/utils/settings'
+import { notifyDialogFor, type PortalSettings } from '../../app/utils/settings'
 import { recognizePurposeIntents, type RecognitionIntent } from '../../app/utils/recognitionIntent'
 import { isTriggerTarget, summarizeAllocation, type AllocationCandidate, type AllocationDecision } from '../../app/utils/allocation'
 import {
@@ -1158,8 +1158,10 @@ export async function handleCrmSyncJob(
     // chat — an UNMATCHED op written to my company is a problem case and was already reported to the
     // ERROR chat above (don't double-announce). notify sits after the write, so a redelivery can't
     // re-post (chat has no separate dedup yet); notifyChat swallows transport errors.
-    if (companyId && chat?.dialogId && shouldNotifyChat(item, chat.rules)) {
-      await deps.notifyChat(item, chat.dialogId, job.memberId)
+    // Расход уходит в отдельный чат расходов, если он выбран (2026-10-08), иначе — в общий.
+    const notifyDialog = settings ? notifyDialogFor(item.direction, settings) : ''
+    if (companyId && chat && notifyDialog && shouldNotifyChat(item, chat.rules)) {
+      await deps.notifyChat(item, notifyDialog, job.memberId)
       notified++
     }
     created++
