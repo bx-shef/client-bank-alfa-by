@@ -1,6 +1,6 @@
 # Деплой (фронтенд-лендинг + backend B24)
 
-> Last reviewed: 2026-09-30
+> Last reviewed: 2026-10-21
 
 Фронтенд — статика (`nuxt generate`), раздаётся nginx. Схема та же, что у соседнего
 `currency-converter`: **GHCR + Watchtower за общим nginx-proxy** (TLS — Let's Encrypt).
@@ -94,13 +94,13 @@ Watchtower.
 
 | Триггер | Что бежит |
 |---|---|
-| Pull request → `main` | `ci` (lint → test → typecheck → generate) + `docker-build` (matrix `runner`+`backend`, сборка обоих образов, **без** push) |
-| Push в `main` | `ci` → `deploy` (matrix: push `runner`→`…/client-bank-alfa-by`, `backend`→`…/client-bank-alfa-by-backend`) |
+| Pull request → `main` | `ci` (lint → test → typecheck → generate) + `visual` + `docker-build` (matrix `runner`+`backend`, сборка обоих образов, **без** push) |
+| Push в `main` | только `deploy` (проверки уже прошли на PR, bx-shef/toolsai#312) (matrix: push `runner`→`…/client-bank-alfa-by`, `backend`→`…/client-bank-alfa-by-backend`) |
 
 - Обе матрицы идут с `fail-fast: false`: сборка одного образа не должна отменять сборку
   другого — иначе диагностика падения на PR обрывается на первом же таргете.
 
-- `deploy` гейтится по зелёному `ci` (`needs: ci`) — красный CI не пускает образы в GHCR.
+- `deploy` не ждёт `ci`: проверки идут на PR (`ci` — required check), на push в `main` не повторяются.
 - Push в GHCR — встроенным `GITHUB_TOKEN` (`packages: write`), без отдельного секрета.
 - Watchtower на сервере опрашивает реестр (~5 мин) и подменяет контейнер на свежий `:latest`.
 - Ручной редеплой без code-commit — `workflow_dispatch` на `main` (перечитывает репо-переменные/секреты).
