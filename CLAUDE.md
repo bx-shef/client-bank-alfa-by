@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> Last reviewed: 2026-09-30
+> Last reviewed: 2026-10-21
 
 Приложение Bitrix24 для импорта выписки из клиент-банка: онлайн из Альфа-Банка
 Беларусь (портал может быть в любой стране) или ручной загрузкой любой стандартной
@@ -3414,7 +3414,7 @@ UI — в компонентах. Это та же раскладка, что в
   required-check настраиваются владельцем репо по [`docs/REPO_SETUP_CHECKLIST.md`](docs/REPO_SETUP_CHECKLIST.md).
 - `.github/workflows/ci.yml` — пайплайн `CI/CD`: job `ci` (lint → test → typecheck → generate),
   `docker-build` (валидирует сборку образа на каждом PR, без push) и `deploy` (push в GHCR на
-  `main`, gate по зелёному `ci`). Имя `ci` — то, что включается в required status checks ruleset'а.
+  `main`; проверки — только на PR, на push не повторяются). Имя `ci` — то, что включается в required status checks ruleset'а.
   Сторонние actions запинены на commit SHA (issue #2; SHA обновляет Dependabot по комментарию `# vX.Y.Z`).
 - `.github/dependabot.yml` — обновления `npm`, `github-actions` и `docker` (база `node` / `nginx-unprivileged`;
   major `node` игнорируется — 25+ убрал corepack).

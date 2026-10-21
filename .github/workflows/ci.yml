@@ -1,8 +1,9 @@
 name: CI/CD
 
 # Single pipeline so the deploy is gated on a green CI:
-#   PR   → ci + docker-build (validate the image builds, no registry push)
-#   main → ci → deploy (build + push to GHCR; Watchtower picks it up ~5 min)
+#   PR   → ci + visual + docker-build (validate the image builds, no registry push)
+#   main → deploy only (build + push to GHCR; Watchtower picks it up ~5 min).
+#          Checks are not repeated on push: the PR already ran them (bx-shef/toolsai#312).
 #
 # The job name `ci` is the required status check referenced by the `protect-main`
 # ruleset (see docs/REPO_SETUP_CHECKLIST.md).
@@ -23,7 +24,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   # Cancel only superseded PR runs; never abort an in-flight `main` deploy
   # mid-push to GHCR.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -40,6 +41,8 @@ env:
 jobs:
   ci:
     name: ci
+    # Only on PR / manual run: on push to main the same commit was already checked in its PR.
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     # The `nuxt` Vitest project boots a Nuxt runtime on top of lint/typecheck/generate.
     timeout-minutes: 20
@@ -81,6 +84,7 @@ jobs:
 
   visual:
     name: visual
+    if: github.event_name != 'push'
     # Визуальные регресс-тесты (#3): собранная статика × ключевые экраны × light/dark ×
     # mobile/desktop, сравнение с эталонами из tests/visual/__screenshots__.
     #
@@ -187,9 +191,7 @@ jobs:
 
   deploy:
     name: Build & Push to GHCR
-    needs: ci
-    # Gate the deploy on CI: a red CI blocks images from ever reaching GHCR /
-    # Watchtower. Only the main branch deploys (via a push or a manual
+    # No `needs: ci`: checks run on the PR (required `ci`), not again on push (bx-shef/toolsai#312). Only the main branch deploys (via a push or a manual
     # workflow_dispatch redeploy). Publishes two images:
     #   runner  → ghcr.io/<repo>          (nginx static landing + B24-iframe UI)
     #   backend → ghcr.io/<repo>-backend  (Nitro node: B24 webhooks + token store)
