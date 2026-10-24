@@ -12,7 +12,7 @@ import { DEFAULT_METRIKA_ID, resolveMetrikaId } from '~/utils/metrika'
 // не читается текст конфига, а вычисляется сам конфиг.
 
 interface LoadedConfig {
-  app: { head: { script: { innerHTML: string }[], noscript: { innerHTML: string }[] } }
+  app: { head: { script: { innerHTML?: string, src?: string }[], noscript?: unknown } }
   runtimeConfig: { public: Record<string, unknown> }
 }
 
@@ -38,7 +38,8 @@ async function loadClean(env: Record<string, string | undefined> = {}): Promise<
   return loadConfig({ ...unset, ...env })
 }
 
-const snippetIds = (c: LoadedConfig) => c.app.head.script.map(s => /ym\((\d+),'init'/.exec(s.innerHTML)?.[1])
+const inline = (c: LoadedConfig) => c.app.head.script.filter(s => s.innerHTML !== undefined)
+const snippetIds = (c: LoadedConfig) => inline(c).map(s => /ym\((\d+),'init'/.exec(s.innerHTML!)?.[1])
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -63,14 +64,17 @@ describe('сниппет Метрики в статике', () => {
   it('наш прод (переменные пусты) — наш счётчик', async () => {
     const c = await loadClean({ NUXT_PUBLIC_METRIKA_ID: '', NUXT_PUBLIC_LOCAL_MODE: '' })
     expect(snippetIds(c)).toEqual([DEFAULT_METRIKA_ID])
-    expect(c.app.head.noscript[0]!.innerHTML).toContain(`watch/${DEFAULT_METRIKA_ID}`)
+    // Счётчик — только после согласия на cookie: сниппет обёрнут, пикселя <noscript> нет
+    // (он считал бы без согласия), скрипт баннера стоит раньше сниппета.
+    expect(inline(c)[0]!.innerHTML).toMatch(/^BxConsent\.onAnalytics\(function\(\)\{/)
+    expect(c.app.head.noscript).toBeUndefined()
+    expect(c.app.head.script[0]!.src).toBe('/cookie-consent.js')
   })
 
   it('клон (LOCAL_MODE=1, счётчик не задан) — сниппета нет вовсе', async () => {
     for (const local of ['1', 'true', '"1"', ' yes ']) {
       const c = await loadClean({ NUXT_PUBLIC_METRIKA_ID: '', NUXT_PUBLIC_LOCAL_MODE: local })
-      expect(c.app.head.script, local).toEqual([])
-      expect(c.app.head.noscript, local).toEqual([])
+      expect(inline(c), local).toEqual([])
     }
   })
 
@@ -82,7 +86,7 @@ describe('сниппет Метрики в статике', () => {
   it('ноль — сниппета нет', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const c = await loadClean({ NUXT_PUBLIC_METRIKA_ID: '0' })
-    expect(c.app.head.script).toEqual([])
+    expect(inline(c)).toEqual([])
   })
 
   // Цели читают id из конфига, куда Nitro кладёт переменную через `destr`. Сниппет обязан видеть

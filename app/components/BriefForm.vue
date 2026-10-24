@@ -27,14 +27,41 @@ function onFrameMessage(e: MessageEvent) {
   reachGoal('brief_submit')
 }
 
-onMounted(() => window.addEventListener('message', onFrameMessage))
+// Загрузчик формы Б24 пишет метки визита (b24_crm_guest_*) — до согласия на cookie форма
+// грузится по кнопке: человек сам просит форму. SSR рисует кнопку — согласие знает только браузер.
+type Consent = { granted: () => boolean, onAnalytics: (fn: () => void) => void }
+const formShown = ref(false)
+function showForm() {
+  formShown.value = true
+}
+
+onMounted(() => {
+  window.addEventListener('message', onFrameMessage)
+  const consent = (window as Window & { BxConsent?: Consent }).BxConsent
+  if (!consent || consent.granted()) showForm()
+  else consent.onAnalytics(showForm)
+})
 onUnmounted(() => window.removeEventListener('message', onFrameMessage))
 </script>
 
 <template>
   <div class="overflow-hidden rounded-2xl border border-white/10 bg-black/30 backdrop-blur-sm">
+    <div
+      v-if="src && !formShown"
+      class="flex min-h-[400px] flex-col items-center justify-center gap-4 px-6 text-center"
+    >
+      <p class="max-w-[420px] text-sm text-white/70">
+        Форма работает на Битрикс24 и сохраняет в браузере метки визита.
+      </p>
+      <B24Button
+        color="air-primary"
+        size="lg"
+        label="Показать форму"
+        @click="showForm"
+      />
+    </div>
     <iframe
-      v-if="src"
+      v-else-if="src"
       :src="src"
       class="min-h-[760px] w-full border-0 rounded-2xl sm:min-h-[620px]"
       title="Форма заявки на установку"
