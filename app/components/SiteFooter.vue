@@ -60,6 +60,13 @@ const shaHref = computed(() => commitUrl(commitSha as string, repoUrl as string)
         rel="noopener noreferrer"
         class="hover:text-white hover:underline"
       >Политика конфиденциальности</a>
+      <button
+        type="button"
+        data-cookie-settings
+        class="hover:text-white hover:underline"
+      >
+        Настройки cookie
+      </button>
       <a
         :href="licensesUrl"
         target="_blank"

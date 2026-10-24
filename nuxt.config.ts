@@ -54,11 +54,14 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      // Инлайн-счётчик Метрики (см. metrikaSnippet выше) + noscript-пиксель.
-      script: metrikaId ? [{ innerHTML: metrikaSnippet }] : [],
-      noscript: metrikaId
-        ? [{ innerHTML: `<div><img src="https://mc.yandex.ru/watch/${metrikaId}" style="position:absolute;left:-9999px;" alt="" /></div>` }]
-        : []
+      // Инлайн-счётчик Метрики (см. metrikaSnippet выше) — только после согласия на cookie
+      // (Закон 99-З): public/cookie-consent.js — общий скрипт посадочных из bx-shef/Lp, правят там.
+      // Во фрейме и на служебных маршрутах баннера нет и счётчик не стартует (data-exclude —
+      // тот же SERVICE_ROUTES). Пиксель <noscript> снят: он считал бы без согласия.
+      script: [
+        { 'src': '/cookie-consent.js', 'data-policy': 'https://offer.bx-shef.by/privacy', 'data-exclude': `^/(${serviceRoutePattern})(/|$)` },
+        ...(metrikaId ? [{ innerHTML: `BxConsent.onAnalytics(function(){${metrikaSnippet}})` }] : [])
+      ]
     }
   },
 
