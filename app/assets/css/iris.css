@@ -215,11 +215,6 @@
   --ui-color-bg-content-secondary: var(--tai-surface-2);
   /* Акцент: обводка фокуса (focus-visible:outline-…), активные значки. */
   --ui-color-accent-main-primary: var(--tai-accent);
-  /* Основная кнопка: сплошной запасной цвет (b24ui считает от него hover через
-     color-mix — градиент туда подставить нельзя), белый текст в обеих темах. */
-  --ui-color-design-filled-bg: #4B3CD0;
-  --ui-color-design-filled-stroke: transparent;
-  --ui-color-design-filled-content: #FFFFFF;
 }
 
 .iris-shell {
@@ -227,12 +222,17 @@
   color: var(--tai-text);
 }
 
-/* Сама заливка основной кнопки — перелив. `.style-filled` объявляет
-   --b24ui-background-gradient на самой кнопке, поэтому переопределяем там же
-   (специфичность двух классов выше одного). */
-.iris-shell .style-filled {
-  --b24ui-background-gradient: var(--tai-iris-fill);
-  --b24ui-background-gradient-hover: var(--tai-iris-fill);
-  --b24ui-background-gradient-active: var(--tai-iris-fill);
+/* Основная кнопка — ТОЛЬКО кнопки. B24Button рендерит `.ui-btn.--style-filled`
+   (а алерт/карточка — `.style-filled` без `ui-btn`), и `.--style-filled` читает
+   переменные заливки (design-filled) на самом элементе — поэтому переопределение здесь
+   не задевает заполненные алерты (они остаются в палитре b24ui).
+   Фон кнопки — `background-color` (`bg-(--ui-btn-background)`, замерено в
+   собранной странице), градиент кладём слоем `background-image` поверх:
+   сплошной #4B3CD0 остаётся запасным цветом, hover b24ui красит под слоем. */
+.iris-shell .ui-btn.--style-filled {
+  --ui-color-design-filled-bg: #4B3CD0;
+  --ui-color-design-filled-stroke: transparent;
+  --ui-color-design-filled-content: #FFFFFF;
+  background-image: var(--tai-iris-fill);
 }
-.iris-shell .style-filled:hover { filter: brightness(1.08); }
+.iris-shell .ui-btn.--style-filled:not(:disabled):hover { filter: brightness(1.08); }
