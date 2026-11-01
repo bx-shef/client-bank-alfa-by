@@ -4,6 +4,7 @@ import ArrowTopSIcon from '@bitrix24/b24icons-vue/outline/ArrowTopSIcon'
 import ArrowDownSIcon from '@bitrix24/b24icons-vue/outline/ArrowDownSIcon'
 import EmptyMessageIcon from '@bitrix24/b24icons-vue/outline/EmptyMessageIcon'
 import type { StatementItem } from '~/types/statement'
+import { crmLandingLabel, type ShownOperation } from '~/utils/recentOperations'
 import { makeProgramSample } from '~/utils/programFeedback'
 
 // Statement operations as a compact, scannable list (modelled on the Bitrix24 /
@@ -11,7 +12,7 @@ import { makeProgramSample } from '~/utils/programFeedback'
 // (↑ приход / ↓ расход), counterparty + purpose, the amount as the coloured
 // accent, and a row that expands to the operation's requisites.
 const props = defineProps<{
-  items: StatementItem[]
+  items: ShownOperation[]
   /** Сколько строк держать по высоте, даже если их пришло меньше (страница пагинации).
    *  Ноль/не задано — не резервировать. */
   reserveRows?: number
@@ -52,7 +53,7 @@ function requisites(item: StatementItem) {
 }
 
 /** One display row — direction presentation computed once (not per template use). */
-function toRow(item: StatementItem) {
+function toRow(item: ShownOperation) {
   const credit = item.direction === 'credit'
   return {
     key: `${item.account}|${item.docId}`, // dedup convention: docId unique per account
@@ -85,6 +86,8 @@ function toRow(item: StatementItem) {
     // компанию), и лишь затем на честное «не указан». Тот же фолбэк — в демо на лендинге.
     name: item.counterparty.name || item.counterparty.account || 'Контрагент не указан',
     purpose: item.purpose,
+    // Куда записано (#795): только у витрины `/app`; у предпросмотра разбора поля нет.
+    landing: crmLandingLabel(item.crm),
     requisites: requisites(item),
     // Отзыв о КОНКРЕТНОМ платеже (#499). Форму строит ТОТ ЖЕ `makeProgramSample`, что и программный
     // канал, — не копия «такой же формы», а буквально она: правило приватности записано одно на два
@@ -106,7 +109,7 @@ const filler = computed(() => Math.max(0, (props.reserveRows ?? 0) - props.items
 
 /** Items grouped by day (local tz), newest first; each row precomputed. */
 const groups = computed(() => {
-  const byDay = new Map<string, StatementItem[]>()
+  const byDay = new Map<string, ShownOperation[]>()
   for (const item of [...props.items].sort((a, b) => b.acceptDate.localeCompare(a.acceptDate))) {
     const key = fmt(item.acceptDate, dayKeyFmt)
     ;(byDay.get(key) ?? byDay.set(key, []).get(key)!).push(item)
@@ -189,6 +192,13 @@ const hasItems = computed(() => props.items.length > 0)
               </p>
               <p class="truncate text-xs text-(--ui-color-base-3)">
                 {{ row.purpose }}
+              </p>
+              <p
+                v-if="row.landing"
+                class="truncate text-xs text-(--ui-color-base-2)"
+                data-testid="operation-landing"
+              >
+                {{ row.landing }}
               </p>
             </div>
             <span

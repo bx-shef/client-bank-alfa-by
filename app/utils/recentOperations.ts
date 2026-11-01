@@ -62,6 +62,63 @@ export function buildRecentOperationsListCall(
   }
 }
 
+/**
+ * Куда операция записана в CRM — то, что видит бухгалтер в строке «Последних операций» (#795,
+ * решение владельца 2026-11-01).
+ *
+ * ⚠ Источник — ссылка `companyId` у элемента реестра «Платежи»: её ставит запись реестра ТОЛЬКО для
+ * опознанного плательщика (`writePaymentRegistryViaRest`, компания клиента). Нет ссылки ⇒ плательщик
+ * не опознан. Куда при этом легло ДЕЛО (в «мою компанию» или никуда, если не нашлась и она), реестр
+ * не знает — поэтому и экран этого не утверждает.
+ * ⚠ «Исключено правилом» здесь не бывает в принципе: исключённая операция в реестр не пишется вовсе
+ * (гейт стоит раньше записи), то есть в этот список не попадает.
+ */
+export type CrmLanding
+  = | { kind: 'client', companyId: string, companyName: string }
+    | { kind: 'unmatched' }
+
+/** Операция витрины: строка выписки плюс то, что приложение с ней сделало. Поле необязательное —
+ *  у предпросмотра разбора (`/import`) его нет, и строка там рисуется как раньше. */
+export type ShownOperation = StatementItem & { crm?: CrmLanding }
+
+/** Компания-плательщик элемента реестра. Имя добирается отдельным запросом (`buildCompanyTitlesCall`),
+ *  поэтому здесь оно пустое. ⚠ Портал отдаёт «нет компании» нулём, а не пустотой. */
+function crmLandingOf(item: Record<string, unknown>): CrmLanding {
+  const raw = item.companyId
+  const id = raw == null ? '' : String(raw).trim()
+  return /^[1-9]\d*$/.test(id) ? { kind: 'client', companyId: id, companyName: '' } : { kind: 'unmatched' }
+}
+
+/** Компании, на которые ссылаются операции страницы, — без повторов. */
+export function landingCompanyIds(ops: readonly ShownOperation[]): string[] {
+  const ids = new Set<string>()
+  for (const op of ops) if (op.crm?.kind === 'client') ids.add(op.crm.companyId)
+  return [...ids]
+}
+
+/** Один `crm.item.list` за названиями компаний страницы (их не больше страницы реестра). */
+export function buildCompanyTitlesCall(ids: readonly string[]): { method: string, params: Record<string, unknown> } {
+  return {
+    method: 'crm.item.list',
+    params: { entityTypeId: 4, select: ['id', 'title'], filter: { '@id': [...ids] }, start: 0 }
+  }
+}
+
+/** Подставить названия компаний. Не нашли название (удалена, нет прав) — строка остаётся с пустым
+ *  именем, и экран пишет «компания в CRM», а не выдумывает. */
+export function withCompanyNames(ops: readonly ShownOperation[], titles: ReadonlyMap<string, string>): ShownOperation[] {
+  return ops.map(op => op.crm?.kind === 'client'
+    ? { ...op, crm: { ...op.crm, companyName: titles.get(op.crm.companyId) ?? '' } }
+    : op)
+}
+
+/** Подпись для строки операции. */
+export function crmLandingLabel(crm: CrmLanding | undefined): string {
+  if (!crm) return ''
+  if (crm.kind === 'unmatched') return 'Плательщик не опознан'
+  return crm.companyName ? `→ ${crm.companyName}` : '→ компания в CRM'
+}
+
 /** Наш `docId` из маркера операции (`<наш счёт>|<docId>`), если он не хеш-сигнатура пустого docId
  *  (`~sig:` — там документа нет вовсе). Пустая строка — маркер не той формы. */
 function docIdFromMarker(marker: string): string {
@@ -82,7 +139,7 @@ function docIdFromMarker(marker: string): string {
  * ⚠ Поле `bank` в реестре — это НАШ банк-провайдер (Альфа/Приор), а не банк контрагента, поэтому в
  * `counterparty.bank` оно НЕ кладётся: там банк плательщика, которого в реестре нет.
  */
-export function paymentElementToStatementItem(item: Record<string, unknown>, paymentSp: SpRef): StatementItem | null {
+export function paymentElementToStatementItem(item: Record<string, unknown>, paymentSp: SpRef): ShownOperation | null {
   const uf = (postfix: string) => item[buildUfFieldNameCamel(paymentSp.id, postfix)]
   // ⚠ Сумма платежа всегда положительная (знак несёт направление, реестр так и пишет). Ноль/пусто/
   // мусор ⇒ это не строка нашего реестра (или её испортили руками) — строку в витрину не берём.
@@ -100,6 +157,7 @@ export function paymentElementToStatementItem(item: Record<string, unknown>, pay
   const acceptDate = str(PAYMENT_SP_FIELDS.operationDate.postfix).slice(0, 10)
 
   return {
+    crm: crmLandingOf(item),
     account: str(PAYMENT_SP_FIELDS.ownAccount.postfix),
     docId: docIdFromMarker(marker),
     direction,
@@ -117,8 +175,8 @@ export function paymentElementToStatementItem(item: Record<string, unknown>, pay
 
 /** Развернуть страницу `crm.item.list` (реестр «Платежи») в список операций для витрины. Битые/
  *  чужие элементы (без суммы) отбрасываются. */
-export function mapRecentOperations(items: readonly Record<string, unknown>[], paymentSp: SpRef): StatementItem[] {
-  const out: StatementItem[] = []
+export function mapRecentOperations(items: readonly Record<string, unknown>[], paymentSp: SpRef): ShownOperation[] {
+  const out: ShownOperation[] = []
   for (const it of items) {
     const mapped = paymentElementToStatementItem(it, paymentSp)
     if (mapped) out.push(mapped)

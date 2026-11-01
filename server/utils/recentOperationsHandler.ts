@@ -8,12 +8,12 @@
 // ⚠ Чтение идёт на СТОРЕДНОМ токене портала (см. роут), а не на правах пользователя: витрина
 // показывает операции портала целиком, как и сводка `/api/import/status`.
 
-import type { StatementItem } from '../../app/types/statement'
+import type { ShownOperation } from '../../app/utils/recentOperations'
 import { type DayRange, isValidDayRange } from '../../app/utils/operationPeriod'
 
 export interface RecentOperationsResult {
   /** Последние операции, свежие сверху. */
-  operations: StatementItem[]
+  operations: ShownOperation[]
   /** Настроен ли смарт-процесс «Платежи»: `false` ⇒ читать неоткуда, UI покажет пустое состояние. */
   configured: boolean
   /** Сколько операций в реестре ПОПАЛО В ПЕРИОД (#42) — портал отдаёт фиксированную страницу, и без
@@ -37,7 +37,7 @@ export interface RecentOperationsDeps {
    *  foreign token). Proves the caller belongs to THIS portal (blocks X-B24-Domain spoofing). */
   validateFrame: (domain: string, accessToken: string) => Promise<string>
   /** Read the operations of the requested period from the payments SP. `null` ⇒ SP not provisioned. */
-  loadOperations: (memberId: string, range: DayRange) => Promise<{ operations: StatementItem[], total: number | null, truncated: boolean } | null>
+  loadOperations: (memberId: string, range: DayRange) => Promise<{ operations: ShownOperation[], total: number | null, truncated: boolean } | null>
 }
 
 export async function handleRecentOperations(

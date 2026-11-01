@@ -53,6 +53,18 @@ describe('OperationList', () => {
     expect(text).toContain('−540,00 BYN')
   })
 
+  // #795: строка витрины говорит, куда записан платёж; у предпросмотра разбора поля нет — и строки нет.
+  it('показывает, куда записан платёж, и молчит у предпросмотра', async () => {
+    const items = [
+      { ...op({ docId: 'a' }), crm: { kind: 'client' as const, companyId: '7', companyName: 'ООО Ромашка' } },
+      { ...op({ docId: 'b' }), crm: { kind: 'unmatched' as const } },
+      op({ docId: 'c' })
+    ]
+    const wrapper = await mountSuspended(OperationList, { props: { items } })
+    const lines = wrapper.findAll('[data-testid="operation-landing"]').map(w => w.text())
+    expect(lines).toEqual(['→ ООО Ромашка', 'Плательщик не опознан'])
+  })
+
   it('groups operations by day (a header per distinct date)', async () => {
     const items = [
       op({ docId: 'a', acceptDate: '2026-06-27T09:00:00.000Z' }),
