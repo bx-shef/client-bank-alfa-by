@@ -1,13 +1,24 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import type { useBankInvite } from '~/composables/useBankInvite'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { PickedUser, useBankInvite } from '~/composables/useBankInvite'
 
 // Оболочка мастера «Добавить подключение» (#797): на компьютере — окно (`B24Modal`), на телефоне —
 // шторка снизу (`B24Drawer`). Шаги одни и те же (`BankConnectWizardSteps`).
 // ⚠ Граница — `sm` (640 px), та же, что у остальной вёрстки: под ней окно по центру занимало бы
 // экран целиком и прятало бы кнопки за экранную клавиатуру.
-defineProps<{ enabled: boolean, invite: ReturnType<typeof useBankInvite> }>()
-const emit = defineEmits<{ (e: 'open-chat', userId: string): void }>()
+// ⚠ Обе оболочки модальные: ловушку фокуса держит сама b24ui (reka/vaul), начальный фокус ставят
+// шаги — на заголовок шага. Возврат фокуса на кнопку, открывшую мастер, — здесь: кнопка снаружи
+// оверлея, и сам он вернуть фокус ей не может.
+type ConnectableProvider = 'alfa-by' | 'prior-by'
+withDefaults(defineProps<{
+  enabled: boolean
+  invite: ReturnType<typeof useBankInvite>
+  initialProvider?: ConnectableProvider
+}>(), { initialProvider: 'alfa-by' })
+const emit = defineEmits<{
+  (e: 'open-chat', userId: string): void
+  (e: 'sent', payload: { user: PickedUser, provider: ConnectableProvider }): void
+}>()
 
 const open = defineModel<boolean>('open', { default: false })
 const mobile = ref(false)
@@ -22,14 +33,21 @@ onMounted(() => {
 })
 onBeforeUnmount(() => mq?.removeEventListener?.('change', onMq))
 
-const steps = useTemplateRef<{ reset: () => void }>('steps')
-/** Каждое открытие — с первого шага: прошлый адресат и отправка к новому подключению не относятся. */
+/** Счётчик открытий — ключ шагов: каждое открытие монтирует их заново, то есть начинает с первого
+ *  шага с чистым состоянием (банк, адресат, ошибка). Надёжнее ручного `reset()` через ref. */
+const session = ref(0)
+let returnTo: HTMLElement | null = null
 watch(open, async (v) => {
-  if (!v) return
+  if (v) {
+    session.value++
+    returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    return
+  }
   await nextTick()
-  steps.value?.reset()
+  returnTo?.focus()
+  returnTo = null
 })
-defineExpose({ mobile })
+defineExpose({ mobile, session })
 </script>
 
 <template>
@@ -42,10 +60,12 @@ defineExpose({ mobile })
   >
     <template #body>
       <BankConnectWizardSteps
-        ref="steps"
+        :key="session"
         :enabled="enabled"
         :invite="invite"
+        :initial-provider="initialProvider"
         @open-chat="(id: string) => emit('open-chat', id)"
+        @sent="(p: { user: PickedUser, provider: ConnectableProvider }) => emit('sent', p)"
         @close="open = false"
       />
     </template>
@@ -58,10 +78,12 @@ defineExpose({ mobile })
   >
     <template #body>
       <BankConnectWizardSteps
-        ref="steps"
+        :key="session"
         :enabled="enabled"
         :invite="invite"
+        :initial-provider="initialProvider"
         @open-chat="(id: string) => emit('open-chat', id)"
+        @sent="(p: { user: PickedUser, provider: ConnectableProvider }) => emit('sent', p)"
         @close="open = false"
       />
     </template>

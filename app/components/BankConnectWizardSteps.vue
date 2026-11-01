@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { BANK_LABELS } from '~/utils/bankLabels'
+import { BANK_KEY_GRANT_TTL_MS, CONNECT_STATE_TTL_MS } from '~/utils/bankConnectTtl'
+import { humanDuration } from '~/utils/durationText'
 import type { PickedUser, useBankInvite } from '~/composables/useBankInvite'
 
 // Шаги мастера «Добавить подключение» (#797) — БЕЗ оболочки окна. Оболочку (окно на компьютере,
@@ -9,13 +11,20 @@ import type { PickedUser, useBankInvite } from '~/composables/useBankInvite'
 // ⚠ Логика подключения прежняя: выбрать банк → выбрать владельца счёта штатным диалогом портала →
 // `POST /api/bank/send-link`. Самостоятельного подключения администратором здесь НЕТ и не будет
 // (решение владельца 2026-09-17): шаги ведут только к отправке инструкции владельцу счёта.
-const props = defineProps<{
+// ⚠ Сброс к началу — ПЕРЕМОНТИРОВАНИЕМ: оболочка ключует компонент счётчиком открытий, поэтому
+// каждое открытие начинается с чистого состояния без ручного «reset» через ref.
+type ConnectableProvider = 'alfa-by' | 'prior-by'
+
+const props = withDefaults(defineProps<{
   /** Есть фрейм-токен. Нет — предпросмотр: шаги видны, отправка недоступна. */
   enabled: boolean
   invite: ReturnType<typeof useBankInvite>
-}>()
+  /** Банк, выбранный заранее — «Переподключить» в строке подключения. */
+  initialProvider?: ConnectableProvider
+}>(), { initialProvider: 'alfa-by' })
 const emit = defineEmits<{
   (e: 'open-chat', userId: string): void
+  (e: 'sent', payload: { user: PickedUser, provider: ConnectableProvider }): void
   (e: 'close'): void
 }>()
 
@@ -23,46 +32,66 @@ const PROVIDERS = [
   { value: 'alfa-by' as const, label: BANK_LABELS['alfa-by'] },
   { value: 'prior-by' as const, label: BANK_LABELS['prior-by'] }
 ]
-type ConnectableProvider = (typeof PROVIDERS)[number]['value']
 
 const STEPS = ['Банк', 'Владелец счёта', 'Готово'] as const
 const step = ref(0)
-const provider = ref<ConnectableProvider>('alfa-by')
+const provider = ref<ConnectableProvider>(props.initialProvider)
 const user = ref<PickedUser | null>(null)
 /** Ошибку композабла показываем только после действия В ЭТОМ открытии мастера — иначе отказ
  *  прошлой попытки встречал бы человека на чистом шаге. */
 const acted = ref(false)
+/** Диалог портала открыт — второй клик не открывает второй. */
+const picking = ref(false)
 
 const bankLabel = computed(() => BANK_LABELS[provider.value])
-/** Чем занят владелец счёта у выбранного банка — коротко, подробности придут в самой инструкции. */
 const bankHint = computed(() => provider.value === 'alfa-by'
   ? 'Ключ API выпускает владелец счёта в Альфа Бизнес Онлайн и вводит на своём экране. Администратор ключ не видит.'
   : 'Доступ подтверждает владелец счёта на странице входа Приорбанка по ссылке из инструкции.')
-/** Предпросмотр — СУТЬ сообщения, а не дословный текст: его собирает сервер, и копия здесь
- *  разошлась бы с ним молча. Поэтому подпись прямо называет это кратким содержанием. */
-const preview = computed(() => provider.value === 'alfa-by'
-  ? `${user.value?.name || 'Сотрудник'} получит пошаговую инструкцию со снимками кабинета Альфа Бизнес Онлайн и ссылку на экран ввода ключа. Ссылка действует сутки.`
-  : `${user.value?.name || 'Сотрудник'} получит инструкцию и ссылку на страницу входа Приорбанка. Ссылка действует около 15 минут с момента отправки.`)
+/** Краткое содержание, а не дословный текст: текст собирает сервер, копия здесь разошлась бы с
+ *  ним молча. Сроки — из тех же констант, что проверяет сервер. ⚠ Не обещаем снимков кабинета (они
+ *  уходят не всегда) и не называем отправителя: при отказе бота сообщение уходит от имени
+ *  администратора. */
+const preview = computed(() => {
+  const who = user.value?.name || 'Сотрудник'
+  return provider.value === 'alfa-by'
+    ? `${who} получит в чат пошаговую инструкцию и ссылку на экран ввода ключа. Ссылка действует ${humanDuration(BANK_KEY_GRANT_TTL_MS)}.`
+    : `${who} получит в чат инструкцию и ссылку на страницу входа Приорбанка. Ссылка действует около ${humanDuration(CONNECT_STATE_TTL_MS)} с момента отправки.`
+})
 
 async function pick() {
+  if (picking.value) return
+  picking.value = true
   acted.value = true
-  const u = await props.invite.pickUser()
-  if (u) user.value = u
+  try {
+    const u = await props.invite.pickUser()
+    if (u) user.value = u
+  } finally {
+    picking.value = false
+  }
 }
 
 async function send() {
   if (!user.value) return
   acted.value = true
-  if (await props.invite.send(provider.value, user.value)) step.value = 2
+  if (await props.invite.send(provider.value, user.value)) {
+    emit('sent', { user: user.value, provider: provider.value })
+    step.value = 2
+  }
 }
 
-/** Сбросить мастер к началу — зовёт оболочка при каждом открытии. */
-function reset() {
-  step.value = 0
-  user.value = null
-  acted.value = false
+// Фокус — на заголовок нового шага: иначе после «Дальше» он остаётся на исчезнувшей кнопке.
+const heading = ref<HTMLElement | null>(null)
+async function focusHeading() {
+  await nextTick()
+  heading.value?.focus()
 }
-defineExpose({ reset })
+watch(step, focusHeading)
+// Начальный фокус — тоже на заголовок: окно и шторка открываются с фокусом внутри (их ловушка
+// фокуса держит его там), а не на кнопке закрытия.
+onMounted(focusHeading)
+const stepTitle = computed(() => step.value === 0
+  ? 'Выберите банк'
+  : step.value === 1 ? 'Кому отправить инструкцию' : 'Инструкция отправлена')
 </script>
 
 <template>
@@ -91,12 +120,27 @@ defineExpose({ reset })
         <span :class="i === step ? 'font-semibold' : 'text-(--ui-color-base-3)'">{{ label }}<span
           v-if="i < step"
           class="sr-only"
-        > (выполнено)</span><span
-          v-else-if="i === step"
-          class="sr-only"
-        > (текущий шаг)</span></span>
+        > (выполнено)</span></span>
       </li>
     </ol>
+
+    <!-- Заголовок шага получает фокус при смене шага; живая область объявляет шаг. -->
+    <h3
+      ref="heading"
+      tabindex="-1"
+      class="font-semibold outline-none"
+      data-testid="wizard-heading"
+    >
+      {{ stepTitle }}{{ step === 2 && user?.name ? `: ${user.name}` : '' }}
+    </h3>
+    <p
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      data-testid="wizard-live"
+    >
+      Шаг {{ step + 1 }} из {{ STEPS.length }}: {{ step === 2 ? `инструкция отправлена${user?.name ? ` — ${user.name}` : ''}` : stepTitle }}
+    </p>
 
     <!-- Шаг 1: банк. Пикер выбирает, ЧЬЮ инструкцию отправить — у банков она разная. -->
     <template v-if="step === 0">
@@ -127,7 +171,6 @@ defineExpose({ reset })
         {{ bankLabel }}. {{ bankHint }}
       </p>
       <div class="flex flex-wrap items-center gap-2">
-        <span class="text-sm font-medium">Кому отправить инструкцию:</span>
         <span
           v-if="user"
           class="text-sm"
@@ -137,25 +180,27 @@ defineExpose({ reset })
           :label="user ? 'Выбрать другого' : 'Выбрать сотрудника'"
           color="air-secondary-no-accent"
           class="min-h-11 sm:min-h-0"
-          :disabled="!enabled"
+          :loading="picking"
+          :disabled="!enabled || picking"
           data-testid="wizard-pick"
           @click="pick"
         />
       </div>
       <div
-        class="rounded-lg bg-(--ui-color-design-tinted-na-bg) p-3 text-sm"
+        class="rounded-lg border border-(--ui-color-design-tinted-na-stroke) p-3 text-sm"
         data-testid="wizard-preview"
       >
         <p class="mb-1 text-xs text-(--ui-color-base-3)">
-          Кратко о сообщении в чат от «Импорт выписки»
+          Кратко о сообщении в чат
         </p>
         {{ preview }}
       </div>
-      <B24Alert
+      <p
         v-if="!enabled"
-        color="air-primary"
-        description="Отправка выполняется внутри портала Bitrix24. Здесь — предпросмотр."
-      />
+        class="text-xs text-(--ui-color-base-3)"
+      >
+        Отправка выполняется внутри портала Bitrix24. Здесь — предпросмотр.
+      </p>
       <B24Alert
         v-if="acted && invite.error.value"
         color="air-primary-alert"
@@ -182,17 +227,22 @@ defineExpose({ reset })
       </div>
     </template>
 
-    <!-- Шаг 3: готово. «Открыть чат» — с ЭТИМ адресатом, а не список чатов. -->
+    <!-- Шаг 3: готово. ⚠ Не обещаем «появится само»: после подключения администратору ещё нужно
+         выбрать счёт в списке. -->
     <template v-else>
       <div
-        class="text-center"
+        class="space-y-2 text-sm"
         data-testid="hand-over-sent"
       >
-        <p class="font-semibold">
-          Инструкция отправлена{{ user?.name ? `: ${user.name}` : '' }}
+        <p>
+          Инструкция ушла в чат. Когда владелец счёта закончит, подключение появится в списке —
+          останется выбрать в нём счёт.
         </p>
-        <p class="mt-1 text-sm text-(--ui-color-base-3)">
-          Когда владелец счёта закончит, подключение появится в списке само. Окно можно закрыть.
+        <!-- ⚠ Честная граница (CLAUDE.md, «Открыть чат»): откроется ВАША переписка с получателем,
+             а сообщение бота лежит в переписке бота с ним. -->
+        <p class="text-xs text-(--ui-color-base-3)">
+          «Открыть чат» откроет вашу переписку с получателем. Если инструкцию доставил бот
+          приложения, само сообщение лежит в переписке получателя с ботом, а не в вашей.
         </p>
       </div>
       <div class="flex justify-between gap-2">

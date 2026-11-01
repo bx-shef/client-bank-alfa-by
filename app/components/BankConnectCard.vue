@@ -100,8 +100,11 @@ const adminChecked = ref(false)
 
 /** The banks that have an online (OAuth) connect path. `manual` is file upload — not connectable,
  *  so the picker's type is the NARROWED union (a `manual` value can't be selected or sent). */
-/** Банк для «Ещё раз» — того же адресата. Выбор банка для нового подключения живёт в мастере. */
-const provider = ref<'alfa-by' | 'prior-by'>('alfa-by')
+type ConnectableProvider = 'alfa-by' | 'prior-by'
+/** Банк последней отправки — ВМЕСТЕ с адресатом (#797). Сервер помнит только адресата, поэтому
+ *  банк известен лишь после отправки в этой сессии; без него «Ещё раз» не показываем — угадывать
+ *  банк нельзя: у Альфы и Приора разные инструкции. */
+const lastProvider = ref<ConnectableProvider | null>(null)
 
 onMounted(async () => {
   await useB24().init().catch(() => {})
@@ -140,18 +143,36 @@ const lastContact = computed(() => contactLabel(invite.contact.value))
 
 /** Мастер «Добавить подключение» (#797) — главное действие раздела. */
 const wizardOpen = ref(false)
-function onHandOver() {
+const wizardProvider = ref<ConnectableProvider>('alfa-by')
+/** Алерты карточки отражают ТОЛЬКО действие, начатое с карточки («Ещё раз»), а не исход мастера:
+ *  иначе после закрытия мастера под ним висело бы устаревшее «Отправили…» или чужая ошибка. */
+const cardAction = ref(false)
+function onHandOver(p: ConnectableProvider = 'alfa-by') {
+  wizardProvider.value = p
+  cardAction.value = false
   wizardOpen.value = true
 }
+/** «Переподключить» в строке: мастер с банком этой строки. Ручной загрузке переподключаться не к
+ *  чему — такой строки здесь не бывает, но тип провайдера шире двух банков. */
+function onReconnect(p: string) {
+  if (p === 'alfa-by' || p === 'prior-by') onHandOver(p)
+}
+function onWizardSent(payload: { provider: ConnectableProvider }) {
+  lastProvider.value = payload.provider
+}
 
-/** Что требует действия — сверху, до списков (#797). Числа уже есть в статусе готовности. */
+/** Что требует действия — сверху, до списков (#797). Числа уже есть в статусе готовности.
+ *  ⚠ Не смогли прочитать статус — говорим об этом, а не прячем блок: «нечего чинить» и «не
+ *  знаем» — разные вещи. */
 const attention = computed(() => {
+  if (setup.loaded.value && !setup.loadedOk.value) return ['не удалось проверить состояние подключений']
   const s = setup.status.value
   const parts: string[] = []
-  if (s.unhealthyAccounts) parts.push(`нерабочих подключений: ${s.unhealthyAccounts} — их владельцу счёта нужно подключить заново`)
-  if (s.pendingAccounts) parts.push(`без выбранного счёта: ${s.pendingAccounts} — укажите счёт в списке ниже`)
+  if (s.unhealthyAccounts) parts.push(`нерабочих подключений: ${s.unhealthyAccounts} — нажмите «Переподключить» в строке`)
+  if (s.pendingAccounts) parts.push(`без выбранного счёта: ${s.pendingAccounts} — укажите счёт в строке`)
   return parts
 })
+const attentionUnknown = computed(() => setup.loaded.value && !setup.loadedOk.value)
 
 const chatOpenFailed = ref(false)
 /** Кого открывать. ⚠ Пусто, пока никому не отправляли — открывать тогда нечего, и кнопка гаснет. */
@@ -178,8 +199,9 @@ async function openChat(userId?: string) {
 
 async function onHandOverAgain() {
   const c = invite.contact.value
-  if (!c) return
-  await invite.send(provider.value, { id: c.userId, name: c.name ?? '' })
+  if (!c || !lastProvider.value) return
+  cardAction.value = true
+  await invite.send(lastProvider.value, { id: c.userId, name: c.name ?? '' })
 }
 </script>
 
@@ -222,7 +244,7 @@ async function onHandOverAgain() {
           color="air-primary"
           class="min-h-11 sm:min-h-0"
           data-testid="hand-over-button"
-          @click="onHandOver"
+          @click="onHandOver()"
         />
       </div>
     </template>
@@ -231,32 +253,35 @@ async function onHandOverAgain() {
       <!-- Что требует действия — первым экраном (#797). -->
       <B24Alert
         v-if="attention.length"
-        color="air-primary-warning"
-        title="Требует действия"
+        :color="attentionUnknown ? 'air-secondary-accent-2' : 'air-primary-warning'"
+        :title="attentionUnknown ? undefined : 'Требует действия'"
         :description="attention.join('; ') + '.'"
         data-testid="bank-attention"
       />
 
-      <B24Alert
+      <!-- ОДНА лёгкая пометка предпросмотра на раздел (#797), без сплошной заливки. -->
+      <p
         v-if="!enabled"
-        color="air-primary"
-        description="Подключение выполняется внутри портала Bitrix24. Здесь — предпросмотр."
+        class="rounded-md border border-(--ui-color-design-tinted-na-stroke) px-3 py-2 text-xs text-(--ui-color-base-3)"
         data-testid="preview-note"
-      />
+      >
+        Предпросмотр: подключение выполняется внутри портала Bitrix24.
+      </p>
 
       <!-- Подключения строками; редкие действия — в меню «…» строки. -->
       <ConnectedBankAccounts
         ref="connectedList"
         :bank-accounts="matrix.bankAccounts.value"
         @changed="reloadMatrix()"
+        @reconnect="onReconnect"
       />
 
       <!-- Длинное объяснение — за «Подробнее», а не на экране (#797). -->
-      <p class="text-sm text-(--ui-color-base-3)">
-        Подключает владелец счёта: приложение отправит ему инструкцию в чат. Подключения
-        складываются, ручная загрузка файла доступна всегда.
+      <p class="text-xs text-(--ui-color-base-3)">
+        Подключает владелец счёта: приложение отправит ему инструкцию в чат. Один счёт — один
+        Bitrix24.
         <HelpLink
-          anchor="many-accounts"
+          anchor="one-portal"
           label="Подробнее"
         />
       </p>
@@ -278,7 +303,7 @@ async function onHandOverAgain() {
       >
         <div class="flex flex-wrap items-center gap-2">
           <B24Button
-            v-if="lastContact"
+            v-if="lastContact && lastProvider"
             :disabled="!enabled || invite.sending.value"
             color="air-tertiary"
             class="min-h-11 sm:min-h-0"
@@ -301,12 +326,13 @@ async function onHandOverAgain() {
           </B24Button>
         </div>
         <B24Alert
-          v-if="invite.sentTo.value && !wizardOpen"
+          v-if="cardAction && invite.sentTo.value"
           color="air-primary-success"
-          :description="`Отправили: ${invite.sentTo.value}. Инструкция и ссылка ушли в чат портала.`"
+          :description="`Отправили: ${invite.sentTo.value}. Инструкция ушла в чат.`"
+          data-testid="hand-over-again-sent"
         />
         <B24Alert
-          v-if="invite.error.value && !wizardOpen"
+          v-if="cardAction && invite.error.value"
           color="air-primary-alert"
           :description="invite.error.value"
         />
@@ -323,7 +349,9 @@ async function onHandOverAgain() {
       v-model:open="wizardOpen"
       :enabled="enabled"
       :invite="invite"
+      :initial-provider="wizardProvider"
       @open-chat="openChat"
+      @sent="onWizardSent"
     />
   </B24Card>
 </template>

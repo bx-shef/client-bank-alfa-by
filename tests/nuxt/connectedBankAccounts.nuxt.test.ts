@@ -836,3 +836,24 @@ describe('меню «…» строки подключения (#797)', () => {
     fetchMock.mockImplementation(defaultFetch)
   })
 })
+
+describe('меню «…» на НАСТОЯЩЕМ B24DropdownMenu (#797)', () => {
+  // Заглушка проверяет, ЧТО лежит в меню; здесь — что настоящее меню открывается и рисует пункт.
+  it('открывается с клавиатуры, пункт рисуется в body', async () => {
+    fetchMock.mockImplementation((url: string) => url === '/api/bank/accounts'
+      ? Promise.resolve({ accounts: [{ id: 5, provider: 'alfa-by', accountKey: 'BY00ALFA30120000000000000001', connectedAt: Date.now(), expiresAt: Date.now() + 3600e3, grantId: 'g', pollPaused: false }] })
+      : defaultFetch(url))
+    const w = await mountSuspended(ConnectedBankAccounts, { attachTo: document.body })
+    await flushPromises()
+    const trigger = w.find('[data-testid="row-menu-5"]')
+    expect(trigger.exists()).toBe(true)
+    await trigger.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    await nextTick()
+    const items = [...document.body.querySelectorAll('[role="menuitem"]')].map(e => e.textContent?.trim())
+    expect(items).toContain('Отключить')
+    expect(items).toContain('Забрать за день')
+    w.unmount()
+    fetchMock.mockImplementation(defaultFetch)
+  })
+})
