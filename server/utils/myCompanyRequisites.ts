@@ -29,6 +29,12 @@ export interface MyCompanyAccounts {
   companyId: string
   /** Numbers exactly as CRM stores them — NOT normalised. See the note on `accounts` below. */
   accounts: string[]
+  /** Только у `findMyCompanyRequisites` (#799): название компании, её реквизиты и строки
+   *  банковских реквизитов с id — чтобы сверка могла предложить исправление, а сервер — проверить,
+   *  что исправляют реквизит именно «моей компании» этого портала. */
+  title?: string
+  requisites?: Array<{ id: string, name: string }>
+  details?: Array<{ id: string, requisiteId: string, number: string }>
 }
 
 /** Pull ids out of a `crm.item.list` envelope (`{result:{items:[{id}]}}`). */
@@ -52,17 +58,33 @@ function itemIds(resp: Record<string, unknown>): string[] {
  * A transport error propagates: «could not ask» must never be reported as «not configured».
  */
 export async function findMyCompanyAccounts(call: RestCall): Promise<MyCompanyAccounts[]> {
+  return (await findMyCompanyRequisites(call))
+    .map(c => ({ companyId: c.companyId, accounts: c.accounts }))
+}
+
+/**
+ * Тот же обход, что `findMyCompanyAccounts`, но с id и названиями (#799): сверке нужны id строки
+ * банковского реквизита (исправить «записан иначе») и список реквизитов (добавить счёт), а
+ * серверу исправления — авторитетный ответ «этот реквизит принадлежит „моей компании“ портала».
+ * Вызовов те же три — расширен только `select`.
+ */
+export async function findMyCompanyRequisites(call: RestCall): Promise<MyCompanyAccounts[]> {
   const mine = await call('crm.item.list', {
     entityTypeId: CRM_ENTITY_TYPE_COMPANY,
     filter: { isMyCompany: 'Y' },
-    select: ['id']
+    select: ['id', 'title']
   })
+  const titles = new Map<string, string>()
+  const mineItems = (mine?.result as Record<string, unknown> | undefined)?.items
+  if (Array.isArray(mineItems)) {
+    for (const it of mineItems as Record<string, unknown>[]) titles.set(`${it?.id ?? ''}`, `${it?.title ?? ''}`)
+  }
   const companyIds = itemIds(mine).slice(0, MAX_MY_COMPANIES)
   if (!companyIds.length) return []
 
   const requisites = await call('crm.requisite.list', {
     filter: { ENTITY_TYPE_ID: CRM_ENTITY_TYPE_COMPANY, ENTITY_ID: companyIds },
-    select: ['ID', 'ENTITY_ID']
+    select: ['ID', 'ENTITY_ID', 'NAME']
   })
   const rows = Array.isArray(requisites?.result) ? requisites.result as Record<string, unknown>[] : []
   /** requisite id → owning company id, so a bank detail can be attributed back. */
@@ -74,12 +96,19 @@ export async function findMyCompanyAccounts(call: RestCall): Promise<MyCompanyAc
   }
   // Companies with no requisite at all still count as «exists but unusable» — the caller needs to
   // tell «нет моей компании» from «есть, но без реквизитов», because the fix differs.
-  const out = new Map<string, MyCompanyAccounts>(companyIds.map(id => [id, { companyId: id, accounts: [] }]))
+  const out = new Map<string, MyCompanyAccounts>(companyIds.map(id => [id, {
+    companyId: id, accounts: [], title: titles.get(id) ?? '', requisites: [], details: []
+  }]))
+  for (const r of rows) {
+    const id = `${r?.ID ?? ''}`
+    const company = out.get(`${r?.ENTITY_ID ?? ''}`)
+    if (id && company) company.requisites!.push({ id, name: `${r?.NAME ?? ''}` })
+  }
   if (!owner.size) return [...out.values()]
 
   const details = await call('crm.requisite.bankdetail.list', {
     filter: { ENTITY_ID: [...owner.keys()] },
-    select: ['ENTITY_ID', 'RQ_ACC_NUM', 'RQ_IIK']
+    select: ['ID', 'ENTITY_ID', 'RQ_ACC_NUM', 'RQ_IIK']
   })
   const bank = Array.isArray(details?.result) ? details.result as Record<string, unknown>[] : []
   for (const d of bank) {
@@ -100,7 +129,11 @@ export async function findMyCompanyAccounts(call: RestCall): Promise<MyCompanyAc
     const raw = [d?.RQ_ACC_NUM, d?.RQ_IIK]
       .map(v => `${v ?? ''}`)
       .find(v => v.trim() !== '')
-    if (raw !== undefined) out.get(companyId)?.accounts.push(raw)
+    if (raw !== undefined) {
+      const c = out.get(companyId)
+      c?.accounts.push(raw)
+      c?.details!.push({ id: `${d?.ID ?? ''}`, requisiteId: `${d?.ENTITY_ID ?? ''}`, number: raw })
+    }
   }
   return [...out.values()]
 }

@@ -46,6 +46,7 @@ const ADMIN_ONLY = [
   // коллеге, который её тихо поставил на паузу.
   'bank/pause.post.ts',
   'bank/set-account.post.ts',
+  'bank/requisite-fix.post.ts',
   'distribution/ledger.get.ts',
   'distribution/provision.post.ts',
   'distribution/recompute.post.ts',
@@ -136,6 +137,7 @@ describe('кто может звать маршруты приложения (#5
       'bank/matrix.get.ts': 'bankMatrix',
       'bank/pause.post.ts': 'bankAccounts',
       'bank/set-account.post.ts': 'bankAccounts',
+      'bank/requisite-fix.post.ts': 'requisiteFix',
       'distribution/ledger.get.ts': 'ledgerRequest',
       'distribution/provision.post.ts': 'provisionRequest',
       'distribution/recompute.post.ts': 'recomputeRequest',

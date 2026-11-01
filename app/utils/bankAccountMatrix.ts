@@ -48,6 +48,17 @@ export interface CrmSideAccount {
   companyId: string
   /** VERBATIM from the requisite — see the note at the top of this file. */
   number: string
+  /** id строки банковского реквизита — для «Исправить в CRM» (#799). Необязателен: окно скоса. */
+  bankDetailId?: string
+  /** Название компании — подпись подтверждения перед записью в CRM (#799). */
+  companyTitle?: string
+}
+
+/** «Моя компания» с реквизитами — варианты формы «Добавить в CRM» (#799). */
+export interface MatrixCompany {
+  companyId: string
+  title: string
+  requisites: Array<{ id: string, name: string }>
 }
 
 /**

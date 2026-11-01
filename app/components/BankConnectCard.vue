@@ -67,6 +67,7 @@ const previewMatrix = computed(() => isPreviewQuery(route.query.preview))
 function usePreviewMatrix(): void {
   matrix.rows.value = PREVIEW_BANK_MATRIX.rows
   matrix.providers.value = PREVIEW_BANK_MATRIX.providers
+  matrix.companies.value = PREVIEW_BANK_MATRIX.companies
   // ⚠ Ошибку тоже гасим. Внутри портала запрос мог УЖЕ упасть (403 не-админу, 409 до конца
   // установки) к моменту, когда адрес со строкой запроса восстановился; без сброса экран рисовал
   // бы красное «Не удалось сверить счета с банком» ОДНОВРЕМЕННО с четырьмя синтетическими строками
@@ -293,6 +294,8 @@ async function onHandOverAgain() {
         :loading="matrix.loading.value"
         :loaded="matrix.loaded.value"
         :error="matrix.error.value"
+        :companies="matrix.companies.value"
+        @fixed="reloadMatrix()"
       />
 
       <!-- Последний адресат: повторить отправку или открыть с ним переписку. -->

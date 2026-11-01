@@ -4,7 +4,7 @@
 // /api/bank/*. Thin I/O over the pure handler (server/utils/bankMatrix.ts).
 
 import { handleBankMatrix, type BankMatrixDeps } from '../../utils/bankMatrix'
-import { findMyCompanyAccounts } from '../../utils/myCompanyRequisites'
+import { findMyCompanyRequisites } from '../../utils/myCompanyRequisites'
 import { listBankSideAccounts, connectedKeys } from '../../utils/bankAccountList'
 import { bankSideDeps } from '../../utils/bankSideDeps'
 import { BANK_REFRESH_LOCK_WAIT } from '../../utils/dbLock'
@@ -25,7 +25,7 @@ function liveDeps(): BankMatrixDeps {
       return { userId: result?.ID != null ? String(result.ID) : '', isAdmin: result?.ADMIN === true }
     },
     myCompanies: (domain, accessToken) =>
-      findMyCompanyAccounts((method, params) => frameRestCall(domain, accessToken, method, params)),
+      findMyCompanyRequisites((method, params) => frameRestCall(domain, accessToken, method, params)),
     // ⚠ Ожидание лока — КОРОТКОЕ (#539): на том конце человек, открывший экран сверки. Дождаться
     // держателя (сетевой POST к банку до 15 с) нельзя — можно только не мешать.
     bankSide: memberId => listBankSideAccounts(memberId, bankSideDeps(BANK_REFRESH_LOCK_WAIT)),

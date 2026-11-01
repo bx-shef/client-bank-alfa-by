@@ -47,7 +47,15 @@ export interface BankMatrixInput {
 export function crmSideAccounts(companies: readonly MyCompanyAccounts[]): CrmSideAccount[] {
   const out: CrmSideAccount[] = []
   for (const c of companies) {
-    for (const number of c.accounts) out.push({ companyId: c.companyId, number })
+    c.accounts.forEach((number, i) => {
+      const d = c.details?.[i]
+      out.push({
+        companyId: c.companyId,
+        number,
+        ...(d?.id ? { bankDetailId: d.id } : {}),
+        ...(c.title ? { companyTitle: c.title } : {})
+      })
+    })
   }
   return out
 }
@@ -75,8 +83,10 @@ export async function handleBankMatrix(deps: BankMatrixDeps, input: BankMatrixIn
   // full of `bank-only` rows — «в реквизитах ничего нет» — which is an actively misleading answer
   // to «почему платежи не приземляются». So it fails loud (502) while the bank half fails soft.
   let crm: CrmSideAccount[]
+  let companies: MyCompanyAccounts[]
   try {
-    crm = crmSideAccounts(await deps.myCompanies(domain, accessToken))
+    companies = await deps.myCompanies(domain, accessToken)
+    crm = crmSideAccounts(companies)
   } catch {
     return { status: 502, body: { error: 'не удалось прочитать реквизиты «моих компаний» в CRM' } }
   }
@@ -99,6 +109,8 @@ export async function handleBankMatrix(deps: BankMatrixDeps, input: BankMatrixIn
     status: 200,
     body: {
       rows,
+      // Варианты формы «Добавить в CRM» (#799): только «мои компании» и их реквизиты.
+      companies: companies.map(c => ({ companyId: c.companyId, title: c.title ?? '', requisites: c.requisites ?? [] })),
       // Per-provider errors are reported separately from the rows: an empty bank side caused by a
       // failed request must not read as «банк не отдаёт ни одного счёта», which would send the
       // admin to fix requisites that are perfectly fine.
