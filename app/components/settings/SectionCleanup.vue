@@ -138,6 +138,9 @@ function reset(): void {
   pending.value = null
   confirming.value = false
   confirmed.value = null
+  // Окно подтверждения относилось к прежнему отбору — закрываем и разоружаем.
+  eraseModal.value = false
+  eraseTyped.value = ''
 }
 
 function providerLabel(p: BankProviderId): string {
@@ -158,7 +161,26 @@ async function onCount(): Promise<void> {
   }
 }
 
+// Подтверждение вводом слова (#798): необратимое действие не должно срабатывать одним кликом
+// «по привычке». Кнопка в окне активна ТОЛЬКО на точном слове (без учёта регистра и краевых
+// пробелов — их добавляет автодополнение мобильной клавиатуры).
+const ERASE_WORD = 'Удалить'
+const eraseModal = ref(false)
+const eraseTyped = ref('')
+const eraseWordOk = computed(() => eraseTyped.value.trim().toLowerCase() === ERASE_WORD.toLowerCase())
+function openEraseModal(): void {
+  eraseTyped.value = ''
+  eraseModal.value = true
+}
+async function onEraseConfirmed(): Promise<void> {
+  if (!eraseWordOk.value || erasing.value) return
+  eraseModal.value = false
+  await onErase()
+}
+
 async function onErase(): Promise<void> {
+  // Второе нажатие во время стирания — не второй запрос.
+  if (erasing.value) return
   // ⚠ Стираем СНИМОК, а не живые поля: человек подтверждал именно посчитанный отбор.
   const snap = confirmed.value
   if (!snap || !snap.period) return
@@ -241,161 +263,221 @@ async function onErase(): Promise<void> {
            клиента, и на этом фоне молчание про наш же смарт-процесс читается как «его тоже
            стёрли». А получилось бы наоборот: дел нет, элементы реестра остались. -->
       <p class="text-xs text-(--ui-color-base-3)">
-        Стираются <strong>только дела</strong>. Элементы смарт-процесса «Импорт выписки: платежи»
+        Стираются <strong>только дела</strong>. Элементы смарт-процесса «Платежи»
         остаются — реестр платежей продолжает хранить историю операций.
       </p>
 
-      <!-- ⚠ Период ОДНИМ полем-диапазоном, а не двумя календарями: два одинаковых месяца рядом
-           не показывали сам период — человек выбирал начало, терял его из виду и получал
-           перевёрнутый период, о котором узнавал из предупреждения внизу. Диапазон подсвечивает
-           выбранное между границами и перевёрнутым быть не может по построению. Нативное
-           `type="date"` не годилось раньше по другой причине: оно показывало формат операционной
-           системы (в портале сплошь `mm/dd/yyyy`) и молча принимало несуществующий день, а
-           действие здесь необратимо. -->
-      <B24FormField
-        label="Период"
-        hint="Пусто — за всё время: с самого начала по сегодня"
+      <!-- Опасная зона (#798): всё, что ведёт к необратимому стиранию, — в красной рамке. -->
+      <section
+        class="space-y-4 rounded-lg border-2 border-(--tai-danger-icon) p-3 sm:p-4"
+        aria-label="Опасная зона: удаление дел"
+        data-testid="erase-danger-zone"
       >
-        <DayRangeField
-          v-model:from="from"
-          v-model:to="to"
-          @update:from="reset"
-          @update:to="reset"
-        />
-      </B24FormField>
-
-      <p
-        v-if="periodBad"
-        class="text-xs text-(--ui-color-accent-main-alert)"
-      >
-        Начало периода позже его конца — проверьте даты.
-      </p>
-
-      <div
-        v-if="pickable.length"
-        class="space-y-2"
-      >
-        <div class="text-sm font-medium">
-          Счета
-        </div>
-        <p class="text-xs text-(--ui-color-base-3)">
-          Ничего не выбрано — стираем по всем счетам.
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <B24Button
-            v-for="a in pickable"
-            :key="a.accountKey"
-            size="xs"
-            :color="picked.includes(a.accountKey) ? 'air-primary' : 'air-tertiary-no-accent'"
-            :label="`${providerLabel(a.provider)} · ${a.accountKey}`"
-            @click="toggle(a.accountKey)"
-          />
-        </div>
-      </div>
-
-      <!-- ⚠ Фильтр по счёту контрагента (#591): админ вписал счёт плательщика в «Исключения» —
-           новые операции по нему в CRM не идут, а уже созданные дела убрать было нечем, кроме
-           «стереть всё за период», что снесло бы и дела настоящих клиентов. Здесь — тот же счёт
-           плательщика, точным сравнением. Пусто ⇒ фильтр не применяется. -->
-      <B24FormField
-        label="Счета контрагента (необязательно)"
-        hint="Один счёт на строку. Пусто — не фильтруем по контрагенту. Стираются только дела, где счёт плательщика точно совпал."
-      >
-        <B24Textarea
-          v-model="counterpartyText"
-          :rows="3"
-          placeholder="BY00…"
-          @update:model-value="reset"
-        />
-      </B24FormField>
-      <p
-        v-if="counterpartyBad"
-        class="text-xs text-(--ui-color-accent-main-alert)"
-      >
-        Слишком длинный номер счёта — проверьте, что в строке один счёт.
-      </p>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <B24Button
-          label="Посчитать"
-          color="air-secondary-accent"
-          :loading="counting"
-          :disabled="counting || periodBad || counterpartyBad"
-          @click="onCount"
-        />
-        <span
-          v-if="period"
-          class="text-xs text-(--ui-color-base-3)"
+        <h3 class="text-sm font-semibold text-(--tai-danger)">
+          <span aria-hidden="true">⚠ </span>Опасная зона — удаление дел
+        </h3>
+        <!-- ⚠ Период ОДНИМ полем-диапазоном, а не двумя календарями: два одинаковых месяца рядом
+             не показывали сам период — человек выбирал начало, терял его из виду и получал
+             перевёрнутый период, о котором узнавал из предупреждения внизу. Диапазон подсвечивает
+             выбранное между границами и перевёрнутым быть не может по построению. Нативное
+             `type="date"` не годилось раньше по другой причине: оно показывало формат операционной
+             системы (в портале сплошь `mm/dd/yyyy`) и молча принимало несуществующий день, а
+             действие здесь необратимо. -->
+        <B24FormField
+          label="Период"
+          hint="Пусто — за всё время: с самого начала по сегодня"
         >
-          {{ periodLabel(period) }}, {{ scopeLabel }}
-        </span>
-      </div>
+          <DayRangeField
+            v-model:from="from"
+            v-model:to="to"
+            @update:from="reset"
+            @update:to="reset"
+          />
+        </B24FormField>
 
-      <B24Alert
-        v-if="pending && pending.count === 0 && !pending.capped"
-        color="air-primary-success"
-        title="Стирать нечего"
-        description="Под этот отбор не попало ни одного дела, созданного приложением."
-      />
-      <!-- ⚠ Ноль совпадений, но обход упёрся в потолок страниц (#591): при редком счёте плательщика
-           дело могло не попасть в просмотренные — «нечего» тут было бы ложью. Просим сузить период. -->
-      <B24Alert
-        v-else-if="pending && pending.count === 0 && pending.capped"
-        color="air-primary-warning"
-        title="В просмотренных делах совпадений нет"
-        description="Дел под этот период слишком много, чтобы проверить все за раз. Если ждёте совпадений — сузьте период и повторите."
-      />
-
-      <div
-        v-if="confirming && pending && confirmed && confirmed.period"
-        class="space-y-2 rounded-md border border-(--ui-color-design-tinted-alert-stroke) p-3"
-      >
-        <div class="text-sm font-medium">
-          Под удаление попадёт дел: {{ pending.count }}{{ pending.capped ? ' и более' : '' }}
-        </div>
-        <!-- ⚠ Подпись строится из СНИМКА отбора (`confirmed`), а не из живых полей: иначе правка
-             поля после подсчёта показала бы старое число рядом с новой подписью. -->
-        <p class="text-xs text-(--ui-color-base-3)">
-          {{ periodLabel(confirmed.period) }}, {{ formatScope(confirmed.accounts, confirmed.counterparty) }}.
-          <template v-if="confirmedIsIntersection">
-            Удалятся только дела, совпавшие И с нашим счётом, И со счётом плательщика.
-          </template>
-          Восстановить удалённые дела нельзя.
-          <template v-if="pending.capped">
-            За один раз стирается не больше {{ pending.count }} — остальные удалятся повторным нажатием
-            или сузьте период.
-          </template>
+        <p
+          v-if="periodBad"
+          class="text-xs text-(--tai-danger)"
+        >
+          Начало периода позже его конца — проверьте даты.
         </p>
-        <div class="flex flex-wrap gap-2">
-          <B24Button
-            label="Да, стереть"
-            color="air-primary-alert"
-            :loading="erasing"
-            :disabled="erasing"
-            @click="onErase"
-          />
-          <B24Button
-            label="Отмена"
-            color="air-tertiary-no-accent"
-            @click="reset"
-          />
+
+        <div
+          v-if="pickable.length"
+          class="space-y-2"
+        >
+          <div class="text-sm font-medium">
+            Счета
+          </div>
+          <p class="text-xs text-(--ui-color-base-3)">
+            Ничего не выбрано — стираем по всем счетам.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <B24Button
+              v-for="a in pickable"
+              :key="a.accountKey"
+              size="xs"
+              :color="picked.includes(a.accountKey) ? 'air-primary' : 'air-tertiary-no-accent'"
+              :label="`${providerLabel(a.provider)} · ${a.accountKey}`"
+              class="min-h-11 sm:min-h-0"
+              @click="toggle(a.accountKey)"
+            />
+          </div>
         </div>
-      </div>
 
-      <B24Alert
-        v-if="result"
-        :color="result.remaining > 0 ? 'air-primary-warning' : 'air-primary-success'"
-        :title="`Удалено дел: ${result.deleted}`"
-        :description="result.remaining > 0
-          ? `Под тот же отбор попадает ещё ${result.remaining} — нажмите «Посчитать» и повторите.`
-          : 'Под этот отбор больше ничего не осталось.'"
-      />
+        <!-- ⚠ Фильтр по счёту контрагента (#591): админ вписал счёт плательщика в «Исключения» —
+             новые операции по нему в CRM не идут, а уже созданные дела убрать было нечем, кроме
+             «стереть всё за период», что снесло бы и дела настоящих клиентов. Здесь — тот же счёт
+             плательщика, точным сравнением. Пусто ⇒ фильтр не применяется. -->
+        <B24FormField
+          label="Счета контрагента (необязательно)"
+          hint="Один счёт на строку. Пусто — не фильтруем по контрагенту. Стираются только дела, где счёт плательщика точно совпал."
+        >
+          <B24Textarea
+            v-model="counterpartyText"
+            :rows="3"
+            placeholder="BY00…"
+            @update:model-value="reset"
+          />
+        </B24FormField>
+        <p
+          v-if="counterpartyBad"
+          class="text-xs text-(--tai-danger)"
+        >
+          Слишком длинный номер счёта — проверьте, что в строке один счёт.
+        </p>
 
-      <B24Alert
-        v-if="error"
-        color="air-primary-alert"
-        :description="error"
-      />
+        <div class="flex flex-wrap items-center gap-2">
+          <B24Button
+            label="Посчитать"
+            color="air-secondary-accent"
+            class="min-h-11 sm:min-h-0"
+            :loading="counting"
+            :disabled="counting || periodBad || counterpartyBad"
+            @click="onCount"
+          />
+          <span
+            v-if="period"
+            class="text-xs text-(--ui-color-base-3)"
+          >
+            {{ periodLabel(period) }}, {{ scopeLabel }}
+          </span>
+        </div>
+
+        <B24Alert
+          v-if="pending && pending.count === 0 && !pending.capped"
+          color="air-primary-success"
+          title="Стирать нечего"
+          description="Под этот отбор не попало ни одного дела, созданного приложением."
+        />
+        <!-- ⚠ Ноль совпадений, но обход упёрся в потолок страниц (#591): при редком счёте плательщика
+             дело могло не попасть в просмотренные — «нечего» тут было бы ложью. Просим сузить период. -->
+        <B24Alert
+          v-else-if="pending && pending.count === 0 && pending.capped"
+          color="air-primary-warning"
+          title="В просмотренных делах совпадений нет"
+          description="Дел под этот период слишком много, чтобы проверить все за раз. Если ждёте совпадений — сузьте период и повторите."
+        />
+
+        <div
+          v-if="confirming && pending && confirmed && confirmed.period"
+          class="space-y-2 rounded-md border border-(--ui-color-design-tinted-alert-stroke) p-3"
+        >
+          <div class="text-sm font-medium">
+            Под удаление попадёт дел: {{ pending.count }}{{ pending.capped ? ' и более' : '' }}
+          </div>
+          <!-- ⚠ Подпись строится из СНИМКА отбора (`confirmed`), а не из живых полей: иначе правка
+               поля после подсчёта показала бы старое число рядом с новой подписью. -->
+          <p class="text-xs text-(--ui-color-base-3)">
+            {{ periodLabel(confirmed.period) }}, {{ formatScope(confirmed.accounts, confirmed.counterparty) }}.
+            <template v-if="confirmedIsIntersection">
+              Удалятся только дела, совпавшие И с нашим счётом, И со счётом плательщика.
+            </template>
+            Восстановить удалённые дела нельзя.
+            <template v-if="pending.capped">
+              За один раз стирается не больше {{ pending.count }} — остальные удалятся повторным нажатием
+              или сузьте период.
+            </template>
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <B24Button
+              label="Да, стереть"
+              color="air-primary-alert"
+              class="min-h-11 sm:min-h-0"
+              :loading="erasing"
+              :disabled="erasing"
+              data-testid="erase-open-confirm"
+              @click="openEraseModal"
+            />
+            <B24Button
+              label="Отмена"
+              color="air-tertiary-no-accent"
+              class="min-h-11 sm:min-h-0"
+              @click="reset"
+            />
+          </div>
+        </div>
+
+        <!-- Окно подтверждения вводом слова (#798). Фокус в окне держит и возвращает на кнопку сам
+             `B24Modal`. -->
+        <B24Modal
+          v-model:open="eraseModal"
+          title="Удалить дела без возможности восстановления?"
+          data-testid="erase-modal"
+        >
+          <template #body>
+            <div class="space-y-3 text-sm">
+              <p v-if="pending">
+                Будет удалено дел: <strong>{{ pending.count }}{{ pending.capped ? ' и более' : '' }}</strong>.
+                Восстановить их нельзя.
+              </p>
+              <B24FormField :label="`Введите «${ERASE_WORD}», чтобы подтвердить`">
+                <B24Input
+                  v-model="eraseTyped"
+                  autocomplete="off"
+                  class="w-full"
+                  data-testid="erase-confirm-input"
+                  @keydown.enter.prevent="onEraseConfirmed"
+                />
+              </B24FormField>
+            </div>
+          </template>
+          <template #footer>
+            <div class="flex w-full justify-end gap-2">
+              <B24Button
+                label="Отмена"
+                color="air-tertiary-no-accent"
+                class="min-h-11 sm:min-h-0"
+                data-testid="erase-confirm-cancel"
+                @click="eraseModal = false"
+              />
+              <B24Button
+                label="Удалить навсегда"
+                color="air-primary-alert"
+                class="min-h-11 sm:min-h-0"
+                :disabled="!eraseWordOk || erasing"
+                data-testid="erase-confirm-run"
+                @click="onEraseConfirmed"
+              />
+            </div>
+          </template>
+        </B24Modal>
+
+        <B24Alert
+          v-if="result"
+          :color="result.remaining > 0 ? 'air-primary-warning' : 'air-primary-success'"
+          :title="`Удалено дел: ${result.deleted}`"
+          :description="result.remaining > 0
+            ? `Под тот же отбор попадает ещё ${result.remaining} — нажмите «Посчитать» и повторите.`
+            : 'Под этот отбор больше ничего не осталось.'"
+        />
+
+        <B24Alert
+          v-if="error"
+          color="air-primary-alert"
+          :description="error"
+        />
+      </section>
     </template>
   </div>
 </template>

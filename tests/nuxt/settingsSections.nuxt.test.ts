@@ -6,6 +6,16 @@ import SettingsPage from '~/pages/settings.vue'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { defaultPortalSettings } from '~/utils/settings'
 import { SETTINGS_SECTIONS, showsChatPreview, type SettingsSectionId } from '~/utils/settingsSections'
+import { PopoverStub } from './helpers/popoverStub'
+
+/** Добавить правило исключения через чип и подтверждение (#798). */
+async function addRule(wrapper: Awaited<ReturnType<typeof mountSuspended>>, list: string, value: string) {
+  const box = wrapper.find(`[data-testid="${list}"]`)
+  await box.find('input').setValue(value)
+  await box.find(`[data-testid="${list}-add"]`).trigger('click')
+  await wrapper.find(`[data-testid="${list}-add-ok"]`).trigger('click')
+  await nextTick()
+}
 
 // Проводка разделов настроек (#530).
 //
@@ -26,7 +36,7 @@ vi.mock('~/composables/useB24', async () => {
 // подсказка раздела живут на странице, а форма получает раздел пропом. Проверять проводку по
 // одной только форме теперь нельзя — половина проверяемого в неё не входит.
 async function mountReady() {
-  const wrapper = await mountSuspended(SettingsPage)
+  const wrapper = await mountSuspended(SettingsPage, { global: { stubs: { B24Popover: PopoverStub } } })
   await flushPromises()
   await nextTick()
   return wrapper
@@ -108,38 +118,43 @@ describe('разделы настроек — проводка (#530)', () => {
   })
 
   it('уход в другой раздел и возврат не теряет черновик', async () => {
-    // Отдельно от предыдущего: черновик держится зеркалированием в настройки, а не кэшем.
+    // Несохранённый ввод в поле добавления живёт в состоянии раздела под `KeepAlive`: обычный
+    // переход между разделами его не стирает (стирают только «Отмена» и перечитывание, ниже).
     const wrapper = await mountReady()
     await openSection(wrapper, 'Исключения')
-    await wrapper.find('textarea[data-testid="exclude-counterparty"]').setValue('BY00 ЧЕРНОВИК')
+    await wrapper.find('[data-testid="exclude-counterparty"] input').setValue('BY00 ЧЕРНОВИК')
     await openSection(wrapper, 'Уведомления в чат')
     await openSection(wrapper, 'Исключения')
-    expect((wrapper.find('textarea[data-testid="exclude-counterparty"]').element as HTMLTextAreaElement).value)
+    expect((wrapper.find('[data-testid="exclude-counterparty"] input').element as HTMLInputElement).value)
       .toBe('BY00 ЧЕРНОВИК')
   })
 
   it('поле «чужие счета» реально пишет в настройки', async () => {
-    // Зеркальный тест к уже существующему на «по теме платежа»: без него поле могло никуда не
-    // писаться, и мутация «убрать watch» проходила зелёной.
+    // Подтверждённое добавление обязано дойти до настроек: иначе чипы рисовались бы, а сохранять
+    // было бы нечего.
     const wrapper = await mountReady()
     await openSection(wrapper, 'Исключения')
-    await wrapper.find('textarea[data-testid="exclude-counterparty"]').setValue('BY11\nBY22')
+    await addRule(wrapper, 'exclude-counterparty', 'BY11')
+    await addRule(wrapper, 'exclude-counterparty', 'BY22')
     expect(useChatSettings().settings.chat.rules.excludeCounterpartyAccounts).toEqual(['BY11', 'BY22'])
   })
 
-  it('поля «Исключений» пересеваются после перечитывания настроек', async () => {
+  it('«Отмена»/перечитывание: чипы — серверные, несохранённый черновик в поле стёрт', async () => {
     // ⚠ Сценарий «Отмена»: настройки перечитаны с сервера, а раздел лежит в кэше `KeepAlive` и
-    // `onMounted` второй раз не позовут. Без пересева в поле оставался бы отменённый текст, и
-    // первое же нажатие клавиши вернуло бы его в настройки — то есть отмена тихо не срабатывала.
+    // второй раз не монтируется. Отменённое не должно пережить отмену — ни подтверждённым чипом,
+    // ни недописанным текстом в поле добавления.
     const wrapper = await mountReady()
     await openSection(wrapper, 'Исключения')
-    await wrapper.find('textarea[data-testid="exclude-counterparty"]').setValue('ОТМЕНЁННОЕ')
+    await addRule(wrapper, 'exclude-counterparty', 'ОТМЕНЁННОЕ')
+    await wrapper.find('[data-testid="exclude-counterparty"] input').setValue('НЕДОПИСАННОЕ')
     await openSection(wrapper, 'Уведомления в чат')
     // Сервер вернул свою копию (эмулируем то, что делает cs.load()).
     useChatSettings().settings.chat.rules.excludeCounterpartyAccounts = ['BY-СЕРВЕРНОЕ']
     await openSection(wrapper, 'Исключения')
-    expect((wrapper.find('textarea[data-testid="exclude-counterparty"]').element as HTMLTextAreaElement).value)
-      .toBe('BY-СЕРВЕРНОЕ')
+    const chips = wrapper.findAll('[data-testid="exclude-counterparty-chip"]').map(c => c.text())
+    expect(chips.join(' ')).toContain('BY-СЕРВЕРНОЕ')
+    expect(chips.join(' ')).not.toContain('ОТМЕНЁННОЕ')
+    expect((wrapper.find('[data-testid="exclude-counterparty"] input').element as HTMLInputElement).value).toBe('')
   })
 
   it('панель настроек прокручивает ТЕЛО (min-h-0), а не гасит overflow (#33)', async () => {

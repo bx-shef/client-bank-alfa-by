@@ -1,40 +1,29 @@
 <script setup lang="ts">
-import { onActivated, onMounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useChatSettings } from '~/composables/useChatSettings'
-import { parseRuleLines } from '~/utils/statement'
 
 // Раздел «Исключения» (#530): операции, пропускаемые ЦЕЛИКОМ.
-
+// Правила — чипами с подтверждением добавления и удаления (#798). Пишем прямо в массивы настроек:
+// прежнее текстовое поле с посевом на `onActivated` больше не нужно — отменённая «Отменой» правка
+// не воскреснет, потому что промежуточного текста, который её держал, нет.
 const { settings } = useChatSettings()
-
-// Текстовые поля правят построчные списки; зеркалим их в настройки через `parseRuleLines`.
-//
-// ⚠ Посев идёт на монтировании И на ВОЗВРАЩЕНИИ из кэша. Второе не перестраховка: раздел живёт
-// под `KeepAlive`, поэтому уход на соседний раздел его НЕ размонтирует — `onMounted` при возврате
-// уже не позовут. Замерено: без `onActivated` «Отмена» перечитывала настройки с сервера, а в
-// текстовом поле оставался отменённый текст, и первое же нажатие клавиши возвращало его обратно
-// в настройки через `watch` ниже. То есть отменённая правка тихо воскресала и сохранялась.
-//
-// ⚠ Повторный посев безопасен: всё, что человек ввёл, `watch` уже зеркалит в настройки на каждом
-// вводе, поэтому посев из настроек возвращает ровно тот же текст.
-const patternsText = ref('')
-const counterpartyText = ref('')
-function seed() {
-  patternsText.value = (settings.chat.rules.excludePurposePatterns ?? []).join('\n')
-  counterpartyText.value = (settings.chat.rules.excludeCounterpartyAccounts ?? []).join('\n')
-}
-onMounted(seed)
-onActivated(seed)
-watch(patternsText, v => (settings.chat.rules.excludePurposePatterns = parseRuleLines(v)))
-watch(counterpartyText, v => (settings.chat.rules.excludeCounterpartyAccounts = parseRuleLines(v)))
+const counterparty = computed<string[]>({
+  get: () => settings.chat.rules.excludeCounterpartyAccounts ?? [],
+  set: v => (settings.chat.rules.excludeCounterpartyAccounts = v)
+})
+const patterns = computed<string[]>({
+  get: () => settings.chat.rules.excludePurposePatterns ?? [],
+  set: v => (settings.chat.rules.excludePurposePatterns = v)
+})
 </script>
 
 <template>
   <div class="space-y-4">
+    <!-- ⚠ Прежний абзац советовал переключатели «Приходы/Расходы», «чтобы не слать в чат, но
+         заносить в CRM» — это неправда: они гейт ЗАГРУЗКИ (#44), раздел «Что переносить в CRM». -->
     <p class="text-sm text-(--ui-color-base-3)">
       Такие операции <strong>полностью пропускаются</strong>: не создаётся дело в CRM и не уходит
-      уведомление в чат. (Чтобы просто не слать в чат, но заносить в CRM — используйте
-      переключатели «Приходы/Расходы» в разделе «Уведомления в чат».)
+      уведомление в чат.
     </p>
     <!-- ⚠ Фраза про «сами не исключаем» стоит НА ЭКРАНЕ, а не только в справке: без неё пустые
          поля читаются как «приложение уже отфильтровало очевидное», и админ не понимает, почему
@@ -59,31 +48,30 @@ watch(counterpartyText, v => (settings.chat.rules.excludeCounterpartyAccounts = 
          тратит лимит запросов. Оставался единственный случай — файловая загрузка, где паузе нечего
          останавливать; владелец его отклонил: кто грузит файл выписки, знает, что грузит. Здесь
          остаются исключения по ЧУЖОЙ стороне и по тексту — то, чего пауза не умеет в принципе. -->
-    <B24FormField
-      label="Чужие счета — пропускать этих плательщиков"
-      description="Номера счетов КОНТРАГЕНТОВ, которых незачем заводить в CRM: налоговая, комиссии банка, эквайринг, связь, топливо. Ваш собственный поток продолжает работать — выключаются только платежи с этих счетов, и они перестают заводить дела в «моей компании»."
-    >
-      <B24Textarea
-        v-model="counterpartyText"
-        :rows="3"
-        autoresize
-        placeholder="BY00 — счёт налоговой, банка, эквайринга"
-        class="w-full font-mono text-xs"
-        data-testid="exclude-counterparty"
-      />
-    </B24FormField>
-    <B24FormField
-      label="Назначение платежа — пропускать по тексту"
-      description="Подстроки, по одной в строке. Совпало — операция не попадёт в CRM. Напр.: между своими счетами."
-    >
-      <B24Textarea
-        v-model="patternsText"
-        :rows="3"
-        autoresize
-        placeholder="между своими счетами"
-        class="w-full text-xs"
-        data-testid="exclude-patterns"
-      />
-    </B24FormField>
+    <B24Card>
+      <div class="space-y-5">
+        <SettingsExclusionRuleList
+          v-model="counterparty"
+          label="Чужие счета — пропускать этих плательщиков"
+          hint="Счета КОНТРАГЕНТОВ, которых незачем заводить в CRM: налоговая, комиссии банка, эквайринг, связь, топливо."
+          placeholder="BY00 — счёт налоговой, банка, эквайринга"
+          add-label="+ Счёт"
+          noun="счёт"
+          mono
+          split="account"
+          testid="exclude-counterparty"
+        />
+        <SettingsExclusionRuleList
+          v-model="patterns"
+          label="Назначение платежа — пропускать по тексту"
+          hint="Подстрока в назначении, напр. «между своими счетами»."
+          placeholder="между своими счетами"
+          add-label="+ Слово"
+          noun="слово"
+          split="phrase"
+          testid="exclude-patterns"
+        />
+      </div>
+    </B24Card>
   </div>
 </template>

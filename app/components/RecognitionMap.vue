@@ -111,7 +111,7 @@ const previewIds = computed<RecognizedId[]>(() =>
 
     <!-- Matrices: one row = mask → kind (+ optional note). -->
     <div class="mb-2 text-sm font-medium">
-      Матрицы ({{ recognition.matrices.length }})
+      Маски ({{ recognition.matrices.length }})
     </div>
     <p
       v-if="recognition.matrices.length === 0"
@@ -120,56 +120,132 @@ const previewIds = computed<RecognizedId[]>(() =>
     >
       Матриц нет — распознавание не сработает. Добавьте хотя бы одну.
     </p>
-    <ul class="mb-3 space-y-2">
-      <li
-        v-for="(m, i) in recognition.matrices"
-        :key="rowKey(m)"
-        class="flex flex-wrap items-start gap-2"
-        data-testid="matrix-row"
+    <!-- Маски таблицей (#798): маска — вид сущности по-русски — комментарий. Технический код вида
+         (`IdentifierKind`) на экран не выходит: в выпадающем списке только русские подписи. На
+         390 px строка складывается в карточку с подписями в ячейках. -->
+    <table
+      v-if="recognition.matrices.length"
+      class="mb-3 block w-full text-sm sm:table"
+      role="table"
+      aria-label="Маски распознавания"
+      data-testid="matrix-table"
+    >
+      <caption class="sr-only">
+        Маски распознавания: маска, вид сущности, комментарий
+      </caption>
+      <thead class="hidden sm:table-header-group">
+        <tr class="text-left text-xs text-(--ui-color-base-3)">
+          <th
+            scope="col"
+            role="columnheader"
+            class="py-2 pe-2 font-medium"
+          >
+            Маска
+          </th>
+          <th
+            scope="col"
+            role="columnheader"
+            class="py-2 pe-2 font-medium"
+          >
+            Что это за номер
+          </th>
+          <th
+            scope="col"
+            role="columnheader"
+            class="py-2 pe-2 font-medium"
+          >
+            Комментарий
+          </th>
+          <th
+            scope="col"
+            role="columnheader"
+            class="py-2 font-medium"
+          >
+            <span class="sr-only">Действия</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody
+        role="rowgroup"
+        class="block sm:table-row-group"
       >
-        <B24Input
-          :model-value="m.mask"
-          placeholder="СЧ-dddd"
-          :disabled="disabled"
-          size="sm"
-          class="w-40 font-mono"
-          aria-label="Маска"
-          @update:model-value="v => (m.mask = String(v))"
-        />
-        <B24Select
-          :model-value="m.kind"
-          :items="IDENTIFIER_KIND_ITEMS"
-          :disabled="disabled"
-          size="sm"
-          class="w-72"
-          aria-label="Вид сущности"
-          @update:model-value="v => (m.kind = v as IdentifierKind)"
-        />
-        <B24Input
-          :model-value="m.note ?? ''"
-          placeholder="комментарий (необязательно)"
-          :disabled="disabled"
-          size="sm"
-          class="w-48"
-          aria-label="Комментарий"
-          @update:model-value="v => (m.note = String(v).trim() || undefined)"
-        />
-        <B24Button
-          color="air-tertiary-no-accent"
-          size="sm"
-          :disabled="disabled"
-          aria-label="Удалить матрицу"
-          data-testid="matrix-remove"
-          @click="removeMatrix(i)"
+        <tr
+          v-for="(m, i) in recognition.matrices"
+          :key="rowKey(m)"
+          role="row"
+          class="flex flex-col gap-2 border-t border-(--ui-color-design-tinted-na-stroke) py-2 sm:table-row"
+          data-testid="matrix-row"
         >
-          Удалить
-        </B24Button>
-      </li>
-    </ul>
+          <td
+            role="cell"
+            class="sm:py-2 sm:pe-2 sm:align-top"
+          >
+            <span class="text-xs text-(--ui-color-base-3) sm:hidden">Маска</span>
+            <B24Input
+              :model-value="m.mask"
+              placeholder="СЧ-d+"
+              :disabled="disabled"
+              size="sm"
+              class="w-full font-mono sm:w-40"
+              aria-label="Маска"
+              @update:model-value="v => (m.mask = String(v))"
+            />
+          </td>
+          <td
+            role="cell"
+            class="sm:py-2 sm:pe-2 sm:align-top"
+          >
+            <span class="text-xs text-(--ui-color-base-3) sm:hidden">Что это за номер</span>
+            <B24Select
+              :model-value="m.kind"
+              :items="IDENTIFIER_KIND_ITEMS"
+              :disabled="disabled"
+              size="sm"
+              class="w-full sm:w-64"
+              aria-label="Что это за номер"
+              data-testid="matrix-kind"
+              @update:model-value="v => (m.kind = v as IdentifierKind)"
+            />
+          </td>
+          <td
+            role="cell"
+            class="sm:py-2 sm:pe-2 sm:align-top"
+          >
+            <span class="text-xs text-(--ui-color-base-3) sm:hidden">Комментарий</span>
+            <B24Input
+              :model-value="m.note ?? ''"
+              placeholder="необязательно"
+              :disabled="disabled"
+              size="sm"
+              class="w-full sm:w-44"
+              aria-label="Комментарий"
+              @update:model-value="v => (m.note = String(v).trim() || undefined)"
+            />
+          </td>
+          <td
+            role="cell"
+            class="sm:py-2 sm:align-top"
+          >
+            <B24Button
+              color="air-tertiary-no-accent"
+              size="sm"
+              class="min-h-11 sm:min-h-0"
+              :disabled="disabled"
+              :aria-label="`Удалить маску ${m.mask || 'без текста'}`"
+              data-testid="matrix-remove"
+              @click="removeMatrix(i)"
+            >
+              Удалить
+            </B24Button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
     <div class="flex flex-wrap items-center gap-2">
       <B24Button
         color="air-tertiary-no-accent"
         size="sm"
+        class="min-h-11 sm:min-h-0"
         :disabled="disabled"
         data-testid="matrix-add"
         @click="addMatrix"
@@ -183,6 +259,7 @@ const previewIds = computed<RecognizedId[]>(() =>
       <B24Button
         color="air-secondary-accent-1"
         size="sm"
+        class="min-h-11 sm:min-h-0"
         :disabled="disabled || presetsLeft === 0"
         data-testid="matrix-presets"
         @click="addPresets"

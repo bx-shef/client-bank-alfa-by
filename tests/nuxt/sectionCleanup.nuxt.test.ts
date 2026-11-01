@@ -3,6 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import SectionCleanup from '~/components/settings/SectionCleanup.vue'
+import { ModalStub } from './helpers/modalStub'
 
 // Раздел «Очистка» (#576 п.4). Проверяется главное обещание: удалить можно ТОЛЬКО после того, как
 // человеку назвали число, и любое изменение отбора это обещание снимает.
@@ -46,7 +47,7 @@ afterEach(() => {
 })
 
 async function mountReady() {
-  const w = await mountSuspended(SectionCleanup)
+  const w = await mountSuspended(SectionCleanup, { global: { stubs: { B24Modal: ModalStub } } })
   await flushPromises()
   await nextTick()
   return w
@@ -98,6 +99,8 @@ describe('раздел «Очистка» (#576 п.4)', () => {
     await btn(w, 'Посчитать')!.trigger('click')
     await flushPromises()
     await btn(w, 'Да, стереть')!.trigger('click')
+    await w.find('input[data-testid="erase-confirm-input"]').setValue('Удалить')
+    await w.find('[data-testid="erase-confirm-run"]').trigger('click')
     await flushPromises()
     const urls = fetchMock.mock.calls.map(c => c[0])
     expect(urls).toContain('/api/activities/erasable')
@@ -185,5 +188,78 @@ describe('SectionCleanup — автоудаление (#722)', () => {
     // что у авто-проведения.
     const w = await mountReady()
     expect(w.find('[data-testid="auto-erase-warning"]').exists()).toBe(false)
+  })
+})
+
+describe('«Очистка»: подтверждение вводом слова (#798)', () => {
+  it('стирание идёт только после ТОЧНОГО слова в окне', async () => {
+    const w = await mountReady()
+    await btn(w, 'Посчитать')!.trigger('click')
+    await flushPromises()
+    await btn(w, 'Да, стереть')!.trigger('click')
+    await nextTick()
+    // Окно открылось, называет число, сеть не трогали.
+    expect(w.find('[data-testid="erase-modal"]').text()).toContain('Будет удалено дел: 7')
+    expect(fetchMock.mock.calls.some(c => c[0] === '/api/activities/erase')).toBe(false)
+    const run = () => w.find('[data-testid="erase-confirm-run"]')
+    expect(run().attributes('disabled')).toBeDefined()
+    await w.find('input[data-testid="erase-confirm-input"]').setValue('удали')
+    expect(run().attributes('disabled')).toBeDefined()
+    await w.find('input[data-testid="erase-confirm-input"]').setValue(' удалить ')
+    expect(run().attributes('disabled')).toBeUndefined()
+    await run().trigger('click')
+    await flushPromises()
+    expect(fetchMock.mock.calls.some(c => c[0] === '/api/activities/erase')).toBe(true)
+  })
+
+  it('опасная зона обведена и подписана', async () => {
+    const w = await mountReady()
+    expect(w.find('[data-testid="erase-danger-zone"]').text()).toContain('Опасная зона')
+  })
+})
+
+describe('«Очистка»: окно подтверждения разоружается (#798)', () => {
+  it('повторное открытие окна — с пустым полем и неактивной кнопкой', async () => {
+    const w = await mountReady()
+    await btn(w, 'Посчитать')!.trigger('click')
+    await flushPromises()
+    await btn(w, 'Да, стереть')!.trigger('click')
+    await w.find('input[data-testid="erase-confirm-input"]').setValue('Удалить')
+    await w.find('[data-testid="erase-confirm-cancel"]').trigger('click') // закрыли окно
+    await nextTick()
+    await btn(w, 'Да, стереть')!.trigger('click')
+    await nextTick()
+    expect((w.find('input[data-testid="erase-confirm-input"]').element as HTMLInputElement).value).toBe('')
+    expect(w.find('[data-testid="erase-confirm-run"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('смена отбора закрывает окно', async () => {
+    const w = await mountReady()
+    await btn(w, 'Посчитать')!.trigger('click')
+    await flushPromises()
+    await btn(w, 'Да, стереть')!.trigger('click')
+    await nextTick()
+    expect(w.find('[data-testid="erase-modal"]').exists()).toBe(true)
+    await btn(w, 'BY01ALFA')!.trigger('click')
+    await nextTick()
+    expect(w.find('[data-testid="erase-modal"]').exists()).toBe(false)
+  })
+})
+
+describe('«Очистка»: настоящий B24Modal (#798)', () => {
+  it('окно открывается в body и требует слово', async () => {
+    const w = await mountSuspended(SectionCleanup, { attachTo: document.body })
+    await flushPromises()
+    await btn(w, 'Посчитать')!.trigger('click')
+    await flushPromises()
+    await btn(w, 'Да, стереть')!.trigger('click')
+    await flushPromises()
+    await new Promise(r => setTimeout(r, 0))
+    const input = document.body.querySelector<HTMLInputElement>('input[data-testid="erase-confirm-input"]')
+    expect(input, 'поле подтверждения в body').not.toBeNull()
+    const run = document.body.querySelector<HTMLButtonElement>('[data-testid="erase-confirm-run"]')
+    expect(run?.disabled).toBe(true)
+    w.unmount()
+    document.body.innerHTML = ''
   })
 })

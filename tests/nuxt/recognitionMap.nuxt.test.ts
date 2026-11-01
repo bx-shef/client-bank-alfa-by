@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { MATRIX_PRESETS } from '~/utils/recognitionKinds'
+import { IDENTIFIER_KIND_LABELS, MATRIX_PRESETS } from '~/utils/recognitionKinds'
 import RecognitionMap from '~/components/RecognitionMap.vue'
 import type { RecognitionSettings } from '~/utils/settings'
 
@@ -79,5 +79,18 @@ describe('RecognitionMap', () => {
     // Повторный клик не задвоил бы маски — кнопка выключена и говорит почему.
     expect(wrapper.find('[data-testid="matrix-presets"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-testid="matrix-presets"]').text()).toContain('уже добавлены')
+  })
+})
+
+describe('RecognitionMap: маски таблицей (#798)', () => {
+  it('строки — в таблице с подписью, вид сущности показан по-русски, а не кодом', async () => {
+    const wrapper = await mountSuspended(RecognitionMap, { props: { modelValue: model({ matrices: [{ mask: 'СЧ-d+', kind: 'invoice-number' }] }) } })
+    const table = wrapper.find('[data-testid="matrix-table"]')
+    expect(table.exists()).toBe(true)
+    expect(table.find('caption').text()).toContain('Маски распознавания')
+    expect(table.findAll('[data-testid="matrix-row"]')).toHaveLength(1)
+    const kind = table.find('[data-testid="matrix-kind"]').text()
+    expect(kind).toContain(IDENTIFIER_KIND_LABELS['invoice-number'])
+    expect(kind).not.toContain('invoice-number')
   })
 })
