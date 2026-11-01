@@ -870,7 +870,7 @@ watch(() => items.value.length, async () => {
                  `aria-label` даёт имя кнопке для скринридера. -->
             <B24Button
               :icon="UploadFileIcon"
-              color="air-boost"
+              color="air-primary"
               size="sm"
               aria-label="Загрузить выписку"
               @click="openImport"
@@ -935,7 +935,7 @@ watch(() => items.value.length, async () => {
         <B24Button
           v-if="isBitrixMobile && !isLauncher"
           :icon="UploadFileIcon"
-          color="air-boost"
+          color="air-primary"
           size="md"
           label="Загрузить выписку"
           block

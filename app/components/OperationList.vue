@@ -184,7 +184,7 @@ const hasItems = computed(() => props.items.length > 0)
              понять, кто платил. Ниже `sm` сумма уходит ПОД текст и получает всю ширину. -->
         <button
           type="button"
-          class="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-(--ui-color-bg-content-secondary) light:hover:bg-[#f6f8f9] sm:items-center"
+          class="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-(--ui-color-bg-content-secondary) light:hover:bg-[#f6f8f9] dark:hover:bg-(--tai-surface-3) sm:items-center"
         >
           <span
             class="flex size-10 shrink-0 items-center justify-center rounded-lg"

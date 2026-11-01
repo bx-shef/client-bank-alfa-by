@@ -1,5 +1,6 @@
 @import "tailwindcss" theme(static);
 @import "@bitrix24/b24ui-nuxt";
+@import "./iris.css";
 
 /**
  * Шрифты — self-hosted (без вызовов Google Fonts CDN): убирает render-blocking
@@ -13,6 +14,11 @@
 @import "@fontsource/roboto-mono/400.css";
 @import "@fontsource/roboto-mono/500.css";
 @import "@fontsource/roboto-mono/600.css";
+/* Inter Tight — шрифт дизайна v2, применяется только внутри .iris-shell (#794). */
+@import "@fontsource/inter-tight/400.css";
+@import "@fontsource/inter-tight/500.css";
+@import "@fontsource/inter-tight/600.css";
+@import "@fontsource/inter-tight/700.css";
 
 @layer base {
   html {
