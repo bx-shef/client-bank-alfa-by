@@ -4,6 +4,9 @@ import { ref } from 'vue'
 import StatementUpload from '~/components/StatementUpload.vue'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import OperationList from '~/components/OperationList.vue'
+import { decodeAndParse } from '~/utils/importUpload'
+import { splitByDirection } from '~/utils/statement'
 
 const fixture = (rel: string) => join(import.meta.dirname, '..', 'fixtures', rel)
 
@@ -26,6 +29,13 @@ vi.mock('~/composables/useFeedback', () => ({
     rememberRated: () => {}
   })
 }))
+
+// Отправку в портал мокаем: шаг «Запись» обязан загораться только на УСПЕШНОМ ответе.
+const submitFiles = vi.hoisted(() => vi.fn(async () => ({ ok: true, message: 'ok', batchIds: [] as string[] })))
+vi.mock('~/composables/useImport', () => ({ useImport: () => ({ submitFiles }) }))
+
+const currentStep = (w: Awaited<ReturnType<typeof mountSuspended>>) =>
+  w.find('[data-testid="import-steps"] [aria-current="step"]').text()
 
 // Render/wiring test. The parse itself (windows-1251 decode → operations, dedup,
 // validation) is covered on real fixtures in tests/importUpload.test.ts; the
@@ -123,10 +133,51 @@ describe('StatementUpload', () => {
     expect(wrapper.find('[data-testid="all-failed"]').exists(), 'формат-то как раз понят').toBe(false)
   })
 
-  it('а вот нераспознанный формат предупреждение показывает', async () => {
+  it('нераспознанный формат называет строка файла — общего алерта нет (#796)', async () => {
     const wrapper = await mountSuspended(StatementUpload)
     await drop(wrapper, 'garbage.txt', Buffer.from('это не выписка\nвообще\n', 'utf8'))
-    expect(wrapper.find('[data-testid="all-failed"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="all-failed"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="file-list"]').text()).toContain('garbage.txt')
+  })
+
+  it('шаги: Файлы → Проверка → Запись только после успешной отправки (#796)', async () => {
+    const wrapper = await mountSuspended(StatementUpload)
+    expect(currentStep(wrapper)).toContain('Файлы')
+    await drop(wrapper, 'alfa.txt', readFileSync(fixture('client-bank/demo-type4-alfa.txt')))
+    expect(currentStep(wrapper)).toContain('Проверка')
+    await wrapper.find('[data-testid="write-crm"]').trigger('click')
+    for (let i = 0; i < 3; i++) await new Promise(r => setTimeout(r))
+    expect(submitFiles).toHaveBeenCalled()
+    expect(currentStep(wrapper)).toContain('Запись')
+    expect(wrapper.find('[data-testid="write-crm"]').attributes('disabled'), 'повторная отправка после успеха не нужна').toBeDefined()
+  })
+
+  it('чипы считают направления, список следует фильтру, кнопка — всегда полный итог (#796)', async () => {
+    const bytes = readFileSync(fixture('paritet/settlement-rub.txt'))
+    const { credits, debits } = splitByDirection(decodeAndParse(bytes))
+    const total = credits.length + debits.length
+    expect(credits.length && debits.length, 'фикстуре нужны оба направления').toBeTruthy()
+
+    const wrapper = await mountSuspended(StatementUpload)
+    await drop(wrapper, 'paritet.txt', bytes)
+    const chip = (label: string) => wrapper.findAll('button').find(b => b.text().startsWith(label))!
+    expect(chip('Приходы').text()).toBe(`Приходы (${credits.length})`)
+    expect(chip('Расходы').text()).toBe(`Расходы (${debits.length})`)
+    const rows = () => (wrapper.findComponent(OperationList).props('items') as unknown[]).length
+
+    await chip('Приходы').trigger('click')
+    expect(rows()).toBe(credits.length)
+    const write = wrapper.find('[data-testid="write-crm"]')
+    expect(write.text(), 'уходит файл целиком, а не отфильтрованное').toContain(String(total))
+    expect(write.attributes('aria-label')).toMatch(new RegExp(`^Записать в CRM: ${total} операци`))
+    await chip('Расходы').trigger('click')
+    expect(rows()).toBe(debits.length)
+    await chip('Все').trigger('click')
+    expect(rows()).toBe(total)
+
+    // Опознания в предпросмотре нет — и фильтра по нему тоже.
+    expect(wrapper.text()).not.toContain('найдена')
+    expect(wrapper.text()).not.toContain('не опознана')
   })
 
   it('без разбора и без итога виджетов отзыва нет — спрашивать не о чем (#499)', async () => {

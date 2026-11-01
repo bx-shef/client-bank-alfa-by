@@ -4,9 +4,11 @@
 // Reuses the tested parser (importUpload → manualImport) and the OperationList
 // component. Writing the parsed batch to CRM is a later slice (file-parse queue).
 import { computed, onMounted, ref } from 'vue'
+import UploadFileIcon from '@bitrix24/b24icons-vue/outline/UploadFileIcon'
 import {
   ACCEPTED_EXTENSIONS,
   MAX_UPLOAD_FILES,
+  UPLOAD_FORMATS_LINE,
   decodeUploadText,
   dedupItems,
   deferToEventLoop,
@@ -20,6 +22,7 @@ import { useImport, type ImportOutcome } from '~/composables/useImport'
 import { useImportBatches } from '~/composables/useImportBatches'
 import { useLocalMode } from '~/composables/useLocalMode'
 import { useChatSettings } from '~/composables/useChatSettings'
+import { pluralRu } from '~/utils/importStatus'
 import { batchStateLabel, summaryMessage } from '~/utils/importBatchView'
 
 // Локальный режим форка (#39): скрывает попап «оцените приложение» (наш листинг Маркета).
@@ -87,6 +90,28 @@ const emptyReason = computed(() => {
 })
 const errCount = computed(() => results.value.filter(r => !r.ok).length)
 const totals = computed(() => splitByDirection(allItems.value))
+
+// Шаги «Файлы → Проверка → Запись» (#796) — ВЫВОДЯТСЯ из состояния, а не хранятся: второй источник
+// правды о том, где человек, разошёлся бы с тем, что он видит на экране.
+const STEPS = ['Файлы', 'Проверка', 'Запись'] as const
+// «Запись» загорается только на УСПЕШНОЙ отправке: отказ оставляет человека на проверке.
+const step = computed(() => submitResult.value?.ok ? 2 : allItems.value.length ? 1 : 0)
+const writeAriaLabel = computed(() => `Записать в CRM: ${allItems.value.length} `
+  + pluralRu(allItems.value.length, ['операция', 'операции', 'операций']))
+
+// Фильтр предпросмотра (#796). Только то, что разбор в браузере знает честно — направление.
+// «Найдена / не опознана» из макета требует поиска в CRM, которого у предпросмотра нет: показать
+// его значило бы выдумать результат опознания до записи.
+type PreviewFilter = 'all' | 'credit' | 'debit'
+const previewFilter = ref<PreviewFilter>('all')
+const previewChips = computed(() => [
+  { value: 'all' as const, label: `Все (${allItems.value.length})` },
+  { value: 'credit' as const, label: `Приходы (${totals.value.credits.length})` },
+  { value: 'debit' as const, label: `Расходы (${totals.value.debits.length})` }
+])
+const previewItems = computed(() => previewFilter.value === 'credit'
+  ? totals.value.credits
+  : previewFilter.value === 'debit' ? totals.value.debits : allItems.value)
 // Files that parsed OK (aligned with results) — those we send to CRM.
 const okFiles = computed(() => batchFiles.value.filter((_, i) => results.value[i]?.ok))
 
@@ -112,6 +137,7 @@ async function processFiles(files: File[]) {
   const seq = ++procSeq
   busy.value = true
   submitResult.value = null
+  previewFilter.value = 'all'
   // Pass RAW files so processUploadBatch computes `truncated` (files beyond the cap).
   // batchFiles slices to the same cap → stays index-aligned with out.results.
   const out = await processUploadBatch(files, deferToEventLoop, loadPdfInBrowser)
@@ -161,6 +187,7 @@ function clearAll() {
   batchFiles.value = []
   truncated.value = 0
   submitResult.value = null
+  previewFilter.value = 'all'
   feedbackFileName.value = ''
   feedbackFileText.value = ''
   if (fileInput.value) fileInput.value.value = ''
@@ -169,6 +196,39 @@ function clearAll() {
 
 <template>
   <div class="space-y-6">
+    <!-- Шаги (#796): только индикатор, не навигация — шаг задаёт состояние, а не клик. -->
+    <ol
+      class="flex flex-wrap items-center gap-2 text-sm"
+      aria-label="Шаги загрузки"
+      data-testid="import-steps"
+    >
+      <li
+        v-for="(label, i) in STEPS"
+        :key="label"
+        class="flex items-center gap-2"
+        :aria-current="i === step ? 'step' : undefined"
+      >
+        <span
+          class="flex size-6 items-center justify-center rounded-full text-xs font-semibold"
+          :class="i === step
+            ? 'bg-(--ui-color-design-filled-bg) text-(--ui-color-design-filled-content)'
+            : i < step ? 'bg-(--ui-color-design-tinted-na-bg) text-(--ui-color-base-1)' : 'border border-(--ui-color-base-4) text-(--ui-color-base-3)'"
+          aria-hidden="true"
+        >{{ i < step ? '✓' : i + 1 }}</span>
+        <span :class="i === step ? 'font-semibold' : 'text-(--ui-color-base-3)'">{{ label }}<span
+          v-if="i < step"
+          class="sr-only"
+        > (выполнено)</span><span
+          v-else-if="i === step"
+          class="sr-only"
+        > (текущий шаг)</span></span>
+        <span
+          v-if="i < STEPS.length - 1"
+          class="text-(--ui-color-base-4)"
+          aria-hidden="true"
+        >→</span>
+      </li>
+    </ol>
     <!-- Dropzone -->
     <div
       class="rounded-2xl border-2 border-dashed p-8 text-center transition-colors"
@@ -180,27 +240,32 @@ function clearAll() {
       @dragleave.prevent="dragOver = false"
       @drop.prevent="onDrop"
     >
-      <!-- ⚠ Форматы перечислены ВСЕ: человек с выпиской третьего формата иначе прочитает, что его
-           банк не поддерживается, и не станет пробовать. -->
+      <UploadFileIcon
+        class="mx-auto mb-2 size-10 text-(--ui-color-base-3)"
+        aria-hidden="true"
+      />
+      <!-- Заголовок и одна короткая строка: на 390 px перечень кодов формата переносился бы
+           по строкам. Банки — текстом, без логотипов (решение владельца, #802). -->
+      <p class="mb-1 font-medium">
+        Перетащите файл выписки сюда
+      </p>
       <p class="text-sm text-(--ui-color-base-3)">
-        Перетащите сюда файл выписки ({{ ACCEPTED_EXTENSIONS.join(', ') }}) — формат
-        <code class="rounded bg-(--ui-color-design-tinted-na-bg) px-1 py-0.5">1CClientBankExchange</code>,
-        client-bank <code class="rounded bg-(--ui-color-design-tinted-na-bg) px-1 py-0.5">***** ^Type=</code>,
-        звёздочный <code class="rounded bg-(--ui-color-design-tinted-na-bg) px-1 py-0.5">*0*…</code>
-        или CSV-выгрузка Приорбанка / Альфа-Банка
+        {{ UPLOAD_FORMATS_LINE }} · {{ ACCEPTED_EXTENSIONS.join(', ') }}
       </p>
       <div class="mt-4 flex items-center justify-center gap-3">
         <B24Button
           label="Выбрать файлы"
           color="air-primary"
           :loading="busy"
+          class="min-h-11 sm:min-h-0"
           data-testid="pick"
           @click="fileInput?.click()"
         />
         <B24Button
-          v-if="results.length"
+          v-if="results.length || batchFiles.length"
           label="Очистить"
           color="air-secondary-no-accent"
+          class="min-h-11 sm:min-h-0"
           data-testid="clear"
           @click="clearAll()"
         />
@@ -335,22 +400,49 @@ function clearAll() {
               Предпросмотр операций
             </h2>
           </template>
-          <OperationList :items="allItems" />
+          <div
+            role="group"
+            aria-label="Направление операций"
+            class="mb-3 flex flex-wrap items-center gap-2"
+          >
+            <B24Button
+              v-for="c in previewChips"
+              :key="c.value"
+              :label="c.label"
+              :color="previewFilter === c.value ? 'air-primary' : 'air-tertiary-no-accent'"
+              :aria-pressed="previewFilter === c.value"
+              size="sm"
+              class="min-h-11 sm:min-h-0"
+              @click="previewFilter = c.value"
+            />
+          </div>
+          <OperationList :items="previewItems" />
         </B24Card>
 
+        <!-- Панель записи (#796) прилипает при прокрутке страницы, где это возможно: в портале
+             высоту фрейма подгоняет fitWindow, и прокручивается уже страница портала.
+             ⚠ Панель — прямой потомок блока результатов, а не обёртки кнопки: `sticky` держится
+             только в пределах родителя, и в маленькой обёртке не липла бы вовсе. Число — все
+             разобранные операции (фильтр выше только для просмотра: уходит файл целиком). -->
+        <div
+          class="sticky bottom-0 z-10 flex flex-col gap-2 border-t border-(--ui-color-base-4) rounded-b-lg bg-(--ui-color-bg-content-primary) py-3 sm:flex-row sm:items-center sm:gap-3"
+          data-testid="write-bar"
+        >
+          <B24Button
+            :label="`Записать в CRM · ${allItems.length}`"
+            color="air-primary"
+            :loading="submitting"
+            :disabled="submitting || busy || !!submitResult?.ok"
+            :aria-label="writeAriaLabel"
+            class="min-h-11 justify-center sm:min-h-0"
+            data-testid="write-crm"
+            @click="writeToCrm()"
+          />
+          <span class="text-xs text-(--ui-color-base-3)">
+            Операции разобраны в браузере; файлы уйдут в портал, запись в CRM пойдёт в фоне.
+          </span>
+        </div>
         <div class="flex flex-col gap-3">
-          <div class="flex items-center gap-3">
-            <B24Button
-              label="Записать в CRM"
-              color="air-primary"
-              :loading="submitting"
-              data-testid="write-crm"
-              @click="writeToCrm()"
-            />
-            <span class="text-xs text-(--ui-color-base-3)">
-              Операции разобраны локально; по кнопке файл(ы) уходят в портал — запись идёт в фоне.
-            </span>
-          </div>
           <B24Alert
             v-if="submitResult"
             :color="submitResult.ok ? 'air-primary-success' : 'air-primary-alert'"
@@ -361,19 +453,8 @@ function clearAll() {
         </div>
       </template>
 
-      <!-- ⚠ Условие — «НИ ОДИН файл не разобрался», а не «нечего показать в предпросмотре».
-           Раньше блок висел `v-else-if` на предпросмотре, поэтому выписка, целиком состоящая из
-           выключенного настройкой направления (#44), давала пустой `allItems` — и приложение
-           показывало «Не удалось разобрать» прямо под зелёным бейджем «разобрано: 2» и под
-           строкой «не будут загружены — выключены расходы». То есть отправляло человека проверять
-           формат файла, с которым всё в порядке, вместо настройки, которая и отсекла операции. -->
-      <B24Alert
-        v-if="results.length && !okCount"
-        color="air-primary-warning"
-        title="Не удалось разобрать"
-        description="Проверьте формат файла: ожидается 1CClientBankExchange, client-bank «***** ^Type=» или звёздочный «*0*…»."
-        data-testid="all-failed"
-      />
+      <!-- Отказ разбора называет строка файла выше — единственный источник; отдельный общий
+           алерт дублировал её и вдобавок предлагал не все форматы. -->
       <!-- Реальный исход обработки (#417). НЕ под гейтом предпросмотра: после перезагрузки вкладки
            предпросмотра нет (он живёт только в памяти), а итог как раз и нужен — иначе восстановление
            ключей из sessionStorage опрашивало бы сервер в невидимую разметку. -->

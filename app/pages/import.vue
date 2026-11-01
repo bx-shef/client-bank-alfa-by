@@ -58,15 +58,14 @@ onMounted(async () => {
         color="air-tertiary-no-accent"
         size="sm"
         to="/app"
-        class="mb-4"
+        class="mb-4 min-h-11 sm:min-h-0"
       />
       <h1 class="text-2xl font-semibold">
         Загрузка выписки
       </h1>
       <p class="mt-2 text-sm text-(--ui-color-base-3)">
         Когда нет онлайн-подключения к банку — загрузите файл выписки, приложение
-        разберёт операции. Поддерживаются форматы 1С, client-bank и звёздочный (Паритетбанк); формат и
-        кодировка определяются автоматически.
+        разберёт операции. Формат и кодировка определяются автоматически.
       </p>
 
       <ClientOnly>
