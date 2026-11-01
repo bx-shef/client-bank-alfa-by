@@ -14,7 +14,6 @@
 
 .iris-shell {
   color-scheme: light;
-  color-scheme: light;
 
   /* ---------- Перелив (бренд) ---------- */
   --tai-iris: linear-gradient(90deg, #6E5BFF, #3FA9FF, #7CFFE4);
@@ -38,25 +37,25 @@
   --tai-overlay:     rgba(20,18,30,.40);  /* затемнение под слоем/диалогом */
 
   /* ---------- Текст ---------- */
-  --tai-text:        #1F1F23;   /* основной            16.4:1 на surface */
-  --tai-text-2:      #45454C;   /* вторичный           9.6:1  */
-  --tai-text-3:      #5E5E68;   /* слабый (подписи)    6.4:1; 5.9:1 на bg */
+  --tai-text:        #1F1F23;   
+  --tai-text-2:      #45454C;   
+  --tai-text-3:      #5E5E68;   
   --tai-text-disabled: #8C8A99; /* только для отключённых, AA не требуется */
   --tai-text-inverse: #FFFFFF;
   --tai-link-line: #2F86E0;
 
   /* ---------- Акцент ---------- */
-  --tai-accent: #4B3CD0;  /* ссылки при наведении, фокус, активные значки  8.9:1 */
+  --tai-accent: #4B3CD0;  
   --tai-accent-hover: #3E30B8;
   --tai-accent-soft: #EFEDFF;  /* фон выбранного пункта, чипа */
-  --tai-accent-on-soft: #3E30B8; /* текст на accent-soft 8.8:1 */
-  --tai-chip-text: #2E2A6B;  /* текст чипов-подсказок 10:1 на tint */
+  --tai-accent-on-soft: #3E30B8; 
+  --tai-chip-text: #2E2A6B;  
   --tai-chip-icon: #5A55E0;
   --tai-focus: #4B3CD0;
 
   /* ---------- Рамки ---------- */
   --tai-border:       #E6E3EE;  /* разделители, рамки карточек (декор) */
-  --tai-border-strong:#8E8A9E;  /* рамки полей и элементов управления, 3.4:1 */
+  --tai-border-strong:#8E8A9E;  
   --tai-border-mine: #BFD2F7;  /* пузырь сообщения сотрудника */
   --tai-border-dash:  #B8B4C4;
 
@@ -66,7 +65,7 @@
   --tai-danger:       #B42318;  --tai-danger-bg:  #FDECEA;  --tai-danger-icon:  #D23B2F;  --tai-danger-fill: #B42318;
   --tai-info:         #2A5FB0;  --tai-info-bg:    #EAF1FD;  --tai-info-icon:    #3E7BDB;
 
-  /* ---------- Графики (8 цветов, ≥3:1 к фону, различимы при дейтеранопии по светлоте) ---------- */
+  
   --tai-chart-1: #3E7BDB; /* синий */
   --tai-chart-2: #7A4FE0; /* фиолетовый */
   --tai-chart-3: #B8862A; /* янтарь */
@@ -86,7 +85,7 @@
 
   /* ---------- Шрифт ---------- */
   --tai-font: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --tai-font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --tai-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --tai-fs-11: 11.5px;  --tai-lh-11: 16px;   /* подписи, время, бейджи */
   --tai-fs-12: 12.5px;  --tai-lh-12: 18px;   /* мелкий текст, заголовки колонок */
   --tai-fs-13: 13.5px;  --tai-lh-13: 20px;   /* кнопки, чипы, таблицы, меню */
@@ -142,8 +141,7 @@
   --tai-focus-ring: 0 0 0 2px var(--tai-surface), 0 0 0 4px var(--tai-focus);
 }
 
-.dark .iris-shell,
-.iris-shell.dark {
+.dark .iris-shell {
   color-scheme: dark;
 
   --tai-iris-tint: linear-gradient(100deg, rgba(110,91,255,.18), rgba(63,169,255,.18) 55%, rgba(124,255,228,.14));
@@ -161,14 +159,14 @@
   --tai-surface-glass: rgba(28,27,36,.85);
   --tai-overlay:     rgba(0,0,0,.55);
 
-  --tai-text:        #ECEBF2;  /* 14.6:1 на surface */
-  --tai-text-2:      #C9C7D4;  /* 10.4:1 */
-  --tai-text-3:      #A3A1B0;  /*  6.9:1 */
+  --tai-text:        #ECEBF2;  
+  --tai-text-2:      #C9C7D4;  
+  --tai-text-3:      #A3A1B0;  
   --tai-text-disabled: #6C6A7A;
   --tai-text-inverse: #FFFFFF;
   --tai-link-line: #7CC6FF;
 
-  --tai-accent: #A9B4FF;  /* 8.2:1 на surface */
+  --tai-accent: #A9B4FF;  
   --tai-accent-hover: #C3CBFF;
   --tai-accent-soft: rgba(110,91,255,.22);
   --tai-accent-on-soft: #D3D8FF;
@@ -177,7 +175,7 @@
   --tai-focus: #A9B4FF;
 
   --tai-border:       #2F2D3A;
-  --tai-border-strong:#6E6A82;  /* 3.3:1 на surface */
+  --tai-border-strong:#6E6A82;  
   --tai-border-mine: #3A4A7A;
   --tai-border-dash:  #5A5670;
 
@@ -203,18 +201,44 @@
 }
 
 /* ---------- Мост к теме b24ui ----------
-   `.base-mode` b24ui сам переобъявляет токены контекста на потомках,
-   поэтому перечисляем его рядом — иначе внутри такого блока вернулась бы
-   стандартная палитра. Тексты b24ui НЕ трогаем: их контраст на новых
-   поверхностях замерен (PAGE_GUIDE §9) и проходит с запасом. */
+   ⚠ Класс `iris-shell` ставится на <body> (bodyAttrs в AppShell), а не на
+   контейнер страницы: модалки, поповеры, меню выбора и тосты b24ui телепортируются
+   в body, то есть мимо контейнера, и иначе остались бы в старой палитре и шрифте.
+   Лендинг AppShell не использует — его body класса не получает.
+   ⚠ `.base-mode` b24ui переобъявляет токены контекста на потомках, поэтому
+   поверхности перечисляем и для него. Акцент — НЕТ: в тёмной теме #A9B4FF под
+   белым текстом заливок не читается. Числа контраста — только в PAGE_GUIDE §9. */
 .iris-shell,
 .iris-shell .base-mode {
   font-family: var(--tai-font);
-  /* Поверхности: карточки и фон контента. */
   --ui-color-bg-content-primary: var(--tai-surface);
   --ui-color-bg-content-secondary: var(--tai-surface-2);
-  /* Акцент: обводка фокуса (focus-visible:outline-…), активные значки. */
-  --ui-color-accent-main-primary: var(--tai-accent);
+  /* Карточки и плитки b24ui (B24Card и др.) красятся outline-токенами, которые b24ui
+     вычислил на :root из СВОЕГО bg-content-primary — замерено #262626 в тёмной, поэтому
+     переназначаем их явно. */
+  --ui-color-design-outline-bg: var(--tai-surface);
+  --ui-color-design-outline-na-bg: var(--tai-surface);
+  /* Вторичный текст b24ui (#828b95) на пике сияния фона не дотягивает до AA —
+     подменяем на --tai-text-3. ⚠ Действует на прямые `text-(--ui-color-base-3)`;
+     производные токены b24ui, объявленные через var() на :root, уже вычислены там. */
+  --ui-color-base-3: var(--tai-text-3);
+}
+
+/* Акцент — обводка фокуса и прямые `…(--ui-color-accent-main-primary)`.
+   ⚠ В тёмной НЕ --tai-accent (#A9B4FF): под белым текстом заливок он не читается.
+   Берём #5B47E8 — индиго палитры v2, держит белый текст и виден на тёмном фоне.
+   Переключатели его не видят: их токен производный и вычислен на :root. */
+html:not(.dark) .iris-shell { --ui-color-accent-main-primary: var(--tai-accent); }
+.dark .iris-shell { --ui-color-accent-main-primary: #5B47E8; }
+
+/* Активный пункт навигации (B24NavigationMenu, `.menu-item-vertical`).
+   Светлая: b24ui красит его design-filled-bg (синий b24) — даём сплошной индиго
+   (градиент сюда нельзя: это background-color). Тёмная: выделение через
+   selection-токены — мягкий индиго палитры v2 с её же текстом. */
+html:not(.dark) .iris-shell .menu-item-vertical { --menu-item-background-active: #4B3CD0; }
+.dark .iris-shell {
+  --ui-color-design-selection-bg: var(--tai-accent-soft);
+  --ui-color-design-selection-content: var(--tai-accent-on-soft);
 }
 
 .iris-shell {
@@ -222,17 +246,23 @@
   color: var(--tai-text);
 }
 
-/* Основная кнопка — ТОЛЬКО кнопки. B24Button рендерит `.ui-btn.--style-filled`
-   (а алерт/карточка — `.style-filled` без `ui-btn`), и `.--style-filled` читает
-   переменные заливки (design-filled) на самом элементе — поэтому переопределение здесь
-   не задевает заполненные алерты (они остаются в палитре b24ui).
-   Фон кнопки — `background-color` (`bg-(--ui-btn-background)`, замерено в
-   собранной странице), градиент кладём слоем `background-image` поверх:
-   сплошной #4B3CD0 остаётся запасным цветом, hover b24ui красит под слоем. */
+/* Основная кнопка — ТОЛЬКО B24Button с основной заливкой. Кнопка рендерит
+   `.ui-btn.--style-filled`; цветные варианты получают СВОЙ класс
+   (`--style-filled-alert` и т.п., проверено на собранной странице), алерты и
+   карточки — `.style-filled` без `ui-btn`. `.--style-filled` читает переменные
+   заливки на самом элементе, поэтому переопределение не уходит дальше кнопки.
+   Фон кнопки — `background-color`; перелив кладём слоем `background-image`,
+   сплошной #4B3CD0 остаётся запасным цветом. */
 .iris-shell .ui-btn.--style-filled {
   --ui-color-design-filled-bg: #4B3CD0;
   --ui-color-design-filled-stroke: transparent;
   --ui-color-design-filled-content: #FFFFFF;
   background-image: var(--tai-iris-fill);
 }
-.iris-shell .ui-btn.--style-filled:not(:disabled):hover { filter: brightness(1.08); }
+.iris-shell .ui-btn.--style-filled:not(:disabled):not([aria-disabled="true"]):hover { filter: brightness(1.08); }
+.iris-shell .ui-btn.--style-filled:not(:disabled):not([aria-disabled="true"]):active { filter: brightness(.95); }
+.iris-shell .ui-btn.--style-filled:disabled,
+.iris-shell .ui-btn.--style-filled[aria-disabled="true"] { background-image: none; }
+@media (forced-colors: active) {
+  .iris-shell .ui-btn.--style-filled { background-image: none; filter: none; }
+}
