@@ -86,7 +86,7 @@ const model = PARTNERS_MODEL
             <span class="font-mono text-sm tracking-tight">{{ m }}</span>
             <span
               v-if="i < model.length - 1"
-              class="size-1 rounded-full bg-(--tai-surface)"
+              class="size-1 rounded-full bg-(--tai-border-strong)"
             />
           </template>
         </div>
@@ -136,7 +136,7 @@ const model = PARTNERS_MODEL
                   <span
                     class="inline-block text-xs font-bold px-2.5 py-1 rounded-md"
                     :class="row.paid === 'market'
-                      ? 'bg-(--tai-surface) text-(--tai-text-2)'
+                      ? 'bg-(--tai-surface-2) text-(--tai-text-2)'
                       : 'bg-(--tai-accent-soft) text-(--tai-text)'"
                   >{{ row.who }}</span>
                 </td>

@@ -6,7 +6,9 @@ import { LANDING_FEATURES, LANDING_TITLE, LANDING_HERO, LANDING_PRICING, LANDING
 describe('index landing page', () => {
   it('renders the app title and description', async () => {
     const wrapper = await mountSuspended(IndexPage)
-    expect(wrapper.text()).toContain(LANDING_TITLE)
+    // Заголовок для выдачи (SEO) — в мете; на странице продукт называет подпись над h1 (#801).
+    expect(LANDING_TITLE).toBeTruthy()
+    expect(wrapper.text()).toContain(LANDING_HERO.eyebrow)
     expect(wrapper.find('h1').text()).toContain(LANDING_HERO.titleAccent)
   })
 

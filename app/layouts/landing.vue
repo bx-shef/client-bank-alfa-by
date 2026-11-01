@@ -12,7 +12,7 @@ import DeveloperResourcesIcon from '@bitrix24/b24icons-vue/solid/DeveloperResour
 import LogInIcon from '@bitrix24/b24icons-vue/outline/LogInIcon'
 import HomeIcon from '@bitrix24/b24icons-vue/outline/HomeIcon'
 import HandshakeIcon from '@bitrix24/b24icons-vue/outline/HandshakeIcon'
-import { LANDING_MARKET_URL } from '~/utils/landing'
+import { LANDING_HERO, LANDING_MARKET_URL } from '~/utils/landing'
 import { useLocalMode } from '~/composables/useLocalMode'
 
 // Оболочка публичного лендинга: шапка + подвал + визитка. С #801 — на палитре приложения v2
@@ -113,7 +113,7 @@ useHead({
         <!-- Главная кнопка лендинга (#801) — установка из Маркета; НАШ листинг, в локальном режиме скрыта (#39). -->
         <B24Button
           v-if="!localMode"
-          label="Установить из Маркета"
+          :label="LANDING_HERO.installCta"
           :to="LANDING_MARKET_URL"
           target="_blank"
           rel="noopener noreferrer"

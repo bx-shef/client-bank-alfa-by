@@ -33,7 +33,6 @@ usePublicPageSeo({
   softwareApplication: true
 })
 
-useCardGlow()
 const { reachGoal } = useMetrikaGoal()
 // Локальный режим форка (#39): листинг Маркета — НАШ; на клоне кнопки Маркета скрыты, и главной
 // становится заявка.
@@ -67,9 +66,6 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
               style="background-image: var(--tai-iris-text)"
             >{{ LANDING_HERO.titleAccent }}</span>
           </h1>
-          <p class="sr-only">
-            {{ LANDING_TITLE }}
-          </p>
 
           <p class="text-lg max-w-[540px] text-(--tai-text-2) leading-relaxed">
             {{ LANDING_HERO.lead }}
@@ -171,7 +167,6 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
           </p>
         </div>
         <div
-          data-glow-card
           :class="CARD"
         >
           <div class="text-xs font-semibold uppercase tracking-[0.12em] text-(--tai-success) mb-2">
@@ -197,7 +192,6 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
           <div
             v-for="(s, i) in LANDING_STEPS"
             :key="s.step"
-            data-glow-card
             :class="CARD"
           >
             <span
@@ -315,7 +309,6 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
             v-for="feature in LANDING_FEATURES"
             :key="feature.title"
             data-testid="feature-card"
-            data-glow-card
             :class="CARD"
           >
             <h3 class="font-semibold text-(--tai-text) leading-tight mb-2">
@@ -400,7 +393,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
               :external="true"
               :no-rel="true"
               color="air-secondary-accent"
-              @click="reachGoal('cta_hero')"
+              @click="reachGoal('pricing_brief_click')"
             />
           </div>
         </div>

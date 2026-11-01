@@ -16,10 +16,10 @@ export const LANDING_META_DESCRIPTION
 /** Hero лендинга v2 (#801, макет docs/design/v2/bankimport-landing.html). Заголовок разбит на две
  *  части: вторая рисуется перелив-текстом. `LANDING_TITLE` остаётся заголовком для выдачи (SEO). */
 export const LANDING_HERO = {
-  eyebrow: 'Приложение для Битрикс24',
+  eyebrow: 'Импорт выписки клиент-банка в Битрикс24',
   titleLead: 'Оплаты из Альфа-Банка и Приорбанка',
   titleAccent: 'сами появляются в CRM',
-  lead: 'Платёж находит компанию и счёт, менеджер получает сообщение в чат. Бухгалтеру не нужно ничего переносить руками.',
+  lead: 'Платёж находит компанию по реквизитам в CRM, менеджер получает сообщение в чат. Бухгалтеру не нужно ничего переносить руками.',
   installCta: 'Установить из Маркета',
   demoCta: 'Попробовать на своей выписке',
   otherBanks: 'Другие банки и 1С — через файл выписки.'
@@ -29,7 +29,7 @@ export const LANDING_HERO = {
  *  (компания и сумма выдуманы) — это схема, а не выписка клиента. */
 export const LANDING_FLOW: readonly { title: string, text: string, badge?: string }[] = [
   { title: 'Альфа-Банк · поступление', text: 'ООО «Бизнес-Центр» · Оплата по счёту СЧ-1002', badge: '+18 450,00 BYN' },
-  { title: 'Карточка компании', text: 'Дело «Оплата получена» · Счёт СЧ-1002 → Оплачен', badge: 'записано' },
+  { title: 'Карточка компании', text: 'Дело «Приход 18 450,00 BYN» · счёт отмечается при включённом авто-проведении', badge: 'записано' },
   { title: 'Чат «Оплаты»', text: 'Поступила оплата 18 450,00 BYN от ООО «Бизнес-Центр»' }
 ]
 
@@ -37,7 +37,7 @@ export const LANDING_FLOW: readonly { title: string, text: string, badge?: strin
 export const LANDING_SECURITY: readonly LandingFeature[] = [
   { title: 'Только чтение', description: 'Приложение читает выписку и не создаёт платежей в банке.' },
   { title: 'Ключ у владельца счёта', description: 'Доступ к банку подтверждает владелец счёта. Администратор портала ключ банка не видит.' },
-  { title: 'Отключение в один клик', description: 'Доступ к счёту отключается в настройках приложения.' },
+  { title: 'Отключение — в настройках', description: 'Доступ к счёту отключается в настройках приложения.' },
   { title: 'Демо без сервера', description: 'Файл в демо разбирается прямо в браузере и никуда не отправляется.' }
 ]
 
@@ -64,16 +64,6 @@ export const LANDING_MARKET_CODE = 'shef.bankimport'
 
 /** Marketplace listing (import-only hook). */
 export const LANDING_MARKET_URL = `https://www.bitrix24.ru/apps/app/${LANDING_MARKET_CODE}/`
-
-/** Copy for the «Приложение для Bitrix24» promo card (→ <AppInBitrixCard>). Agreed
- * with the owner and mirrored in docs/POSITIONING.md. The card links to the free
- * Marketplace listing (LANDING_MARKET_URL) and carries a mobile QR of it. */
-export const LANDING_MARKET_PROMO = {
-  eyebrow: 'Приложение для Bitrix24',
-  title: 'Импорт выписки прямо в Bitrix24',
-  text: 'Выписка из клиент-банка попадает в CRM автоматически: контрагент, оплата, стадии сделки, уведомления — не выходя из портала.',
-  cta: 'Открыть в Маркете Bitrix24'
-} as const
 
 /** Browser-tab title for an in-portal page: "<section> — <app name>". Keeps the
  * brand suffix in one place so per-page `useHead` titles can't drift. */
