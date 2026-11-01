@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import type { BankProviderId } from '~/types/statement'
-import type { MatrixRow } from '~/utils/bankAccountMatrix'
+import type { MatrixCompany, MatrixRow } from '~/utils/bankAccountMatrix'
 import { frameAuth, frameAuthHeaders as authHeaders, frameFetchError } from '~/composables/useFrameAuth'
 
 // «Наш счёт ↔ счёт в банке» (#494): read the matrix from the admin-gated frame-token route
@@ -40,7 +40,8 @@ export interface MatrixProviderStatus {
  * ⚠ Numbers are SYNTHETIC and must stay so: they land both in committed baselines and in the public
  * JS chunk, so a real IBAN here equals publishing bank details.
  */
-export const PREVIEW_BANK_MATRIX: { rows: MatrixRow[], providers: MatrixProviderStatus[] } = {
+export const PREVIEW_BANK_MATRIX: { rows: MatrixRow[], providers: MatrixProviderStatus[], companies: MatrixCompany[] } = {
+  companies: [{ companyId: '1', title: 'ООО «Пример»', requisites: [{ id: '10', name: 'Основной' }] }],
   rows: [
     {
       state: 'bank-only',
@@ -49,7 +50,7 @@ export const PREVIEW_BANK_MATRIX: { rows: MatrixRow[], providers: MatrixProvider
     },
     {
       state: 'looks-same',
-      crm: { companyId: '1', number: 'BY00 ALFA 0000 0000 0000 0000 0004' },
+      crm: { companyId: '1', number: 'BY00 ALFA 0000 0000 0000 0000 0004', bankDetailId: '20', companyTitle: 'ООО «Пример»' },
       bank: { number: 'BY00ALFA00000000000000000004', provider: 'alfa-by' },
       connected: true
     },
@@ -75,6 +76,8 @@ export const PREVIEW_BANK_MATRIX: { rows: MatrixRow[], providers: MatrixProvider
 export function useBankMatrix() {
   const rows = ref<MatrixRow[]>([])
   const providers = ref<MatrixProviderStatus[]>([])
+  /** «Мои компании» и их реквизиты — варианты формы «Добавить в CRM» (#799). */
+  const companies = ref<MatrixCompany[]>([])
   const loading = ref(false)
   const loaded = ref(false)
   const error = ref('')
@@ -92,13 +95,14 @@ export function useBankMatrix() {
     if (!a) {
       rows.value = []
       providers.value = []
+      companies.value = []
       loaded.value = true
       return
     }
     loading.value = true
     error.value = ''
     try {
-      const res = await $fetch<{ rows?: MatrixRow[], providers?: MatrixProviderStatus[] }>(
+      const res = await $fetch<{ rows?: MatrixRow[], providers?: MatrixProviderStatus[], companies?: MatrixCompany[] }>(
         '/api/bank/matrix',
         // ⚠ `retry: 0` обязателен: ofetch по умолчанию повторяет GET, в том числе на 429 и без
         // паузы, — то есть каждый отказ троттла сам удваивает нагрузку на ту же зону и приближает
@@ -107,17 +111,19 @@ export function useBankMatrix() {
       )
       rows.value = Array.isArray(res?.rows) ? res.rows : []
       providers.value = Array.isArray(res?.providers) ? res.providers : []
+      companies.value = Array.isArray(res?.companies) ? res.companies : []
     } catch (e) {
       // 409 «portal not installed» is a real answer here, not a glitch: the settings form renders
       // outside a finished install during development. The shared mapper already words it.
       error.value = frameFetchError(e, 'Не удалось сверить счета с банком')
       rows.value = []
       providers.value = []
+      companies.value = []
     } finally {
       loading.value = false
       loaded.value = true
     }
   }
 
-  return { rows, providers, loading, loaded, error, bankAccounts, load }
+  return { rows, providers, companies, loading, loaded, error, bankAccounts, load }
 }

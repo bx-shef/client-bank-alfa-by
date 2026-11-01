@@ -5,6 +5,7 @@ import { nextTick, reactive } from 'vue'
 import BankConnectCard from '~/components/BankConnectCard.vue'
 import BankConnectWizardSteps from '~/components/BankConnectWizardSteps.vue'
 import BankConnectWizard from '~/components/BankConnectWizard.vue'
+import AccountMatrix from '~/components/AccountMatrix.vue'
 import { useBankInvite } from '~/composables/useBankInvite'
 
 // Admin gate + render + connect interaction for the bank connect card (A7c). Drive it through a
@@ -456,5 +457,15 @@ describe('BankConnectCard: синтетическая сверка под ?previ
     await nextTick()
     expect(w.find('[data-testid="matrix-error"]').exists()).toBe(false)
     expect(w.text()).toContain('BY00ALFA00000000000000000009')
+  })
+})
+
+describe('BankConnectCard — запись реквизита (#799)', () => {
+  it('событие fixed от сверки перечитывает матрицу', async () => {
+    const w = await mountReady()
+    const before = fetchMock.mock.calls.filter(c => c[0] === '/api/bank/matrix').length
+    w.findComponent(AccountMatrix).vm.$emit('fixed')
+    await flushPromises()
+    expect(fetchMock.mock.calls.filter(c => c[0] === '/api/bank/matrix').length).toBe(before + 1)
   })
 })
