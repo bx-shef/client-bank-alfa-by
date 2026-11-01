@@ -266,3 +266,9 @@ html:not(.dark) .iris-shell .menu-item-vertical { --menu-item-background-active:
 @media (forced-colors: active) {
   .iris-shell .ui-btn.--style-filled { background-image: none; filter: none; }
 }
+
+/* Обводка фокуса в тёмной — ОТДЕЛЬНО от акцента заливок: #5B47E8 держит белый текст,
+   но как обводка на тёмной поверхности не дотягивает до 3:1. b24ui рисует фокус
+   утилитами `focus-visible:outline-(…)` разных переменных (у кнопки — её фон),
+   поэтому задаём цвет обводки напрямую. */
+.dark .iris-shell :focus-visible { outline-color: var(--tai-focus); }
