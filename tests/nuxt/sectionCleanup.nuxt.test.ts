@@ -217,3 +217,49 @@ describe('«Очистка»: подтверждение вводом слова
     expect(w.find('[data-testid="erase-danger-zone"]').text()).toContain('Опасная зона')
   })
 })
+
+describe('«Очистка»: окно подтверждения разоружается (#798)', () => {
+  it('повторное открытие окна — с пустым полем и неактивной кнопкой', async () => {
+    const w = await mountReady()
+    await btn(w, 'Посчитать')!.trigger('click')
+    await flushPromises()
+    await btn(w, 'Да, стереть')!.trigger('click')
+    await w.find('input[data-testid="erase-confirm-input"]').setValue('Удалить')
+    await w.find('[data-testid="erase-confirm-cancel"]').trigger('click') // закрыли окно
+    await nextTick()
+    await btn(w, 'Да, стереть')!.trigger('click')
+    await nextTick()
+    expect((w.find('input[data-testid="erase-confirm-input"]').element as HTMLInputElement).value).toBe('')
+    expect(w.find('[data-testid="erase-confirm-run"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('смена отбора закрывает окно', async () => {
+    const w = await mountReady()
+    await btn(w, 'Посчитать')!.trigger('click')
+    await flushPromises()
+    await btn(w, 'Да, стереть')!.trigger('click')
+    await nextTick()
+    expect(w.find('[data-testid="erase-modal"]').exists()).toBe(true)
+    await btn(w, 'BY01ALFA')!.trigger('click')
+    await nextTick()
+    expect(w.find('[data-testid="erase-modal"]').exists()).toBe(false)
+  })
+})
+
+describe('«Очистка»: настоящий B24Modal (#798)', () => {
+  it('окно открывается в body и требует слово', async () => {
+    const w = await mountSuspended(SectionCleanup, { attachTo: document.body })
+    await flushPromises()
+    await btn(w, 'Посчитать')!.trigger('click')
+    await flushPromises()
+    await btn(w, 'Да, стереть')!.trigger('click')
+    await flushPromises()
+    await new Promise(r => setTimeout(r, 0))
+    const input = document.body.querySelector<HTMLInputElement>('input[data-testid="erase-confirm-input"]')
+    expect(input, 'поле подтверждения в body').not.toBeNull()
+    const run = document.body.querySelector<HTMLButtonElement>('[data-testid="erase-confirm-run"]')
+    expect(run?.disabled).toBe(true)
+    w.unmount()
+    document.body.innerHTML = ''
+  })
+})

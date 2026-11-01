@@ -54,8 +54,8 @@ describe('SectionExclusions: подтверждения (#798)', () => {
     const w = await mountSection()
     await nextTick()
     expect(w.findAll('[data-testid="exclude-counterparty-chip"]')).toHaveLength(2)
-    // Открыли подтверждение у первого чипа (как делает триггер всплывашки).
-    w.findAllComponents(PopoverStub)[0]!.vm.$emit('update:open', true)
+    // Клик по ✕ открывает подтверждение.
+    await w.findAll('[data-testid="exclude-counterparty-remove"]')[0]!.trigger('click')
     await nextTick()
     const confirm = w.find('[data-testid="exclude-counterparty-remove-confirm"]')
     expect(confirm.text()).toContain('Убрать из исключений?')
@@ -92,5 +92,56 @@ describe('SectionExclusions: подтверждения (#798)', () => {
     await list.find('input').setValue('подотчёт')
     await list.find('[data-testid="exclude-patterns-add"]').trigger('click')
     expect(w.find('[data-testid="exclude-patterns-add-confirm"]').exists()).toBe(false)
+  })
+})
+
+describe('SectionExclusions: ввод правил (#798)', () => {
+  const rules = () => useChatSettings().settings.chat.rules
+  afterEach(() => {
+    rules().excludeCounterpartyAccounts = []
+    rules().excludePurposePatterns = []
+  })
+
+  it('Enter открывает подтверждение, а не добавляет сразу', async () => {
+    const w = await mountSection()
+    const box = w.find('[data-testid="exclude-patterns"]')
+    await box.find('input').setValue('подотчёт')
+    await box.find('input').trigger('keydown', { key: 'Enter' })
+    expect(rules().excludePurposePatterns).toEqual([])
+    await w.find('[data-testid="exclude-patterns-add-ok"]').trigger('click')
+    expect(rules().excludePurposePatterns).toEqual(['подотчёт'])
+  })
+
+  it('счета через запятую становятся отдельными правилами', async () => {
+    const w = await mountSection()
+    const box = w.find('[data-testid="exclude-counterparty"]')
+    await box.find('input').setValue('BY11, BY22; BY33')
+    await box.find('[data-testid="exclude-counterparty-add"]').trigger('click')
+    await w.find('[data-testid="exclude-counterparty-add-ok"]').trigger('click')
+    expect(rules().excludeCounterpartyAccounts).toEqual(['BY11', 'BY22', 'BY33'])
+  })
+
+  it('смена списка СНАРУЖИ («Отмена», перечитывание) сбрасывает несохранённый черновик', async () => {
+    const w = await mountSection()
+    const input = () => w.find('[data-testid="exclude-counterparty"] input')
+    await input().setValue('BY-ЧЕРНОВИК')
+    rules().excludeCounterpartyAccounts = ['BY-СЕРВЕРНОЕ']
+    await nextTick()
+    await nextTick()
+    expect((input().element as HTMLInputElement).value).toBe('')
+  })
+})
+
+describe('SectionExclusions: настоящий B24Popover (#798)', () => {
+  it('клик по ✕ открывает подтверждение в body', async () => {
+    useChatSettings().settings.chat.rules.excludeCounterpartyAccounts = ['BY77']
+    const w = await mountSuspended(SectionExclusions, { attachTo: document.body })
+    await nextTick()
+    await w.find('[data-testid="exclude-counterparty-remove"]').trigger('click')
+    await new Promise(r => setTimeout(r, 0))
+    await nextTick()
+    expect(document.body.textContent).toContain('Убрать из исключений?')
+    w.unmount()
+    useChatSettings().settings.chat.rules.excludeCounterpartyAccounts = []
   })
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { B24_PAYMENT_TRIGGER } from '~/config/b24'
 import { isCanonicalTriggerCode, triggerCodeError } from '~/utils/triggerCodeSwitch'
@@ -35,17 +35,42 @@ const paymentTrigger = B24_PAYMENT_TRIGGER
 // ⚠ Свой код показывает переключатель ВЫКЛЮЧЕННЫМ, а «Дополнительно» — раскрытым: переключатель
 // говорит про наш триггер, и «включено» на чужом коде было бы неправдой. Включение заменяет свой
 // код каноническим (это и есть «сигнал нашему триггеру»); выключение удаляет код.
+// ⚠ Включение поверх СВОЕГО кода молча его не заменяет: спрашиваем «Заменить / Оставить свой»
+// (`confirmReplace`). Заменённый свой код помним до конца сессии и возвращаем при выключении —
+// иначе один случайный клик стирал бы настройку, которую админ вписывал руками.
+const hasCustomCode = computed(() =>
+  !!settings.allocation.triggerCode && !isCanonicalTriggerCode(settings.allocation.triggerCode))
+const confirmReplace = ref(false)
+const replacedCustom = ref<string | null>(null)
 const signalModel = computed<boolean>({
   get: () => isCanonicalTriggerCode(settings.allocation.triggerCode),
   set: (on) => {
-    if (on) settings.allocation.triggerCode = paymentTrigger.code
+    if (on) {
+      if (hasCustomCode.value) {
+        confirmReplace.value = true
+        return
+      }
+      settings.allocation.triggerCode = paymentTrigger.code
+      return
+    }
+    if (replacedCustom.value) settings.allocation.triggerCode = replacedCustom.value
     else delete settings.allocation.triggerCode
+    replacedCustom.value = null
   }
 })
-const hasCustomCode = computed(() =>
-  !!settings.allocation.triggerCode && !isCanonicalTriggerCode(settings.allocation.triggerCode))
-// Раскрыто при открытии раздела, если код свой; дальше — как раскрыл человек.
-const advancedOpen = ref(hasCustomCode.value)
+function doReplace() {
+  replacedCustom.value = settings.allocation.triggerCode ?? null
+  settings.allocation.triggerCode = paymentTrigger.code
+  confirmReplace.value = false
+}
+// Свой код ⇒ «Дополнительно» раскрыто. Следим за признаком, а не читаем его один раз при
+// монтировании: раздел живёт под `KeepAlive`, и «Отмена» или перечитывание настроек меняют код без
+// повторного монтирования.
+const advancedOpen = ref(false)
+watch(hasCustomCode, (v) => {
+  if (v) advancedOpen.value = true
+  else confirmReplace.value = false
+}, { immediate: true })
 const codeError = computed(() => triggerCodeError(settings.allocation.triggerCode))
 </script>
 
@@ -89,6 +114,35 @@ const codeError = computed(() => triggerCodeError(settings.allocation.triggerCod
             description="Когда оплата найдена в сделке или смарт-процессе, приложение запускает триггер. Что делать дальше — решают ваши роботы."
             data-testid="trigger-signal"
           />
+          <div
+            v-if="confirmReplace"
+            class="space-y-2 rounded-md border border-(--ui-color-design-tinted-na-stroke) p-3 text-xs"
+            role="alert"
+            data-testid="trigger-replace-confirm"
+          >
+            <p>
+              Сейчас задан свой код «{{ settings.allocation.triggerCode }}». Заменить его на
+              «{{ paymentTrigger.code }}»? Выключив сигнал, вы вернёте свой код.
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <B24Button
+                label="Заменить"
+                color="air-primary"
+                size="sm"
+                class="min-h-11 sm:min-h-0"
+                data-testid="trigger-replace-ok"
+                @click="doReplace"
+              />
+              <B24Button
+                label="Оставить свой"
+                color="air-tertiary-no-accent"
+                size="sm"
+                class="min-h-11 sm:min-h-0"
+                data-testid="trigger-replace-cancel"
+                @click="confirmReplace = false"
+              />
+            </div>
+          </div>
           <!-- ⚠ Зарегистрирован ли триггер на портале, интерфейс не знает (регистрация идёт на
                установке, best-effort, и её исход сюда не доезжает) — поэтому не выдумываем бейдж,
                а говорим, где проверить. -->
@@ -100,7 +154,10 @@ const codeError = computed(() => triggerCodeError(settings.allocation.triggerCod
             <ol class="mt-2 list-decimal space-y-1 ps-5">
               <li>Откройте CRM → Сделки (или смарт-процесс) → Роботы и триггеры.</li>
               <li>Добавьте триггер «{{ paymentTrigger.name }}» на нужную стадию.</li>
-              <li>Готово — приложение подаст сигнал при следующей найденной оплате.</li>
+              <li>
+                При следующей найденной оплате приложение подаст сигнал. Сам триггер только переводит
+                стадию — что произойдёт дальше, зависит от роботов на этой стадии.
+              </li>
             </ol>
           </div>
           <B24Collapsible
@@ -108,12 +165,14 @@ const codeError = computed(() => triggerCodeError(settings.allocation.triggerCod
             :unmount-on-hide="false"
           >
             <B24Button
-              :label="advancedOpen ? 'Дополнительно: свой код триггера ▴' : 'Дополнительно: свой код триггера ▾'"
               color="air-tertiary-no-accent"
               size="sm"
               class="min-h-11 sm:min-h-0"
               data-testid="trigger-advanced"
-            />
+            >
+              Дополнительно: свой код триггера
+              <span aria-hidden="true">{{ advancedOpen ? '▴' : '▾' }}</span>
+            </B24Button>
             <template #content>
               <div class="pt-2">
                 <SettingsRow
@@ -130,7 +189,7 @@ const codeError = computed(() => triggerCodeError(settings.allocation.triggerCod
                 </SettingsRow>
                 <p
                   v-if="codeError"
-                  class="text-xs text-(--ui-color-accent-main-alert)"
+                  class="text-xs text-(--tai-danger)"
                   role="alert"
                   data-testid="trigger-code-error"
                 >

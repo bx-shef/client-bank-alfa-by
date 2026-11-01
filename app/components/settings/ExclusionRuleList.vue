@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
-import { parseRuleLines } from '~/utils/statement'
+import { nextTick, ref, watch } from 'vue'
+import { splitRuleInput } from '~/utils/exclusionInput'
 
 // Список правил исключения чипами (#798) — замена построчному полю. Формат хранения прежний:
 // массив строк, тот же, что давал `parseRuleLines` из текстового поля.
@@ -10,7 +10,7 @@ import { parseRuleLines } from '~/utils/statement'
 // ⚠ Подтверждение только клиентское: сохраняет по-прежнему общая кнопка формы.
 // ⚠ Фокус: всплывашка `B24Popover` открывается от своего триггера и возвращает фокус ему же; после
 // удаления чипа (триггер исчез) фокус уводим на кнопку добавления, а не в начало страницы.
-defineProps<{
+const props = defineProps<{
   label: string
   hint: string
   placeholder: string
@@ -18,6 +18,9 @@ defineProps<{
   /** Существительное для текста подтверждения: «счёт», «слово». */
   noun: string
   mono?: boolean
+  /** Как резать вставленный текст: счета — по запятым, точкам с запятой, пробелам и строкам;
+   *  фразы — только по строкам и точкам с запятой (в них есть пробелы). */
+  split: 'account' | 'phrase'
   testid: string
 }>()
 const model = defineModel<string[]>({ default: () => [] })
@@ -26,28 +29,50 @@ const removing = ref<string | null>(null)
 function askRemove(rule: string, open: boolean) {
   removing.value = open ? rule : null
 }
+/** Обёртка поля ввода и кнопки добавления: фокус после удаления/добавления — в поле. */
 const addBtn = ref<HTMLElement | null>(null)
-async function confirmRemove(rule: string) {
-  model.value = model.value.filter(r => r !== rule)
-  removing.value = null
+async function focusInput() {
   await nextTick()
   addBtn.value?.querySelector<HTMLElement>('input')?.focus()
+}
+/** Изменение модели этим компонентом — не повод стирать черновик (см. watch ниже). */
+let localChange = false
+function setModel(v: string[]) {
+  localChange = true
+  model.value = v
+}
+async function confirmRemove(rule: string) {
+  setModel(model.value.filter(r => r !== rule))
+  removing.value = null
+  await focusInput()
 }
 
 const draft = ref('')
 const adding = ref(false)
 /** Что добавится: та же нормализация, что у прежнего текстового поля (обрезка, без пустых и дублей). */
 function draftRules(): string[] {
-  return parseRuleLines(draft.value).filter(r => !model.value.includes(r))
+  return splitRuleInput(draft.value, props.split).filter(r => !model.value.includes(r))
 }
 function askAdd() {
   if (draftRules().length) adding.value = true
 }
-function confirmAdd() {
-  model.value = [...model.value, ...draftRules()]
+async function confirmAdd() {
+  setModel([...model.value, ...draftRules()])
   draft.value = ''
   adding.value = false
+  await focusInput()
 }
+// Несохранённый черновик в поле сбрасывается, когда список сменился СНАРУЖИ — «Отмена» или
+// перечитывание настроек: раздел живёт под `KeepAlive`, и иначе отменённый ввод пережил бы отмену.
+watch(model, () => {
+  if (localChange) {
+    localChange = false
+    return
+  }
+  draft.value = ''
+  adding.value = false
+  removing.value = null
+})
 </script>
 
 <template>
@@ -60,7 +85,7 @@ function confirmAdd() {
         {{ label }}
       </div>
       <p class="text-xs text-(--ui-color-base-3)">
-        {{ hint }}
+        {{ hint }} Можно по одному или через {{ split === 'account' ? 'запятую' : 'точку с запятой' }}.
       </p>
     </div>
     <ul
@@ -80,6 +105,8 @@ function confirmAdd() {
         >{{ rule }}</span>
         <B24Popover
           :open="removing === rule"
+          :content="{ collisionPadding: 16 }"
+          :b24ui="{ content: 'border border-(--ui-color-base-5) shadow-lg' }"
           @update:open="(v: boolean) => askRemove(rule, v)"
         >
           <B24Button
@@ -99,7 +126,8 @@ function confirmAdd() {
                 Убрать из исключений?
               </p>
               <p class="text-xs text-(--ui-color-base-3)">
-                Операции с «{{ rule }}» снова пойдут в CRM и в чат — начиная со следующего опроса.
+                Операции с «{{ rule }}» перестанут пропускаться: со следующего опроса или загрузки
+                файла они могут снова попасть в CRM.
               </p>
               <div class="flex justify-end gap-2">
                 <B24Button
@@ -138,14 +166,15 @@ function confirmAdd() {
       />
       <B24Popover
         :open="adding"
+        :content="{ collisionPadding: 16 }"
+        :b24ui="{ content: 'border border-(--ui-color-base-5) shadow-lg' }"
         @update:open="(v: boolean) => { if (!v) adding = false }"
       >
         <B24Button
           :label="addLabel"
-          color="air-secondary-no-accent"
+          color="air-secondary-accent"
           size="sm"
           class="min-h-11 sm:min-h-0"
-          :disabled="!draft.trim()"
           :data-testid="`${testid}-add`"
           @click="askAdd"
         />

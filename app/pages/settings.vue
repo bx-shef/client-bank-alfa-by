@@ -188,7 +188,7 @@ async function close(): Promise<void> {
          тела. Не заводить здесь `fitWindow`/`resizeWindow`. -->
       <B24DashboardPanel
         id="settings"
-        :b24ui="{ root: 'min-h-0', body: 'min-h-0' }"
+        :b24ui="{ root: 'min-h-0', body: 'min-h-0 px-4 pb-4' }"
       >
         <template #header>
           <!-- ⚠ Тумблер меню ОБЯЗАТЕЛЕН: ниже `lg` список разделов живёт только в оверлее, а

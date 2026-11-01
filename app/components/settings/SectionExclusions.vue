@@ -19,10 +19,11 @@ const patterns = computed<string[]>({
 
 <template>
   <div class="space-y-4">
+    <!-- ⚠ Прежний абзац советовал переключатели «Приходы/Расходы», «чтобы не слать в чат, но
+         заносить в CRM» — это неправда: они гейт ЗАГРУЗКИ (#44), раздел «Что переносить в CRM». -->
     <p class="text-sm text-(--ui-color-base-3)">
       Такие операции <strong>полностью пропускаются</strong>: не создаётся дело в CRM и не уходит
-      уведомление в чат. (Чтобы просто не слать в чат, но заносить в CRM — используйте
-      переключатели «Приходы/Расходы» в разделе «Уведомления в чат».)
+      уведомление в чат.
     </p>
     <!-- ⚠ Фраза про «сами не исключаем» стоит НА ЭКРАНЕ, а не только в справке: без неё пустые
          поля читаются как «приложение уже отфильтровало очевидное», и админ не понимает, почему
@@ -57,6 +58,7 @@ const patterns = computed<string[]>({
           add-label="+ Счёт"
           noun="счёт"
           mono
+          split="account"
           testid="exclude-counterparty"
         />
         <SettingsExclusionRuleList
@@ -66,6 +68,7 @@ const patterns = computed<string[]>({
           placeholder="между своими счетами"
           add-label="+ Слово"
           noun="слово"
+          split="phrase"
           testid="exclude-patterns"
         />
       </div>

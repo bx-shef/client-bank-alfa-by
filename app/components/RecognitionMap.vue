@@ -183,7 +183,7 @@ const previewIds = computed<RecognizedId[]>(() =>
             <span class="text-xs text-(--ui-color-base-3) sm:hidden">Маска</span>
             <B24Input
               :model-value="m.mask"
-              placeholder="СЧ-dddd"
+              placeholder="СЧ-d+"
               :disabled="disabled"
               size="sm"
               class="w-full font-mono sm:w-40"
@@ -245,6 +245,7 @@ const previewIds = computed<RecognizedId[]>(() =>
       <B24Button
         color="air-tertiary-no-accent"
         size="sm"
+        class="min-h-11 sm:min-h-0"
         :disabled="disabled"
         data-testid="matrix-add"
         @click="addMatrix"
@@ -258,6 +259,7 @@ const previewIds = computed<RecognizedId[]>(() =>
       <B24Button
         color="air-secondary-accent-1"
         size="sm"
+        class="min-h-11 sm:min-h-0"
         :disabled="disabled || presetsLeft === 0"
         data-testid="matrix-presets"
         @click="addPresets"

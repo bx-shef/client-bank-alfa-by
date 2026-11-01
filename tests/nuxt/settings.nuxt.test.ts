@@ -300,18 +300,60 @@ describe('форма настроек', () => {
     const cs = useChatSettings().settings
     cs.autoDistribute = true
     cs.allocation.triggerCode = 'my_trigger'
-    const wrapper = await mountReady('autoDistribute' as SettingsSectionId)
+    const wrapper = await mountReady('auto')
     await openSection(wrapper, 'Авто-проведение')
     await nextTick()
     expect(signalOn(wrapper)).toBe(false)
     expect(wrapper.find('[data-testid="trigger-code-custom"]').exists()).toBe(true)
-    // Включение заменяет свой код каноническим.
+    // Включение поверх своего кода — только через подтверждение.
     await clickSignal(wrapper)
+    await wrapper.find('[data-testid="trigger-replace-ok"]').trigger('click')
     expect(cs.allocation.triggerCode).toBe('cba_payment_received')
     // Код не по маске — предупреждаем до сохранения.
     await wrapper.find('input[data-testid="trigger-code"]').setValue('мой триггер')
     await nextTick()
     expect(wrapper.find('[data-testid="trigger-code-error"]').exists()).toBe(true)
+    delete cs.allocation.triggerCode
+    cs.autoDistribute = false
+  })
+
+  it('свой код не трогается при открытии; замена — только после «Заменить», выключение возвращает свой (#798)', async () => {
+    const cs = useChatSettings().settings
+    cs.autoDistribute = true
+    cs.allocation.triggerCode = 'my_trigger'
+    const wrapper = await mountReady('auto')
+    await nextTick()
+    // До любого клика код прежний, а поле показывает его же.
+    expect(cs.allocation.triggerCode).toBe('my_trigger')
+    expect((wrapper.find('input[data-testid="trigger-code"]').element as HTMLInputElement).value).toBe('my_trigger')
+    await clickSignal(wrapper)
+    expect(wrapper.find('[data-testid="trigger-replace-confirm"]').exists()).toBe(true)
+    expect(cs.allocation.triggerCode, 'без подтверждения не заменяем').toBe('my_trigger')
+    await wrapper.find('[data-testid="trigger-replace-cancel"]').trigger('click')
+    expect(cs.allocation.triggerCode).toBe('my_trigger')
+    await clickSignal(wrapper)
+    await wrapper.find('[data-testid="trigger-replace-ok"]').trigger('click')
+    await nextTick()
+    expect(cs.allocation.triggerCode).toBe('cba_payment_received')
+    expect(signalOn(wrapper)).toBe(true)
+    await clickSignal(wrapper)
+    expect(cs.allocation.triggerCode, 'выключение вернуло свой код').toBe('my_trigger')
+    delete cs.allocation.triggerCode
+    cs.autoDistribute = false
+  })
+
+  it('код с пробелами по краям не ошибка; ошибка исчезает на годном коде (#798)', async () => {
+    const cs = useChatSettings().settings
+    cs.autoDistribute = true
+    const wrapper = await mountReady('auto')
+    const input = wrapper.find('input[data-testid="trigger-code"]')
+    await input.setValue('мой код')
+    await nextTick()
+    expect(wrapper.find('[data-testid="trigger-code-error"]').exists()).toBe(true)
+    await input.setValue('  my.code-1 ')
+    await nextTick()
+    expect(wrapper.find('[data-testid="trigger-code-error"]').exists()).toBe(false)
+    expect(cs.allocation.triggerCode).toBe('my.code-1')
     delete cs.allocation.triggerCode
     cs.autoDistribute = false
   })

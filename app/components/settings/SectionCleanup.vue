@@ -138,6 +138,9 @@ function reset(): void {
   pending.value = null
   confirming.value = false
   confirmed.value = null
+  // Окно подтверждения относилось к прежнему отбору — закрываем и разоружаем.
+  eraseModal.value = false
+  eraseTyped.value = ''
 }
 
 function providerLabel(p: BankProviderId): string {
@@ -170,12 +173,14 @@ function openEraseModal(): void {
   eraseModal.value = true
 }
 async function onEraseConfirmed(): Promise<void> {
-  if (!eraseWordOk.value) return
+  if (!eraseWordOk.value || erasing.value) return
   eraseModal.value = false
   await onErase()
 }
 
 async function onErase(): Promise<void> {
+  // Второе нажатие во время стирания — не второй запрос.
+  if (erasing.value) return
   // ⚠ Стираем СНИМОК, а не живые поля: человек подтверждал именно посчитанный отбор.
   const snap = confirmed.value
   if (!snap || !snap.period) return
@@ -258,18 +263,18 @@ async function onErase(): Promise<void> {
            клиента, и на этом фоне молчание про наш же смарт-процесс читается как «его тоже
            стёрли». А получилось бы наоборот: дел нет, элементы реестра остались. -->
       <p class="text-xs text-(--ui-color-base-3)">
-        Стираются <strong>только дела</strong>. Элементы смарт-процесса «Импорт выписки: платежи»
+        Стираются <strong>только дела</strong>. Элементы смарт-процесса «Платежи»
         остаются — реестр платежей продолжает хранить историю операций.
       </p>
 
       <!-- Опасная зона (#798): всё, что ведёт к необратимому стиранию, — в красной рамке. -->
       <section
-        class="space-y-4 rounded-lg border border-(--ui-color-design-tinted-alert-stroke) p-3 sm:p-4"
+        class="space-y-4 rounded-lg border-2 border-(--tai-danger-icon) p-3 sm:p-4"
         aria-label="Опасная зона: удаление дел"
         data-testid="erase-danger-zone"
       >
-        <h3 class="text-sm font-semibold">
-          Опасная зона — удаление дел
+        <h3 class="text-sm font-semibold text-(--tai-danger)">
+          <span aria-hidden="true">⚠ </span>Опасная зона — удаление дел
         </h3>
         <!-- ⚠ Период ОДНИМ полем-диапазоном, а не двумя календарями: два одинаковых месяца рядом
              не показывали сам период — человек выбирал начало, терял его из виду и получал
@@ -292,7 +297,7 @@ async function onErase(): Promise<void> {
 
         <p
           v-if="periodBad"
-          class="text-xs text-(--ui-color-accent-main-alert)"
+          class="text-xs text-(--tai-danger)"
         >
           Начало периода позже его конца — проверьте даты.
         </p>
@@ -314,6 +319,7 @@ async function onErase(): Promise<void> {
               size="xs"
               :color="picked.includes(a.accountKey) ? 'air-primary' : 'air-tertiary-no-accent'"
               :label="`${providerLabel(a.provider)} · ${a.accountKey}`"
+              class="min-h-11 sm:min-h-0"
               @click="toggle(a.accountKey)"
             />
           </div>
@@ -336,7 +342,7 @@ async function onErase(): Promise<void> {
         </B24FormField>
         <p
           v-if="counterpartyBad"
-          class="text-xs text-(--ui-color-accent-main-alert)"
+          class="text-xs text-(--tai-danger)"
         >
           Слишком длинный номер счёта — проверьте, что в строке один счёт.
         </p>
@@ -345,6 +351,7 @@ async function onErase(): Promise<void> {
           <B24Button
             label="Посчитать"
             color="air-secondary-accent"
+            class="min-h-11 sm:min-h-0"
             :loading="counting"
             :disabled="counting || periodBad || counterpartyBad"
             @click="onCount"
@@ -405,6 +412,7 @@ async function onErase(): Promise<void> {
             <B24Button
               label="Отмена"
               color="air-tertiary-no-accent"
+              class="min-h-11 sm:min-h-0"
               @click="reset"
             />
           </div>
@@ -440,6 +448,7 @@ async function onErase(): Promise<void> {
                 label="Отмена"
                 color="air-tertiary-no-accent"
                 class="min-h-11 sm:min-h-0"
+                data-testid="erase-confirm-cancel"
                 @click="eraseModal = false"
               />
               <B24Button
