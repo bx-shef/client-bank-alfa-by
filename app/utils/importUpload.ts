@@ -38,6 +38,15 @@ export const MAX_UPLOAD_FILES = 10
  */
 export const ACCEPTED_EXTENSIONS = ['.txt', '.csv', '.pdf'] as const
 
+/**
+ * Какие банки и форматы принимает ручная загрузка — ОДНА строка на дропзону и подводку страницы
+ * (#796): две копии перечня уже разошлись однажды (в одной не было PDF и CSV). Перечислены ВСЕ:
+ * человек с выпиской незнакомого ему формата иначе решит, что его банк не поддерживается.
+ */
+export const UPLOAD_FORMATS_LINE
+  = 'Альфа-Банк, Приорбанк (CSV), Паритетбанк, МБАНК и Бакай Банк (PDF), '
+    + 'любой банк с выгрузкой 1С или клиент-банк'
+
 /** Per-file parse outcome shown in the upload list. */
 export interface UploadItemResult {
   name: string
