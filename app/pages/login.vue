@@ -85,7 +85,7 @@ async function submit() {
             class="text-sm text-(--ui-color-base-1)"
             data-testid="login-error"
           >
-            {{ error }}
+            Ошибка: {{ error }}
           </p>
         </div>
 
