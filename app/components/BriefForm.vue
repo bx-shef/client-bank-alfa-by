@@ -45,12 +45,12 @@ onUnmounted(() => window.removeEventListener('message', onFrameMessage))
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-2xl border border-white/10 bg-black/30 backdrop-blur-sm">
+  <div class="overflow-hidden rounded-2xl border border-(--tai-border) bg-(--tai-surface) backdrop-blur-sm">
     <div
       v-if="src && !formShown"
       class="flex min-h-[400px] flex-col items-center justify-center gap-4 px-6 text-center"
     >
-      <p class="max-w-[420px] text-sm text-white/70">
+      <p class="max-w-[420px] text-sm text-(--tai-text-2)">
         Форма работает на Битрикс24 и сохраняет в браузере метки визита.
       </p>
       <B24Button
@@ -72,7 +72,7 @@ onUnmounted(() => window.removeEventListener('message', onFrameMessage))
       v-else
       class="flex min-h-[280px] items-center justify-center p-6 text-center"
     >
-      <p class="text-sm text-white/50">
+      <p class="text-sm text-(--tai-text-3)">
         Слот под CRM-форму Bitrix24 — задайте переменные
         <code class="font-mono">NUXT_PUBLIC_B24_FORM_*</code>, чтобы встроить форму.
       </p>

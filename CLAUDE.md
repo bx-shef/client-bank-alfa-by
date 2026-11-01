@@ -147,8 +147,9 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
 - **Как создавать новые страницы в нужном виде** (лендинг vs in-portal, темы, анимация, форма, a11y,
   процесс) — [`docs/PAGE_GUIDE.md`](docs/PAGE_GUIDE.md). Родственный дизайн-гайд основного сайта — в репо
   `bx-shef/Lp` (`docs/LANDING_GUIDE.md`).
-- `app/pages/index.vue` — публичный лендинг (маркетинговый, по issue #110): hero+CTA (фото+граф+
-  `PartnerBadge`), боль→результат, «Как это работает» (3 шага), **демо `#demo` (`LandingDemo`)**,
+- `app/pages/index.vue` — публичный лендинг (маркетинговый, по issue #110; вид v2 — #801): hero со
+  схемой пути платежа и ОДНОЙ главной кнопкой «Установить из Маркета» (`LANDING_HERO`; заявка `#brief`
+  — второстепенная, в локальном режиме главной становится она), боль→результат, «Как это работает» (3 шага), **демо `#demo` (`LandingDemo`)**,
   «Почему мы» (6 карточек, glow), блок интеграторам, форма заявки (`BriefForm`), `MobileBriefCta`.
   Тексты — из `app/utils/landing.ts`. CTA скроллит к `#brief`, вторичная кнопка hero — к `#demo`; цели
   Метрики через `useMetrikaGoal`; glow за курсором — `useCardGlow`.
@@ -211,7 +212,10 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
   `tests/demoExtract.test.ts` (ядро на реальных нормализаторах) +
   `tests/nuxt/landingDemo.nuxt.test.ts` (рендер/проводка). **Follow-up:** маскировка блока результатов в
   вебвизоре Метрики (приватность реальных выписок) — см. `DEMO_LANDING.md`.
-- **Визуальная оболочка лендинга портирована с `offer.bx-shef.by` (репо `bx-shef/Lp`)** —
+- ⚠ **С #801 лендинг на палитре приложения v2 «Ледяной неон» (светлая)**: layout `landing` ставит
+  `iris-shell` на `<body>` и `data-force-light` (его уважает `theme-init`), тёмная тема ниже — ИСТОРИЯ;
+  `HeroGraph` и фото с главной сняты (компоненты остались).
+- **Визуальная оболочка лендинга (до #801) портирована с `offer.bx-shef.by` (репо `bx-shef/Lp`)** —
   тёмная брендовая тема (vibecode-палитра, #030022 + радиальное сияние, self-hosted шрифты Rubik/
   Roboto Mono). Живёт в отдельном **layout `landing`** (`app/layouts/landing.vue`: `B24Header` с
   `AppLogo`+навигацией, `B24Footer` с `SiteFooter`+GitHub, `BusinessCardModal`), который вешается

@@ -15,12 +15,13 @@ import HandshakeIcon from '@bitrix24/b24icons-vue/outline/HandshakeIcon'
 import { LANDING_MARKET_URL } from '~/utils/landing'
 import { useLocalMode } from '~/composables/useLocalMode'
 
-// Public-landing chrome ported from offer.bx-shef.by (bx-shef Lp): dark branded
-// header + footer + business card. Scoped to this layout so the in-portal pages
-// (/app, /settings, /login, /queues) keep their own light/dark-auto theme.
+// Оболочка публичного лендинга: шапка + подвал + визитка. С #801 — на палитре приложения v2
+// «Ледяной неон» (светлая), а не на тёмной теме offer.bx-shef.by: один визуальный язык.
+// Тему форсирует только этот layout, in-portal страницы живут в своей light/dark-auto.
 const cardOpen = ref(false)
 // Локальный режим форка (#39): скрывает визитку ИП Шевчик (наш брендинг).
 const localMode = useLocalMode()
+const { reachGoal } = useMetrikaGoal()
 
 // Порядок: сначала аудитории сайта (Клиентам/Партнёрам — внутренние страницы,
 // дают переключаться между двумя частями лендинга), затем где взять продукт
@@ -76,16 +77,17 @@ const navItems = [
   ]
 ]
 
-// Force dark for the landing document only: the flag is honored by the
-// theme-init script in app.vue and by `.dark` styling below. In-portal pages
-// don't set it and follow the OS/user color-mode.
+// Светлая тема v2 только для документа лендинга: флаг `data-force-light` уважает theme-init в
+// app.vue, палитра — класс `iris-shell` на <body> (как в AppShell: оверлеи b24ui телепортируются в
+// body, мимо контейнера).
 useHead({
   htmlAttrs: {
-    'class': 'dark',
-    'data-force-dark': 'true'
+    'class': 'light',
+    'data-force-light': 'true'
   },
+  bodyAttrs: { class: 'iris-shell' },
   meta: [
-    { name: 'theme-color', content: '#030022' }
+    { name: 'theme-color', content: '#FBFAFD' }
   ]
 })
 </script>
@@ -93,7 +95,7 @@ useHead({
 <template>
   <B24App
     :locale="ru"
-    class="landing-shell dark"
+    class="landing-shell"
   >
     <B24Header>
       <template #left>
@@ -108,6 +110,18 @@ useHead({
       <B24NavigationMenu :items="navItems" />
 
       <template #right>
+        <!-- Главная кнопка лендинга (#801) — установка из Маркета; НАШ листинг, в локальном режиме скрыта (#39). -->
+        <B24Button
+          v-if="!localMode"
+          label="Установить из Маркета"
+          :to="LANDING_MARKET_URL"
+          target="_blank"
+          rel="noopener noreferrer"
+          color="air-primary"
+          size="sm"
+          class="hidden sm:inline-flex"
+          @click="reachGoal('market_header_click')"
+        />
         <!-- Визитка ИП Шевчик — НАШ брендинг; в локальном режиме форка кнопка скрыта (#39). -->
         <B24Button
           v-if="!localMode"

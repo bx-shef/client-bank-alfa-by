@@ -35,7 +35,7 @@ const shaHref = computed(() => commitUrl(commitSha as string, repoUrl as string)
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 text-xs text-white/55">
+  <div class="flex flex-col gap-2 text-xs text-(--tai-text-3)">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
       <!-- `data-testid` — якорь для маски визуальных регресс-тестов (#3): год берётся из системных
            часов, то есть 1 января все снимки лендинга покраснели бы по календарной причине. -->
@@ -46,24 +46,24 @@ const shaHref = computed(() => commitUrl(commitSha as string, repoUrl as string)
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
       <a
         :href="`mailto:${legal.email}`"
-        class="hover:text-white hover:underline"
+        class="hover:text-(--tai-text) hover:underline"
       >{{ legal.email }}</a>
       <a
         href="https://offer.bx-shef.by/legal"
         target="_blank"
         rel="noopener noreferrer"
-        class="hover:text-white hover:underline"
+        class="hover:text-(--tai-text) hover:underline"
       >Реквизиты</a>
       <a
         href="https://offer.bx-shef.by/privacy"
         target="_blank"
         rel="noopener noreferrer"
-        class="hover:text-white hover:underline"
+        class="hover:text-(--tai-text) hover:underline"
       >Политика конфиденциальности</a>
       <button
         type="button"
         data-cookie-settings
-        class="hover:text-white hover:underline"
+        class="hover:text-(--tai-text) hover:underline"
       >
         Настройки cookie
       </button>
@@ -71,24 +71,24 @@ const shaHref = computed(() => commitUrl(commitSha as string, repoUrl as string)
         :href="licensesUrl"
         target="_blank"
         rel="noopener noreferrer"
-        class="hover:text-white hover:underline"
+        class="hover:text-(--tai-text) hover:underline"
       >Открытый код</a>
       <a
         :href="shaHref"
         target="_blank"
         rel="noopener noreferrer"
-        class="font-mono text-white/30 hover:text-white hover:underline"
+        class="font-mono text-(--tai-text-3) hover:text-(--tai-text) hover:underline"
       >сборка {{ sha || 'dev' }}</a>
     </div>
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-      <span class="uppercase tracking-[0.14em] text-white/30 font-mono text-[10px]">Бесплатные инструменты</span>
+      <span class="uppercase tracking-[0.14em] text-(--tai-text-3) font-mono text-[10px]">Бесплатные инструменты</span>
       <a
         v-for="t in tools"
         :key="t.id"
         :href="t.href"
         target="_blank"
         rel="noopener noreferrer"
-        class="font-mono hover:text-white hover:underline"
+        class="font-mono hover:text-(--tai-text) hover:underline"
       >{{ t.label }}</a>
     </div>
   </div>

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import IndexPage from '~/pages/index.vue'
-import AppInBitrixCard from '~/components/AppInBitrixCard.vue'
-import { LANDING_FEATURES, LANDING_TITLE, LANDING_MARKET_PROMO, LANDING_MARKET_URL } from '~/utils/landing'
+import { LANDING_FEATURES, LANDING_TITLE, LANDING_HERO, LANDING_PRICING, LANDING_MARKET_URL } from '~/utils/landing'
 
 describe('index landing page', () => {
   it('renders the app title and description', async () => {
     const wrapper = await mountSuspended(IndexPage)
     expect(wrapper.text()).toContain(LANDING_TITLE)
+    expect(wrapper.find('h1').text()).toContain(LANDING_HERO.titleAccent)
   })
 
   it('renders one card per feature (guards against an empty v-for)', async () => {
@@ -20,7 +20,7 @@ describe('index landing page', () => {
     }
   })
 
-  it('hero CTA links to the request form anchor (#brief)', async () => {
+  it('a secondary CTA links to the request form anchor (#brief)', async () => {
     const wrapper = await mountSuspended(IndexPage)
     // The form section carries id="brief"; the CTA must scroll there.
     expect(wrapper.find('#brief').exists()).toBe(true)
@@ -35,18 +35,13 @@ describe('index landing page', () => {
     expect(hrefs).toContain('/partners')
   })
 
-  it('renders the Marketplace promo card wired for the funnel', async () => {
+  it('главная кнопка hero — установка из Маркета (#801), карточка цены ведёт туда же', async () => {
     const wrapper = await mountSuspended(IndexPage)
-    // The agreed copy is on the page and the CTA links to the Marketplace listing.
-    expect(wrapper.text()).toContain(LANDING_MARKET_PROMO.title)
-    const hrefs = wrapper.findAll('a').map(a => a.attributes('href'))
-    expect(hrefs).toContain(LANDING_MARKET_URL)
-    // Wiring the fix-commit relies on: the card fires its OWN goal (not the hero's
-    // `market_click`) and stays visually subordinate to the paid primary CTA.
-    const card = wrapper.findComponent(AppInBitrixCard)
-    expect(card.exists()).toBe(true)
-    expect(card.props('clickGoal')).toBe('market_card_click')
-    expect(card.props('ctaColor')).toBe('air-secondary-no-accent')
-    expect(card.props('url')).toBe(LANDING_MARKET_URL)
+    const hero = wrapper.find('#hero')
+    const primary = hero.findAll('a').find(a => a.text().includes(LANDING_HERO.installCta))
+    expect(primary?.attributes('href')).toBe(LANDING_MARKET_URL)
+    expect(wrapper.text()).toContain(LANDING_PRICING.app.title)
+    const pricing = wrapper.find('[data-testid="pricing-app"]')
+    expect(pricing.find('a').attributes('href')).toBe(LANDING_MARKET_URL)
   })
 })

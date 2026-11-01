@@ -169,18 +169,18 @@ function reset() {
 </script>
 
 <template>
-  <div class="rounded-3xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">
+  <div class="rounded-3xl border border-(--tai-border) bg-(--tai-surface) p-6 sm:p-8">
     <div class="flex flex-col gap-5">
       <!-- Dropzone -->
       <div
         class="rounded-2xl border-2 border-dashed p-7 text-center transition-colors"
-        :class="dragOver ? 'border-[rgb(var(--color-accent-primary-ch))] bg-[rgb(var(--color-accent-primary-ch)/0.06)]' : 'border-white/15'"
+        :class="dragOver ? 'border-(--tai-border-mine) bg-(--tai-accent-soft)' : 'border-(--tai-border)'"
         data-testid="demo-dropzone"
         @dragover.prevent="dragOver = true"
         @dragleave.prevent="dragOver = false"
         @drop.prevent="onDrop"
       >
-        <p class="text-sm text-white/70">
+        <p class="text-sm text-(--tai-text-2)">
           Перетащите сюда файл выписки ({{ ACCEPTED_EXTENSIONS.join(', ') }}) — или
         </p>
         <div class="mt-4 flex items-center justify-center gap-3">
@@ -208,7 +208,7 @@ function reset() {
           data-testid="demo-file-input"
           @change="onInput"
         >
-        <p class="mt-3 text-xs text-white/40">
+        <p class="mt-3 text-xs text-(--tai-text-3)">
           {{ LANDING_DEMO.hint }} Максимум {{ MAX_UPLOAD_FILES }} файлов за раз.
         </p>
       </div>
@@ -218,7 +218,7 @@ function reset() {
         class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2 text-sm"
         data-testid="demo-samples"
       >
-        <span class="text-white/55">Нет своей выписки? Попробуйте на примере:</span>
+        <span class="text-(--tai-text-3)">Нет своей выписки? Попробуйте на примере:</span>
         <template
           v-for="s in samples"
           :key="s.url"
@@ -235,7 +235,7 @@ function reset() {
             <a
               :href="s.url"
               :download="s.name"
-              class="text-xs text-white/45 underline underline-offset-2 hover:text-white/70"
+              class="text-xs text-(--tai-text-3) underline underline-offset-2 hover:text-(--tai-text-2)"
               @click="reachGoal('demo_sample_download')"
             >скачать</a>
           </span>
@@ -244,7 +244,7 @@ function reset() {
 
       <!-- Privacy warning: think about what you upload to a public demo. -->
       <div
-        class="flex items-start gap-2 rounded-xl border border-[rgb(var(--color-accent-alert-ch)/0.3)] bg-[rgb(var(--color-accent-alert-ch)/0.06)] px-4 py-3 text-xs text-white/70"
+        class="flex items-start gap-2 rounded-xl border border-(--tai-danger-icon) bg-(--tai-danger-bg) px-4 py-3 text-xs text-(--tai-text-2)"
         data-testid="demo-privacy"
       >
         <span aria-hidden="true">⚠️</span>
@@ -263,7 +263,7 @@ function reset() {
         v-if="error"
         role="status"
         aria-live="polite"
-        class="rounded-xl border border-[rgb(var(--color-accent-alert-ch)/0.4)] bg-[rgb(var(--color-accent-alert-ch)/0.08)] px-4 py-3 text-sm text-white/85"
+        class="rounded-xl border border-(--tai-danger-icon) bg-(--tai-danger-bg) px-4 py-3 text-sm text-(--tai-text)"
         data-testid="demo-error"
       >
         {{ error }}
@@ -272,7 +272,7 @@ function reset() {
       <!-- Too many files dropped at once -->
       <div
         v-if="truncated > 0"
-        class="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-white/60"
+        class="rounded-xl border border-(--tai-border) bg-(--tai-surface) px-4 py-3 text-xs text-(--tai-text-2)"
         data-testid="demo-truncated"
       >
         Взяли не все файлы: за один раз обрабатываем не больше {{ MAX_UPLOAD_FILES }}. Пропущено: {{ truncated }}.
@@ -281,10 +281,10 @@ function reset() {
       <!-- Per-file warnings (some files failed but others parsed) -->
       <div
         v-if="fileErrors.length && extraction"
-        class="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-white/60"
+        class="rounded-xl border border-(--tai-border) bg-(--tai-surface) px-4 py-3 text-xs text-(--tai-text-2)"
         data-testid="demo-file-warn"
       >
-        <div class="mb-1 font-medium text-white/75">
+        <div class="mb-1 font-medium text-(--tai-text-2)">
           Пропущены файлы:
         </div>
         <div
@@ -303,51 +303,51 @@ function reset() {
           <div
             role="status"
             aria-live="polite"
-            class="mb-3 flex flex-wrap items-baseline gap-x-2 text-sm text-white/60"
+            class="mb-3 flex flex-wrap items-baseline gap-x-2 text-sm text-(--tai-text-2)"
           >
             <span>Извлекли из:</span>
-            <span class="font-mono text-white/85 break-words">{{ sourceLabel }}</span>
+            <span class="font-mono text-(--tai-text) break-words">{{ sourceLabel }}</span>
           </div>
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div class="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-              <div class="text-2xl font-bold text-white">
+            <div class="rounded-xl border border-(--tai-border) bg-(--tai-surface) px-4 py-3">
+              <div class="text-2xl font-bold text-(--tai-text)">
                 {{ extraction.operationCount }}
               </div>
               <div
-                class="text-xs text-white/50"
+                class="text-xs text-(--tai-text-3)"
                 data-testid="demo-tile-ops"
               >
                 {{ opsLabel }}
               </div>
             </div>
-            <div class="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-              <div class="text-2xl font-bold text-[rgb(var(--color-accent-success-ch))]">
+            <div class="rounded-xl border border-(--tai-border) bg-(--tai-surface) px-4 py-3">
+              <div class="text-2xl font-bold text-(--tai-success)">
                 {{ extraction.creditCount }}
               </div>
               <div
-                class="text-xs text-white/50"
+                class="text-xs text-(--tai-text-3)"
                 data-testid="demo-tile-credits"
               >
                 {{ creditsLabel }}
               </div>
             </div>
-            <div class="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-              <div class="text-2xl font-bold text-white">
+            <div class="rounded-xl border border-(--tai-border) bg-(--tai-surface) px-4 py-3">
+              <div class="text-2xl font-bold text-(--tai-text)">
                 {{ extraction.debitCount }}
               </div>
               <div
-                class="text-xs text-white/50"
+                class="text-xs text-(--tai-text-3)"
                 data-testid="demo-tile-debits"
               >
                 {{ debitsLabel }}
               </div>
             </div>
-            <div class="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-              <div class="text-2xl font-bold text-white">
+            <div class="rounded-xl border border-(--tai-border) bg-(--tai-surface) px-4 py-3">
+              <div class="text-2xl font-bold text-(--tai-text)">
                 {{ extraction.counterpartyCount }}
               </div>
               <div
-                class="text-xs text-white/50"
+                class="text-xs text-(--tai-text-3)"
                 data-testid="demo-tile-parties"
               >
                 {{ partiesLabel }}
@@ -360,11 +360,11 @@ function reset() {
             <span
               v-for="t in extraction.totals"
               :key="t.currency"
-              class="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-white/70"
+              class="rounded-lg border border-(--tai-border) bg-(--tai-surface) px-3 py-1.5 text-xs text-(--tai-text-2)"
             >
               <span class="font-mono">{{ t.currency }}</span>
-              <span class="ml-2 text-[rgb(var(--color-accent-success-ch))]">+{{ formatMoney(t.credit) }}</span>
-              <span class="ml-2 text-white/60">−{{ formatMoney(t.debit) }}</span>
+              <span class="ml-2 text-(--tai-success)">+{{ formatMoney(t.credit) }}</span>
+              <span class="ml-2 text-(--tai-text-2)">−{{ formatMoney(t.debit) }}</span>
             </span>
           </div>
         </div>
@@ -372,35 +372,35 @@ function reset() {
         <!-- Recognized identifiers -->
         <div
           v-if="extraction.recognized.length"
-          class="rounded-2xl border border-[rgb(var(--color-accent-primary-ch)/0.25)] bg-[rgb(var(--color-accent-primary-ch)/0.05)] p-4"
+          class="rounded-2xl border border-(--tai-border-mine) bg-(--tai-accent-soft) p-4"
           data-testid="demo-recognized"
         >
-          <div class="mb-3 text-sm font-semibold text-white">
+          <div class="mb-3 text-sm font-semibold text-(--tai-text)">
             Распознали в назначении платежа
           </div>
           <ul class="space-y-2">
             <li
               v-for="(r, i) in visibleRecognized"
               :key="`${r.docId}:${i}`"
-              class="text-sm text-white/70"
+              class="text-sm text-(--tai-text-2)"
             >
               <div class="flex flex-wrap items-center gap-2">
                 <span
                   v-for="(id, j) in r.ids.slice(0, MAX_RECOGNIZED_IDS_PER_ROW)"
                   :key="j"
-                  class="rounded-md bg-[rgb(var(--color-accent-primary-ch)/0.18)] px-2 py-0.5 font-mono text-xs text-white"
+                  class="rounded-md bg-(--tai-accent-soft) px-2 py-0.5 font-mono text-xs text-(--tai-text)"
                 >{{ KIND_LABEL[id.kind] }}: {{ id.value }}</span>
                 <span
                   v-if="r.ids.length > MAX_RECOGNIZED_IDS_PER_ROW"
-                  class="text-white/45"
+                  class="text-(--tai-text-3)"
                 >+{{ r.ids.length - MAX_RECOGNIZED_IDS_PER_ROW }}</span>
-                <span class="text-white/45">← {{ r.counterparty }}</span>
+                <span class="text-(--tai-text-3)">← {{ r.counterparty }}</span>
               </div>
             </li>
           </ul>
           <p
             v-if="hiddenRecognizedCount > 0"
-            class="mt-2 text-xs text-white/40"
+            class="mt-2 text-xs text-(--tai-text-3)"
             data-testid="demo-recognized-overflow"
           >
             …и ещё {{ hiddenRecognizedCount }} {{ hiddenRecognizedLabel }}
@@ -409,14 +409,14 @@ function reset() {
 
         <!-- Operations -->
         <div class="space-y-2">
-          <div class="text-sm font-semibold text-white">
+          <div class="text-sm font-semibold text-(--tai-text)">
             Операции
           </div>
           <ul class="space-y-2">
             <li
               v-for="(op, i) in visibleOps"
               :key="`${op.account}:${op.docId}:${i}`"
-              class="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3"
+              class="rounded-xl border border-(--tai-border) bg-(--tai-surface) px-4 py-3"
               data-testid="demo-operation"
             >
               <div class="flex items-start justify-between gap-3">
@@ -425,15 +425,15 @@ function reset() {
                     <component
                       :is="op.direction === 'credit' ? ArrowTopSIcon : ArrowDownSIcon"
                       class="size-4 shrink-0"
-                      :class="op.direction === 'credit' ? 'text-[rgb(var(--color-accent-success-ch))]' : 'text-white/50'"
+                      :class="op.direction === 'credit' ? 'text-(--tai-success)' : 'text-(--tai-text-3)'"
                     />
-                    <span class="truncate font-medium text-white">
+                    <span class="truncate font-medium text-(--tai-text)">
                       {{ op.counterparty.name || op.counterparty.account || 'Контрагент не указан' }}
                     </span>
                   </div>
                   <div
                     v-if="op.counterparty.unp || op.counterparty.account"
-                    class="mt-0.5 font-mono text-xs text-white/40 break-all"
+                    class="mt-0.5 font-mono text-xs text-(--tai-text-3) break-all"
                   >
                     <span v-if="op.counterparty.unp">{{ taxIdLabel(op.currency) }} {{ op.counterparty.unp }}</span>
                     <span v-if="op.counterparty.unp && op.counterparty.account"> · </span>
@@ -442,14 +442,14 @@ function reset() {
                 </div>
                 <div
                   class="shrink-0 text-right font-mono text-sm"
-                  :class="op.direction === 'credit' ? 'text-[rgb(var(--color-accent-success-ch))]' : 'text-white/80'"
+                  :class="op.direction === 'credit' ? 'text-(--tai-success)' : 'text-(--tai-text)'"
                 >
                   {{ op.direction === 'credit' ? '+' : '−' }}{{ formatMoney(op.amount) }} {{ op.currency }}
                 </div>
               </div>
               <p
                 v-if="op.purpose"
-                class="mt-2 text-xs text-white/55 leading-relaxed break-words"
+                class="mt-2 text-xs text-(--tai-text-3) leading-relaxed break-words"
               >
                 {{ op.purpose }}
               </p>
@@ -457,7 +457,7 @@ function reset() {
           </ul>
           <p
             v-if="hiddenOpsCount > 0"
-            class="text-xs text-white/40"
+            class="text-xs text-(--tai-text-3)"
             data-testid="demo-ops-overflow"
           >
             …и ещё {{ hiddenOpsCount }} {{ hiddenOpsLabel }}

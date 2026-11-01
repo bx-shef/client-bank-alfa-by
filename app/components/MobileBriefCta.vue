@@ -69,12 +69,12 @@ onUnmounted(() => {
   >
     <div
       v-if="show"
-      class="sm:hidden fixed inset-x-0 bottom-0 z-40 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-black/85 via-black/65 to-transparent"
+      class="sm:hidden fixed inset-x-0 bottom-0 z-40 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-(--tai-bg) via-(--tai-bg)/80 to-transparent"
     >
       <a
         :href="`#${props.briefId}`"
         class="flex items-center justify-center gap-2 w-full h-14 rounded-xl text-base font-semibold transition-all duration-200 active:brightness-95"
-        style="background: rgb(var(--color-accent-primary-ch)); color: #0a1220; box-shadow: 0 0 28px rgb(var(--color-accent-primary-ch)/0.35);"
+        style="background: var(--tai-surface); color: var(--tai-accent); border: 1px solid var(--tai-border-strong);"
         @click="reachGoal(props.goal)"
       >
         {{ props.label }}
