@@ -358,6 +358,8 @@ describe('install.vue — вердикт установки (#410)', () => {
     expect(verdict.exists()).toBe(true)
     expect(verdict.text()).toContain('userfieldconfig')
     expect(verdict.text()).toContain('Переустановите')
+    // Вид v2 (#800): каждая проблема — своей строкой со своим действием.
+    expect(verdict.findAll('[data-testid="install-issue"]').length).toBeGreaterThan(0)
     // Диагностика раскрывается САМА, когда есть о чём говорить: раньше проблема пряталась именно там.
     expect(wrapper.text()).toContain('Обработчик событий')
   })

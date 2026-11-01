@@ -3,7 +3,6 @@
 // /api/auth/login; on success the server sets a signed HttpOnly session cookie and
 // we return to `?redirect=` (default /queues). On b24ui so it themes with the rest
 // (light/dark). Ported from the Procure AI auth model. See docs/AUTH.md.
-import LockMIcon from '@bitrix24/b24icons-vue/outline/LockMIcon'
 import { pageTitle } from '~/utils/landing'
 
 // `operator` layout wraps the page in <B24App> → b24ui components + colorMode (light/dark) work.
@@ -44,21 +43,15 @@ async function submit() {
 
 <template>
   <main class="flex min-h-screen items-center justify-center px-4 py-10">
-    <B24Card class="w-full max-w-sm">
+    <B24Card class="w-full max-w-md">
+      <!-- Вид v2 (#800): заголовок без иконки, ошибка строкой под полями, широкая кнопка. -->
       <template #header>
-        <div class="flex items-center gap-3">
-          <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--ui-color-design-tinted-na-bg) text-(--ui-color-base-3)">
-            <LockMIcon class="size-5" />
-          </span>
-          <div>
-            <h1 class="font-semibold">
-              Вход для сотрудников
-            </h1>
-            <p class="text-sm text-(--ui-color-base-3)">
-              Импорт выписки из клиент-банка
-            </p>
-          </div>
-        </div>
+        <h1 class="text-2xl font-semibold text-(--ui-color-base-1)">
+          Вход оператора
+        </h1>
+        <p class="text-sm text-(--ui-color-base-3)">
+          Для сотрудников · импорт выписки из клиент-банка
+        </p>
       </template>
 
       <form
@@ -87,17 +80,21 @@ async function submit() {
 
         <!-- aria-live region: a screen reader announces the login error when it appears. -->
         <div aria-live="assertive">
-          <B24Alert
+          <p
             v-if="error"
-            color="air-primary-alert"
-            :title="error"
-          />
+            class="text-sm text-(--ui-color-base-1)"
+            data-testid="login-error"
+          >
+            Ошибка: {{ error }}
+          </p>
         </div>
 
         <B24Button
           type="submit"
           color="air-primary"
           block
+          size="lg"
+          class="min-h-10"
           :loading="busy"
           :label="busy ? 'Вход…' : 'Войти'"
         />

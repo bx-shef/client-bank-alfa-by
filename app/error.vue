@@ -18,20 +18,30 @@ const isNotFound = computed(() => props.error?.statusCode === 404)
 
 useHead({
   title: pageTitle(isNotFound.value ? 'Страница не найдена' : 'Ошибка'),
-  meta: [{ name: 'robots', content: 'noindex, nofollow' }]
+  meta: [{ name: 'robots', content: 'noindex, nofollow' }],
+  // Вид v2 (#800): палитра «Ледяной неон» привязана к классу на <body>, как в `AppShell`.
+  bodyAttrs: { class: 'iris-shell' }
 })
 </script>
 
 <template>
   <B24App>
-    <main class="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center gap-4 px-4 text-center">
-      <p class="text-5xl font-bold text-(--ui-color-base-4)">
+    <!-- Вид v2 (#800): плитка-значок, код перелив-текстом, заголовок, кнопка — плотно по центру. -->
+    <main class="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center gap-3 px-4 text-center">
+      <span
+        aria-hidden="true"
+        class="flex size-12 items-center justify-center rounded-2xl bg-(--ui-color-design-tinted-na-bg) text-xl text-(--ui-color-base-2)"
+      >{{ isNotFound ? '?' : '!' }}</span>
+      <p
+        class="bg-clip-text text-6xl font-bold text-transparent"
+        style="background-image: var(--tai-iris-text, linear-gradient(90deg, #4B3CD0, #1F6FC8 50%, #0E7A74))"
+      >
         {{ error?.statusCode ?? 500 }}
       </p>
-      <h1 class="text-2xl font-bold text-(--ui-color-base-1)">
-        {{ isNotFound ? 'Такой страницы нет' : 'Что-то пошло не так' }}
+      <h1 class="text-lg font-semibold text-(--ui-color-base-1)">
+        {{ isNotFound ? 'Страница не найдена' : 'Что-то пошло не так' }}
       </h1>
-      <p class="text-(--ui-color-base-3)">
+      <p class="text-sm text-(--ui-color-base-3)">
         {{ isNotFound
           ? 'Возможно, адрес набран с опечаткой или страницу переименовали.'
           : 'Мы уже знаем о проблеме. Попробуйте обновить страницу или зайти позже.' }}
@@ -41,7 +51,7 @@ useHead({
         label="На главную"
         color="air-primary"
         size="lg"
-        class="mt-2"
+        class="mt-1 min-h-10"
       />
       <p class="mt-6 text-xs text-(--ui-color-base-4)">
         {{ LANDING_TITLE }}

@@ -31,6 +31,12 @@ const clientIdCopied = ref(false)
 // внутри получил бы пробелы по краям, и перед точкой после ссылки встал бы лишний пробел.
 // ⚠ Домен назван в подписи — по этой ссылке вводят пароль от интернет-банка (то же правило, что в
 // сообщении чата).
+// Три этапа обзором над подробными шагами (#800): этап 1 — шаг 1, этап 2 — шаги 2–4, этап 3 — шаг 5.
+const KEY_STAGES = [
+  { title: 'Откройте интернет-банк', hint: 'Шаг 1 ниже' },
+  { title: 'Выпустите ключ API', hint: 'Шаги 2–4 ниже' },
+  { title: 'Вставьте сюда', hint: 'Шаг 5 и поле ключа' }
+] as const
 const bankOnlineLabel = `${ALFA_BUSINESS_ONLINE_NAME} (${ALFA_BUSINESS_ONLINE_HOST})`
 
 onMounted(async () => {
@@ -63,15 +69,24 @@ async function onSubmit() {
 
 <template>
   <InPortalGate>
-    <div class="mx-auto flex max-w-2xl flex-col gap-4 p-4">
+    <!-- Вид v2 (#800): карточка с уверением про администратора, три этапа обзором, подробные
+         шаги со снимками кабинета и крупное поле ключа. Механика экрана не менялась. -->
+    <div class="mx-auto my-4 flex max-w-2xl flex-col gap-4 rounded-2xl border border-(--ui-color-base-5) bg-(--ui-color-bg-content-primary) p-4 sm:my-8 sm:p-6">
       <div>
-        <h1 class="text-xl font-semibold">
+        <h1 class="text-2xl font-semibold text-(--ui-color-base-1)">
           Подключение банка
         </h1>
         <p class="text-sm text-(--ui-color-base-3)">
           Вставьте ключ API, который вы выпустили в кабинете банка.
         </p>
       </div>
+
+      <!-- ⚠ Фраза «администратор ключ не видит» — явная (#800): ради неё экран и заведён. -->
+      <B24Alert
+        color="air-primary"
+        description="Ключ вводите только вы — администратор ключ не видит. Приложение только читает выписку."
+        data-testid="key-admin-blind"
+      />
 
       <p
         v-if="screen.checking.value"
@@ -89,6 +104,28 @@ async function onSubmit() {
       />
 
       <template v-else-if="screen.ready.value">
+        <!-- Три этапа обзором (#800). Картинок здесь НЕТ намеренно: снимки кабинета — настоящие
+             скриншоты владельца, они стоят в подробных шагах ниже из манифеста `ALFA_KEY_SHOTS`
+             и не перерисовываются. -->
+        <ol
+          class="grid gap-2 sm:grid-cols-3"
+          data-testid="key-stages"
+        >
+          <li
+            v-for="(stage, i) in KEY_STAGES"
+            :key="i"
+            class="rounded-xl border border-(--ui-color-base-5) p-3"
+          >
+            <span class="text-xs text-(--ui-color-base-3)">{{ i + 1 }}</span>
+            <p class="font-medium text-(--ui-color-base-1)">
+              {{ stage.title }}
+            </p>
+            <p class="text-xs text-(--ui-color-base-3)">
+              {{ stage.hint }}
+            </p>
+          </li>
+        </ol>
+
         <!-- Инструкция ПОВТОРЯЕТСЯ здесь, а не только в сообщении чата: человек мог дойти сюда
              через день и сообщение уже не искать. Надписи — дословно как в кабинете банка.
              ⚠ Снимки кабинета — те же, что во вложении сообщения, и после тех же шагов
@@ -179,8 +216,9 @@ async function onSubmit() {
           <B24Input
             v-model="apiKey"
             type="password"
+            size="xl"
             placeholder="Вставьте скопированный ключ"
-            class="w-full font-mono text-xs"
+            class="w-full font-mono"
             data-testid="key-input"
           />
         </B24FormField>
@@ -190,7 +228,9 @@ async function onSubmit() {
           :disabled="screen.submitting.value || !apiKey.trim()"
           :aria-busy="screen.submitting.value"
           color="air-primary"
-          class="self-start"
+          size="lg"
+          block
+          class="min-h-10"
           data-testid="key-submit"
           @click="onSubmit"
         >

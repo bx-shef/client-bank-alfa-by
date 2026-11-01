@@ -154,3 +154,11 @@ describe('/bank-key: шаги экрана и сообщения не расхо
     expect(step6).toContain(`«${button}»`)
   })
 })
+
+describe('/bank-key: вид v2 (#800)', () => {
+  it('прямо говорит, что администратор ключ не видит, и показывает три этапа', async () => {
+    const w = await mountReady()
+    expect(w.find('[data-testid="key-admin-blind"]').text()).toContain('администратор ключ не видит')
+    expect(w.find('[data-testid="key-stages"]').findAll('li')).toHaveLength(3)
+  })
+})
