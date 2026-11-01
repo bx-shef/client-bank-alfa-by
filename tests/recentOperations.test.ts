@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildCompanyTitlesCall,
+  crmLandingLabel,
+  landingCompanyIds,
+  withCompanyNames,
   buildRecentOperationsListCall,
   mapRecentOperations,
   paymentElementToStatementItem
@@ -35,6 +39,7 @@ describe('paymentElementToStatementItem', () => {
   it('разворачивает элемент реестра в операцию (все поля)', () => {
     const item = paymentElementToStatementItem(element(), SP)
     expect(item).toEqual({
+      crm: { kind: 'unmatched' },
       account: 'BY01ALFA',
       docId: 'D42',
       direction: 'credit',
@@ -124,5 +129,45 @@ describe('buildRecentOperationsListCall', () => {
       .toEqual({ [`>=${DATE_FIELD}`]: '2026-08-01' })
     expect(buildRecentOperationsListCall(SP, { from: '', to: '' }).params.filter).toEqual({})
     expect(buildRecentOperationsListCall(SP).params.filter).toEqual({})
+  })
+})
+
+// «Куда записано» (#795, решение владельца 2026-11-01): ссылка на компанию у элемента реестра
+// ставится ТОЛЬКО для опознанного плательщика — по ней строка и говорит, куда лёг платёж.
+describe('куда записано', () => {
+  it('ссылка на компанию — «→ название», нет ссылки — «плательщик не опознан»', () => {
+    const found = paymentElementToStatementItem(element({ companyId: 77 }), SP)!
+    const missed = paymentElementToStatementItem(element({ companyId: 0 }), SP)!
+    expect(found.crm).toEqual({ kind: 'client', companyId: '77', companyName: '' })
+    expect(missed.crm).toEqual({ kind: 'unmatched' })
+    const named = withCompanyNames([found, missed], new Map([['77', 'ООО Ромашка']]))
+    expect(named.map(o => crmLandingLabel(o.crm))).toEqual([
+      { target: true, text: 'ООО Ромашка' },
+      { target: false, text: 'Плательщик не опознан' }
+    ])
+  })
+
+  it('мусор вместо id компании — «не опознан», а не чужая компания', () => {
+    for (const bad of ['-1', 'abc', null, '', '1.5', ' ']) {
+      expect(paymentElementToStatementItem(element({ companyId: bad }), SP)!.crm).toEqual({ kind: 'unmatched' })
+    }
+  })
+
+  it('название не нашлось — не выдумываем, пишем «компания в CRM»', () => {
+    const found = paymentElementToStatementItem(element({ companyId: '5' }), SP)!
+    expect(crmLandingLabel(withCompanyNames([found], new Map())[0]!.crm)).toEqual({ target: true, text: 'компания в CRM' })
+  })
+
+  it('у предпросмотра разбора поля нет — подписи нет', () => {
+    expect(crmLandingLabel(undefined)).toBeNull()
+  })
+
+  it('названия — одним запросом, без повторов id', () => {
+    const ops = ['3', '3', '9'].map(id => paymentElementToStatementItem(element({ companyId: id }), SP)!)
+    expect(landingCompanyIds(ops)).toEqual(['3', '9'])
+    expect(buildCompanyTitlesCall(['3', '9'])).toEqual({
+      method: 'crm.item.list',
+      params: { entityTypeId: 4, select: ['id', 'title'], filter: { '@id': ['3', '9'] }, start: 0 }
+    })
   })
 })

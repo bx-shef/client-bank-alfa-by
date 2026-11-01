@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { frameAuth, frameAuthHeaders as authHeaders } from '~/composables/useFrameAuth'
-import type { StatementItem } from '~/types/statement'
+import type { ShownOperation } from '~/utils/recentOperations'
 import type { DayRange } from '~/utils/operationPeriod'
 
 // «Последние операции» для главного экрана (#5/#36): читает реестр «Платежи» портала через
@@ -10,14 +10,14 @@ import type { DayRange } from '~/utils/operationPeriod'
 // клиент только рисует. `configured=false` — СП не создан, список честно пуст.
 
 interface OperationsResponse {
-  operations?: StatementItem[]
+  operations?: ShownOperation[]
   configured?: boolean
   total?: number | null
   truncated?: boolean
 }
 
 export function useRecentOperations() {
-  const operations = ref<StatementItem[]>([])
+  const operations = ref<ShownOperation[]>([])
   /** Настроен ли СП «Платежи»: `false` ⇒ читать неоткуда (не поднят провижинингом). */
   const configured = ref(true)
   /** Сколько операций попало в период (#42) — число для подписи. */

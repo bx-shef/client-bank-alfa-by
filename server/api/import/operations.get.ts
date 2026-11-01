@@ -17,6 +17,7 @@ import { dbQuery } from '../../db/client'
 import { paymentSpRef } from '../../../app/config/distributionSp'
 import { SETTINGS_KEY, parsePortalSettings } from '../../../app/utils/settings'
 import { buildRecentOperationsListCall, mapRecentOperations } from '../../../app/utils/recentOperations'
+import { resolveCompanyTitles } from '../../utils/recentOperationsTitles'
 
 function liveDeps(): RecentOperationsDeps {
   return {
@@ -43,8 +44,10 @@ function liveDeps(): RecentOperationsDeps {
         // ⚠ Обрезка считается по СЫРОЙ странице, до маппинга: маппер отбрасывает элементы без
         // валидной суммы, и сравнение с длиной результата объявляло бы обрезку из-за одного
         // испорченного руками элемента — с советом, который не помог бы никогда.
+        // «Куда записано» (#795): названия компаний одним запросом на страницу, лучшие усилия.
+        const operations = await resolveCompanyTitles(call, mapRecentOperations(raw, paymentRef))
         return {
-          operations: mapRecentOperations(raw, paymentRef),
+          operations,
           total,
           truncated: total !== null && total > raw.length
         }

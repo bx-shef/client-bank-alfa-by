@@ -53,6 +53,30 @@ describe('OperationList', () => {
     expect(text).toContain('−540,00 BYN')
   })
 
+  // #795: строка витрины говорит, куда записан платёж; у предпросмотра разбора поля нет — и строки нет.
+  it('показывает, куда записан платёж, и молчит у предпросмотра', async () => {
+    const items = [
+      { ...op({ docId: 'a' }), crm: { kind: 'client' as const, companyId: '7', companyName: 'ООО Ромашка' } },
+      { ...op({ docId: 'b' }), crm: { kind: 'unmatched' as const } },
+      op({ docId: 'c' })
+    ]
+    const wrapper = await mountSuspended(OperationList, { props: { items } })
+    const lines = wrapper.findAll('[data-testid="operation-landing"]').map(w => w.text().replace(/\s+/g, ' ').trim())
+    // Третья линия есть у ВСЕХ строк страницы (иначе высоты разъедутся), у строки без данных — пустая.
+    expect(lines).toEqual(['→ Записано в ООО Ромашка', 'Плательщик не опознан', ''])
+    // Стрелка скрыта от скринридера, вслух звучит «Записано в».
+    expect(wrapper.find('[data-testid="operation-landing"] [aria-hidden="true"]').text()).toBe('→')
+  })
+
+  it('заглушки несут третью линию, когда её несут строки — высота страницы не прыгает', async () => {
+    const shown = [{ ...op({ docId: 'a' }), crm: { kind: 'unmatched' as const } }]
+    const withLanding = await mountSuspended(OperationList, { props: { items: shown, reserveRows: 3 } })
+    const plain = await mountSuspended(OperationList, { props: { items: [op({ docId: 'a' })], reserveRows: 3 } })
+    const linesPerFiller = (w: typeof plain) => w.findAll('[aria-hidden="true"].flex').map(f => f.findAll('p').length)
+    expect(linesPerFiller(withLanding)).toEqual([4, 4])
+    expect(linesPerFiller(plain)).toEqual([3, 3])
+  })
+
   it('groups operations by day (a header per distinct date)', async () => {
     const items = [
       op({ docId: 'a', acceptDate: '2026-06-27T09:00:00.000Z' }),

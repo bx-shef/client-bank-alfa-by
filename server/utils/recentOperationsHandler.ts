@@ -1,19 +1,20 @@
-// Pure handler for GET /api/import/operations (#5/#36) — the portal's «Последние операции» for the
-// in-portal home screen. Auth = the B24 frame token (same model as /api/import/status): resolve the
-// portal by domain, validate the token via `profile` (blocks X-B24-Domain spoofing), then read the
-// last operations from the payments SP. DI over the side-effects → unit-testable.
+// Чистый хендлер GET /api/import/operations (#5/#36) — «Последние операции» портала для главного
+// экрана. Авторизация — фрейм-токен Б24 (та же модель, что у /api/import/status): портал по домену,
+// токен проверяется через `profile` (блок подмены X-B24-Domain), затем последние операции читаются
+// из СП «Платежи». Побочные эффекты внедряются — хендлер проверяется юнит-тестами.
 //
 // ⚠ НЕ admin-only: это витрина последних операций, её смотрит любой сотрудник портала (бухгалтер),
 // в отличие от реестра распределения (`/api/distribution/ledger`, admin-only — там управление).
 // ⚠ Чтение идёт на СТОРЕДНОМ токене портала (см. роут), а не на правах пользователя: витрина
-// показывает операции портала целиком, как и сводка `/api/import/status`.
+// показывает операции портала целиком, как и сводка `/api/import/status`, — включая названия
+// компаний CRM, к которым привязаны платежи (#795; `docs/PERMISSIONS.md` §1).
 
-import type { StatementItem } from '../../app/types/statement'
+import type { ShownOperation } from '../../app/utils/recentOperations'
 import { type DayRange, isValidDayRange } from '../../app/utils/operationPeriod'
 
 export interface RecentOperationsResult {
   /** Последние операции, свежие сверху. */
-  operations: StatementItem[]
+  operations: ShownOperation[]
   /** Настроен ли смарт-процесс «Платежи»: `false` ⇒ читать неоткуда, UI покажет пустое состояние. */
   configured: boolean
   /** Сколько операций в реестре ПОПАЛО В ПЕРИОД (#42) — портал отдаёт фиксированную страницу, и без
@@ -31,13 +32,13 @@ export interface RecentOperationsResult {
 }
 
 export interface RecentOperationsDeps {
-  /** Resolve the portal member_id by its domain (null ⇒ app not installed). */
+  /** member_id портала по домену (`null` ⇒ приложение не установлено). */
   memberIdByDomain: (domain: string) => Promise<string | null>
-  /** Validate the frame access token for `domain` (returns the user id, '' / throws on a bad or
-   *  foreign token). Proves the caller belongs to THIS portal (blocks X-B24-Domain spoofing). */
+  /** Проверить фрейм-токен для `domain` (id пользователя; '' или бросок — токен плохой или чужой).
+   *  Доказывает, что вызывающий принадлежит ЭТОМУ порталу (блок подмены X-B24-Domain). */
   validateFrame: (domain: string, accessToken: string) => Promise<string>
-  /** Read the operations of the requested period from the payments SP. `null` ⇒ SP not provisioned. */
-  loadOperations: (memberId: string, range: DayRange) => Promise<{ operations: StatementItem[], total: number | null, truncated: boolean } | null>
+  /** Операции запрошенного периода из СП «Платежи». `null` ⇒ СП не создан. */
+  loadOperations: (memberId: string, range: DayRange) => Promise<{ operations: ShownOperation[], total: number | null, truncated: boolean } | null>
 }
 
 export async function handleRecentOperations(
