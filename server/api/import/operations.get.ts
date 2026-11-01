@@ -16,7 +16,8 @@ import { withFrameRouteSpan } from '../../utils/frameRouteSpan'
 import { dbQuery } from '../../db/client'
 import { paymentSpRef } from '../../../app/config/distributionSp'
 import { SETTINGS_KEY, parsePortalSettings } from '../../../app/utils/settings'
-import { buildCompanyTitlesCall, buildRecentOperationsListCall, landingCompanyIds, mapRecentOperations, withCompanyNames } from '../../../app/utils/recentOperations'
+import { buildRecentOperationsListCall, mapRecentOperations } from '../../../app/utils/recentOperations'
+import { resolveCompanyTitles } from '../../utils/recentOperationsTitles'
 
 function liveDeps(): RecentOperationsDeps {
   return {
@@ -43,21 +44,10 @@ function liveDeps(): RecentOperationsDeps {
         // ⚠ Обрезка считается по СЫРОЙ странице, до маппинга: маппер отбрасывает элементы без
         // валидной суммы, и сравнение с длиной результата объявляло бы обрезку из-за одного
         // испорченного руками элемента — с советом, который не помог бы никогда.
-        const mapped = mapRecentOperations(raw, paymentRef)
-        // «Куда записано» (#795): названия компаний одним запросом на страницу. ЛУЧШИЕ УСИЛИЯ —
-        // отказ не отнимает у бухгалтера сами операции, строки просто останутся без имени.
-        const ids = landingCompanyIds(mapped)
-        const titles = new Map<string, string>()
-        if (ids.length > 0) {
-          try {
-            const t = buildCompanyTitlesCall(ids)
-            for (const c of extractListItems(await call(t.method, t.params))) {
-              if (c.id != null && typeof c.title === 'string') titles.set(String(c.id), c.title)
-            }
-          } catch { /* названий нет — строки покажут «компания в CRM» */ }
-        }
+        // «Куда записано» (#795): названия компаний одним запросом на страницу, лучшие усилия.
+        const operations = await resolveCompanyTitles(call, mapRecentOperations(raw, paymentRef))
         return {
-          operations: withCompanyNames(mapped, titles),
+          operations,
           total,
           truncated: total !== null && total > raw.length
         }

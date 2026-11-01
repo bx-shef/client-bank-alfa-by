@@ -141,16 +141,25 @@ describe('куда записано', () => {
     expect(found.crm).toEqual({ kind: 'client', companyId: '77', companyName: '' })
     expect(missed.crm).toEqual({ kind: 'unmatched' })
     const named = withCompanyNames([found, missed], new Map([['77', 'ООО Ромашка']]))
-    expect(named.map(o => crmLandingLabel(o.crm))).toEqual(['→ ООО Ромашка', 'Плательщик не опознан'])
+    expect(named.map(o => crmLandingLabel(o.crm))).toEqual([
+      { target: true, text: 'ООО Ромашка' },
+      { target: false, text: 'Плательщик не опознан' }
+    ])
+  })
+
+  it('мусор вместо id компании — «не опознан», а не чужая компания', () => {
+    for (const bad of ['-1', 'abc', null, '', '1.5', ' ']) {
+      expect(paymentElementToStatementItem(element({ companyId: bad }), SP)!.crm).toEqual({ kind: 'unmatched' })
+    }
   })
 
   it('название не нашлось — не выдумываем, пишем «компания в CRM»', () => {
     const found = paymentElementToStatementItem(element({ companyId: '5' }), SP)!
-    expect(crmLandingLabel(withCompanyNames([found], new Map())[0]!.crm)).toBe('→ компания в CRM')
+    expect(crmLandingLabel(withCompanyNames([found], new Map())[0]!.crm)).toEqual({ target: true, text: 'компания в CRM' })
   })
 
   it('у предпросмотра разбора поля нет — подписи нет', () => {
-    expect(crmLandingLabel(undefined)).toBe('')
+    expect(crmLandingLabel(undefined)).toBeNull()
   })
 
   it('названия — одним запросом, без повторов id', () => {

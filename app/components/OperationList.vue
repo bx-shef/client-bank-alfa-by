@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import ArrowTopSIcon from '@bitrix24/b24icons-vue/outline/ArrowTopSIcon'
 import ArrowDownSIcon from '@bitrix24/b24icons-vue/outline/ArrowDownSIcon'
 import EmptyMessageIcon from '@bitrix24/b24icons-vue/outline/EmptyMessageIcon'
-import type { StatementItem } from '~/types/statement'
 import { crmLandingLabel, type ShownOperation } from '~/utils/recentOperations'
 import { makeProgramSample } from '~/utils/programFeedback'
 
@@ -38,7 +37,7 @@ function fmt(iso: string, f: Intl.DateTimeFormat): string {
 }
 
 /** Requisites shown when a row is expanded (empty fields dropped). */
-function requisites(item: StatementItem) {
+function requisites(item: ShownOperation) {
   return [
     { label: 'Корреспондент', description: item.counterparty.name, orientation: 'horizontal' as const },
     { label: 'Счёт корреспондента', description: item.counterparty.account, orientation: 'horizontal' as const },
@@ -48,8 +47,16 @@ function requisites(item: StatementItem) {
     { label: 'Дата операции', description: fmt(item.acceptDate, dateTimeFmt), orientation: 'horizontal' as const },
     { label: '№ документа', description: item.docNum || item.docId, orientation: 'horizontal' as const },
     { label: 'Код операции', description: item.operCodeName, orientation: 'horizontal' as const },
-    { label: 'Назначение', description: item.purpose, orientation: 'horizontal' as const }
+    { label: 'Назначение', description: item.purpose, orientation: 'horizontal' as const },
+    // Полное название компании (#795): в строке оно обрезается многоточием, а на телефоне иначе не
+    // прочитать никак.
+    { label: 'Записано в', description: landingDetail(item), orientation: 'horizontal' as const }
   ].filter(r => r.description)
+}
+
+function landingDetail(item: ShownOperation): string {
+  const l = crmLandingLabel(item.crm)
+  return l ? l.text : ''
 }
 
 /** One display row — direction presentation computed once (not per template use). */
@@ -103,9 +110,15 @@ function toRow(item: ShownOperation) {
  *
  *  ⚠ Заглушки настоящей разметкой, а не `min-height` числом: высота строки складывается из шрифтов
  *  и отступов темы, и любая константа разъехалась бы с ней при первой же правке — молча, потому что
- *  выглядело бы «почти правильно». Строки одинаковой высоты по построению (оба текста `truncate`,
- *  то есть всегда одна линия), поэтому добивка совпадает с реальной точно. */
+ *  выглядело бы «почти правильно». Строки одинаковой высоты по построению (все тексты `truncate`,
+ *  то есть всегда одна линия; третья линия — у всех строк страницы или ни у одной, см. `hasLandings`),
+ *  поэтому добивка совпадает с реальной точно. */
 const filler = computed(() => Math.max(0, (props.reserveRows ?? 0) - props.items.length))
+
+/** Строки витрины несут третью линию «куда записано» (#795). ⚠ Её обязаны нести и заглушки, и
+ *  строка без подписи в такой странице — иначе высоты расходятся и пагинация прыгает под курсором,
+ *  ради чего заглушки и заведены. У предпросмотра разбора линии нет ни у кого. */
+const hasLandings = computed(() => props.items.some(i => i.crm))
 
 /** Items grouped by day (local tz), newest first; each row precomputed. */
 const groups = computed(() => {
@@ -194,11 +207,18 @@ const hasItems = computed(() => props.items.length > 0)
                 {{ row.purpose }}
               </p>
               <p
-                v-if="row.landing"
+                v-if="hasLandings"
                 class="truncate text-xs text-(--ui-color-base-2)"
                 data-testid="operation-landing"
               >
-                {{ row.landing }}
+                <template v-if="row.landing">
+                  <template v-if="row.landing.target">
+                    <span aria-hidden="true">→ </span><span class="sr-only">Записано в </span>
+                  </template>{{ row.landing.text }}
+                </template>
+                <template v-else>
+                  &nbsp;
+                </template>
               </p>
             </div>
             <span
@@ -251,6 +271,12 @@ const hasItems = computed(() => props.items.length > 0)
             &nbsp;
           </p>
           <p class="invisible truncate text-xs">
+            &nbsp;
+          </p>
+          <p
+            v-if="hasLandings"
+            class="invisible truncate text-xs"
+          >
             &nbsp;
           </p>
         </div>

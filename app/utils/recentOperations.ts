@@ -112,11 +112,17 @@ export function withCompanyNames(ops: readonly ShownOperation[], titles: Readonl
     : op)
 }
 
-/** Подпись для строки операции. */
-export function crmLandingLabel(crm: CrmLanding | undefined): string {
-  if (!crm) return ''
-  if (crm.kind === 'unmatched') return 'Плательщик не опознан'
-  return crm.companyName ? `→ ${crm.companyName}` : '→ компания в CRM'
+/**
+ * Подпись для строки операции: `target` — куда записано, `text` — что показать.
+ *
+ * ⚠ Стрелку «→» рисует шаблон и прячет от скринридера (`aria-hidden`), а вслух звучит «Записано в»:
+ * голое «ООО Ромашка» после стрелки без неё смысла не несёт. Поэтому `target` отдельным флагом, а
+ * не стрелкой внутри строки.
+ */
+export function crmLandingLabel(crm: CrmLanding | undefined): { target: boolean, text: string } | null {
+  if (!crm) return null
+  if (crm.kind === 'unmatched') return { target: false, text: 'Плательщик не опознан' }
+  return { target: true, text: crm.companyName || 'компания в CRM' }
 }
 
 /** Наш `docId` из маркера операции (`<наш счёт>|<docId>`), если он не хеш-сигнатура пустого docId
