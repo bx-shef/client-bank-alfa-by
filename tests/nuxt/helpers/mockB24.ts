@@ -31,6 +31,8 @@ export interface MockB24Options {
   /** Стабильный спай для `openMessenger()` — чем карточка банка открывает мессенджер портала.
    *  По умолчанию «портал команду принял»; тест отказа подменяет на `false`. */
   openMessenger?: ReturnType<typeof vi.fn>
+  /** `dialog.selectUser` — по умолчанию выбирает «Ирина Ковалёва» (id 7). */
+  selectUser?: ReturnType<typeof vi.fn>
   /** Права, которые приложение ЗАПРАШИВАЕТ (`getRequiredRights`). Нужны тесту вердикта установки:
    *  «недовыданное право» вычисляется как запрошенное минус выданное порталом. */
   requiredRights?: string[]
@@ -82,6 +84,8 @@ export function makeMockB24(opts: MockB24Options = {}): ReturnType<typeof useB24
       openPath: opts.openPath ?? vi.fn(async () => ({})),
       openSliderAppPage: opts.openSliderAppPage ?? vi.fn(async () => ({}))
     },
+    // Штатный диалог выбора сотрудника (мастер подключения банка, #797).
+    dialog: { selectUser: opts.selectUser ?? vi.fn(async () => ({ id: 7, name: 'Ирина Ковалёва' })) },
     // `place`, с которым портал открыл фрейм. По умолчанию пусто — обычная страница приложения.
     placement: { options: opts.placementOptions ?? {} }
   } as unknown as B24Frame

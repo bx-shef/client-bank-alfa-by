@@ -278,6 +278,28 @@ const fetchDayError = computed(() => (fetchDay.value ? dayVerdictMessage(fetchDa
 /** Забор доступен только с выбранным и годным днём — дата обязательна. */
 const canFetchDay = computed(() => fetchDayVerdict.value === 'ok' && !pollingDay.value)
 
+/** Пункты меню «…» строки (#797). Условия те же, что были у кнопок: забирать по ожидающему или
+ *  приостановленному подключению нечего, ставить ожидающее на паузу — тоже. `testid` читает
+ *  заглушка меню в тестах; настоящий b24ui лишнее поле игнорирует. */
+function rowMenu(a: ConnectedBankAccount) {
+  const pending = isPendingAccountKey(a.accountKey)
+  const busy = pausingAll.value
+  return [
+    ...(!pending && !a.pollPaused
+      ? [{ label: 'Забрать за день', testid: `fetch-day-open-${a.id}`, disabled: busy, onSelect: () => openFetch(a) }]
+      : []),
+    ...(!pending
+      ? [{
+          label: a.pollPaused ? 'Возобновить' : 'Пауза',
+          testid: `pause-${a.id}`,
+          disabled: busy || pausing.value === rowKey(a),
+          onSelect: () => { void setPaused(a, !a.pollPaused) }
+        }]
+      : []),
+    { label: 'Отключить', testid: `disconnect-${a.id}`, color: 'air-primary-alert' as const, onSelect: () => { confirming.value = rowKey(a) } }
+  ]
+}
+
 function openFetch(a: ConnectedBankAccount) {
   fetchDay.value = ''
   pollMessage.value = ''
@@ -662,35 +684,11 @@ defineExpose({ reload: load })
           </div>
 
           <div class="flex items-center gap-2">
-            <!-- Забор за конкретный день ПО ЭТОМУ счёту (#19). Раньше эта кнопка жила в карточке
-                 ручного опроса и ставила задачу на КАЖДЫЙ счёт портала: человек смотрел на
-                 конкретную строку, а спрашивали банк обо всех. Приостановленному подключению
-                 кнопки нет — забирать по нему нечего, сервер ответит отказом. -->
-            <B24Button
-              v-if="!isPendingAccountKey(a.accountKey) && !a.pollPaused && confirming !== rowKey(a)"
-              label="Забрать за день"
-              :aria-label="`Забрать выписку за день — ${rowLabel(a)}`"
-              color="air-tertiary-no-accent"
-              size="xs"
-              :disabled="pausingAll"
-              :data-testid="`fetch-day-open-${a.id}`"
-              @click="openFetch(a)"
-            />
-            <!-- Пауза опроса (#576). Стоит РЯДОМ с «Отключить» намеренно: это и есть тот выбор,
-                 которого не хватало — раньше «слишком много операций» лечилось только отключением,
-                 а оно стоит владельцу счёта повторного входа в интернет-банк. Подтверждения не
-                 требует: действие обратимо тем же нажатием. Для незавершённого подключения кнопки
-                 нет — опрашивать там нечего, ставить на паузу нечего. -->
-            <B24Button
-              v-if="!isPendingAccountKey(a.accountKey) && confirming !== rowKey(a)"
-              :label="a.pollPaused ? 'Возобновить' : 'Пауза'"
-              :aria-label="`${a.pollPaused ? 'Возобновить' : 'Приостановить'} опрос — ${rowLabel(a)}`"
-              color="air-tertiary-no-accent"
-              size="xs"
-              :loading="pausing === rowKey(a)"
-              :disabled="pausingAll || pausing === rowKey(a)"
-              @click="setPaused(a, !a.pollPaused)"
-            />
+            <!-- Редкие действия (#797) — в меню «…»: «Забрать за день», пауза и «Отключить» нужны
+                 нечасто, а три кнопки в каждой строке на 390 px не помещались и спорили с главным
+                 действием. Смысл не изменился: забор адресуется ЭТИМ счётом (#19), пауза обратима
+                 тем же пунктом (#576), отключение — по `id` строки (#517) и ВТОРЫМ нажатием ниже,
+                 а не `confirm()` (тот блокируется в части фреймов). -->
             <template v-if="confirming === rowKey(a)">
               <span
                 class="text-xs text-(--ui-color-base-3)"
@@ -702,6 +700,7 @@ defineExpose({ reload: load })
                 :aria-label="`Да, отключить ${rowLabel(a)}`"
                 color="air-primary-alert"
                 size="xs"
+                class="min-h-11 sm:min-h-0"
                 :loading="removing === rowKey(a)"
                 :disabled="pausingAll || removing === rowKey(a)"
                 @click="onDisconnect(a)"
@@ -710,17 +709,25 @@ defineExpose({ reload: load })
                 label="Отмена"
                 color="air-tertiary-no-accent"
                 size="xs"
+                class="min-h-11 sm:min-h-0"
                 @click="() => { confirming = '' }"
               />
             </template>
-            <B24Button
+            <B24DropdownMenu
               v-else
-              label="Отключить"
-              :aria-label="`Отключить ${rowLabel(a)}`"
-              color="air-secondary-no-accent"
-              size="xs"
-              @click="() => { confirming = rowKey(a) }"
-            />
+              :items="rowMenu(a)"
+              :content="{ align: 'end' }"
+            >
+              <B24Button
+                label="…"
+                :aria-label="`Действия — ${rowLabel(a)}`"
+                color="air-tertiary-no-accent"
+                size="xs"
+                class="min-h-11 min-w-11 justify-center sm:min-h-0 sm:min-w-0"
+                :loading="pausing === rowKey(a)"
+                :data-testid="`row-menu-${a.id}`"
+              />
+            </B24DropdownMenu>
           </div>
         </div>
       </li>

@@ -173,55 +173,61 @@ function stateColor(state: MatrixRow['state']) {
       {{ cleanNote }}
     </p>
 
-    <ul
+    <!-- Таблица с колонкой «Что сделать» (#797). На 390 px шапка прячется, а строка складывается в
+         карточку (подписи колонок — внутри ячеек), иначе 28-значные номера дали бы горизонтальную
+         прокрутку. Исправление одним нажатием — не здесь, это #799. -->
+    <table
       v-if="problems.length"
-      class="space-y-2"
+      class="w-full text-xs"
       data-testid="matrix-problems"
     >
-      <li
-        v-for="(r, i) in problems"
-        :key="`${r.state}-${r.crm?.number ?? ''}-${r.bank?.number ?? ''}-${i}`"
-        class="rounded-md border border-(--ui-color-design-tinted-na-stroke) p-3"
-        :data-testid="`matrix-row-${r.state}`"
-      >
-        <div class="flex flex-wrap items-center gap-2">
-          <B24Badge
-            :color="stateColor(r.state)"
-            size="xs"
-            :label="matrixStateLabel(r.state).title"
-          />
-          <B24Badge
-            v-if="r.connected"
-            color="air-secondary-accent"
-            size="xs"
-            label="подключён"
-          />
-        </div>
-
-        <dl class="mt-2 grid gap-1 text-xs sm:grid-cols-2">
-          <div>
-            <dt class="text-(--ui-color-base-3)">
-              В реквизитах CRM
-            </dt>
-            <dd class="truncate font-mono">
-              {{ r.crm?.number || '—' }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-(--ui-color-base-3)">
-              Отдаёт банк
-            </dt>
-            <dd class="truncate font-mono">
-              {{ r.bank?.number || '—' }}
-            </dd>
-          </div>
-        </dl>
-
-        <p class="mt-2 text-xs text-(--ui-color-base-3)">
-          {{ matrixStateLabel(r.state).hint }}
-        </p>
-      </li>
-    </ul>
+      <thead class="hidden sm:table-header-group">
+        <tr class="text-left text-(--ui-color-base-3)">
+          <th class="py-2 pe-2 font-medium">
+            В реквизитах CRM
+          </th>
+          <th class="py-2 pe-2 font-medium">
+            Отдаёт банк
+          </th>
+          <th class="py-2 font-medium">
+            Что сделать
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="(r, i) in problems"
+          :key="`${r.state}-${r.crm?.number ?? ''}-${r.bank?.number ?? ''}-${i}`"
+          class="flex flex-col gap-1 border-t border-(--ui-color-design-tinted-na-stroke) py-2 sm:table-row"
+          :data-testid="`matrix-row-${r.state}`"
+        >
+          <td class="min-w-0 break-all font-mono sm:py-2 sm:pe-2 sm:align-top">
+            <span class="text-(--ui-color-base-3) sm:hidden">В реквизитах CRM: </span>{{ r.crm?.number || '—' }}
+          </td>
+          <td class="min-w-0 break-all font-mono sm:py-2 sm:pe-2 sm:align-top">
+            <span class="text-(--ui-color-base-3) sm:hidden">Отдаёт банк: </span>{{ r.bank?.number || '—' }}
+          </td>
+          <td class="sm:py-2 sm:align-top">
+            <div class="flex flex-wrap items-center gap-2">
+              <B24Badge
+                :color="stateColor(r.state)"
+                size="xs"
+                :label="matrixStateLabel(r.state).title"
+              />
+              <B24Badge
+                v-if="r.connected"
+                color="air-secondary-accent"
+                size="xs"
+                label="подключён"
+              />
+            </div>
+            <p class="mt-1 text-(--ui-color-base-3)">
+              {{ matrixStateLabel(r.state).hint }}
+            </p>
+          </td>
+        </tr>
+      </tbody>
+    </table>
 
     <!-- «Проверить не удалось» — отдельной тихой строкой, ОТДЕЛЬНО от «сходятся»: ручаться за
          строку, которую никто не проверял, значит повторить исходную ошибку с другой стороны. -->
