@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRelativeTime, importStateMeta, pluralRu } from '~/utils/importStatus'
+import { formatRelativeTime, importStateMeta, pluralRu, pollPeriodLine, statusNextStep } from '~/utils/importStatus'
 
 describe('pluralRu', () => {
   it('picks the right Russian form', () => {
@@ -50,5 +50,21 @@ describe('importStateMeta', () => {
   it('uses success for ok and alert for error', () => {
     expect(importStateMeta('ok').color).toBe('air-primary-success')
     expect(importStateMeta('error').color).toBe('air-primary-alert')
+  })
+})
+
+describe('карточка статуса (#795)', () => {
+  const base = { known: true, connectedAccounts: 1, pendingAccounts: 0, unhealthyAccounts: 0, pollEnabled: true, pollIntervalMin: 5 }
+  it('период опроса — только когда прочитано', () => {
+    expect(pollPeriodLine(base)).toBe('Автоопрос банка — каждые 5 минут')
+    expect(pollPeriodLine({ ...base, known: false })).toBe('')
+    expect(pollPeriodLine({ ...base, pollEnabled: false })).toContain('выключен')
+  })
+  it('что сделать — по цене промаха', () => {
+    expect(statusNextStep('error', { ...base, pendingAccounts: 1 })).toContain('ошибкой')
+    expect(statusNextStep('ok', { ...base, unhealthyAccounts: 1, pendingAccounts: 1 })).toContain('переподключите')
+    expect(statusNextStep('ok', { ...base, pendingAccounts: 1 })).toContain('счёт не выбран')
+    expect(statusNextStep('ok', base)).toBe('')
+    expect(statusNextStep('ok', { ...base, known: false, pendingAccounts: 1 })).toBe('')
   })
 })

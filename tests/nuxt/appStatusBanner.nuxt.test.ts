@@ -3,16 +3,14 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { ref } from 'vue'
 import type { SetupStatus } from '~/composables/useSetupStatus'
 
-// Полоса статуса импорта на /app (#528, 3.5). Правило: показываем, если прогон был ИЛИ есть чему
-// запускаться, — и НЕ прячем, когда состояние настройки прочитать не удалось.
-//
-// ⚠ Последнее — не деталь: `/api/setup-status` admin-only и не-админу отвечает 403. Спрячь мы
-// полосу «за компанию», бухгалтер и админ видели бы на одном портале разное.
+// Карточка статуса и пустой старт на /app (#795, бывшая полоса #528).
+// ⚠ `/api/setup-status` admin-only и не-админу отвечает 403: «нам не дали посмотреть» и
+// «подключать нечего» — разные вещи, но в обоих случаях без прогонов показываем пустой старт.
 
 const DEFAULTS: SetupStatus = {
   connectedAccounts: 0,
   pendingAccounts: 0,
-  pollEnabled: false,
+  pollEnabled: true,
   pollIntervalMin: 5,
   autoEraseDays: 5,
   lastRunMs: null
@@ -31,9 +29,9 @@ function mockSetup(status: Partial<SetupStatus>, error = '') {
   }))
 }
 
-async function mountApp() {
+async function mountApp(route = '/app?preview=1') {
   const AppPage = (await import('~/pages/app.vue')).default
-  return mountSuspended(AppPage, { route: '/app?preview=1' })
+  return mountSuspended(AppPage, { route })
 }
 
 afterEach(() => {
@@ -41,21 +39,34 @@ afterEach(() => {
   vi.resetModules()
 })
 
-describe('полоса статуса импорта', () => {
-  it('молчит, пока прогонов не было и подключать нечего', async () => {
-    // Иначе «Ещё не запускалась» сообщает не о состоянии импорта, а о незаконченной настройке —
-    // про это уже говорит экран готовности, и вторая формулировка читается как поломка.
+describe('статус импорта на /app', () => {
+  it('без операций и без счетов — пустой старт с двумя действиями, без «Ещё не запускалась»', async () => {
     mockSetup({ connectedAccounts: 0 })
-    expect((await mountApp()).text()).not.toContain('Ещё не запускалась')
+    const w = await mountApp('/app?preview=1&empty=1')
+    expect(w.find('[data-testid="empty-start"]').exists()).toBe(true)
+    expect(w.find('[data-testid="empty-upload"]').exists()).toBe(true)
+    expect(w.find('[data-testid="empty-connect-bank"]').exists()).toBe(true)
+    expect(w.find('[data-testid="import-status-card"]').exists()).toBe(false)
   })
 
-  it('появляется, как только подключён счёт', async () => {
+  it('подключён счёт — карточка статуса с периодом опроса, а не пустой старт', async () => {
     mockSetup({ connectedAccounts: 1 })
-    expect((await mountApp()).text()).toContain('Ещё не запускалась')
+    const w = await mountApp('/app?preview=1&empty=1')
+    expect(w.find('[data-testid="empty-start"]').exists()).toBe(false)
+    expect(w.text()).toContain('каждые 5 минут')
+    // Времени «следующего опроса» нет: честного источника для него нет.
+    expect(w.text()).not.toMatch(/следующ/i)
   })
 
-  it('появляется и когда состояние настройки прочитать НЕ удалось (403 у не-админа)', async () => {
+  it('состояние настройки не прочитано (403 у не-админа) — пустой старт', async () => {
     mockSetup({ connectedAccounts: 0 }, 'Не удалось загрузить состояние настройки')
-    expect((await mountApp()).text()).toContain('Ещё не запускалась')
+    const w = await mountApp('/app?preview=1&empty=1')
+    expect(w.find('[data-testid="empty-start"]').exists()).toBe(true)
+  })
+
+  it('промо-карточки на рабочем экране нет, ссылка «Нужна доработка?» — в подвале', async () => {
+    mockSetup({ connectedAccounts: 1 })
+    const w = await mountApp()
+    expect(w.text()).not.toContain('Нужна доработка под ваш процесс')
   })
 })

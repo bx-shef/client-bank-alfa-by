@@ -59,3 +59,39 @@ export function importStateMeta(state: ImportState): ImportStateMeta {
     case 'never': return { label: 'Ещё не запускалась', color: 'air-secondary' }
   }
 }
+
+/** Что админ видит о настройке: только то, что прочитано (у не-админа `/api/setup-status` — 403). */
+export interface StatusSetupFacts {
+  known: boolean
+  connectedAccounts: number
+  pendingAccounts: number
+  unhealthyAccounts: number
+  pollEnabled: boolean
+  pollIntervalMin: number
+}
+
+/**
+ * Строка «период опроса» карточки статуса (#795).
+ *
+ * ⚠ Времени СЛЕДУЮЩЕГО опроса нет намеренно: крон — `setInterval` от старта процесса, а метка
+ * прогона ставится только когда операции были, поэтому «последний + интервал» врал бы дважды.
+ * Честно — назвать период. Не прочитали настройку ⇒ молчим, а не угадываем.
+ */
+export function pollPeriodLine(s: StatusSetupFacts): string {
+  if (!s.known) return ''
+  if (!s.pollEnabled) return 'Автоопрос выключен — операции попадают только ручной загрузкой'
+  if (s.connectedAccounts === 0) return 'Автоопрос: нет подключённых счетов'
+  const n = s.pollIntervalMin
+  return `Автоопрос банка — каждые ${n} ${pluralRu(n, ['минуту', 'минуты', 'минут'])}`
+}
+
+/**
+ * «Что сделать» — одно самое важное действие, либо пусто, если делать нечего.
+ * Порядок — по цене промаха: ошибка прогона и мёртвые подключения раньше незаконченной настройки.
+ */
+export function statusNextStep(state: ImportState, s: StatusSetupFacts): string {
+  if (state === 'error') return 'Проверьте настройки: последний прогон завершился ошибкой.'
+  if (s.known && s.unhealthyAccounts > 0) return 'Подключение банка перестало работать — переподключите его в настройках.'
+  if (s.known && s.pendingAccounts > 0) return 'Банк подключён, но счёт не выбран — укажите номер счёта в настройках.'
+  return ''
+}

@@ -121,20 +121,23 @@ function hasCanvas2d(): boolean {
   }
 }
 
-// income = emerald, expense = rose — the SAME income/expense hues the app already uses in
-// OperationList / app.vue (Tailwind emerald-600/400, rose-600/400), so the chart matches the
-// operation rows shown right below it (canvas can't read CSS vars, hence literal hex here).
-// NOTE: green↔red is an inherently CVD-hard pair (below the strict dataviz CVD floor), so
-// identity is ALWAYS carried by non-colour cues too — the ↑/↓ + text stat tiles, the bar
-// legend, and the donut legend — never colour alone.
+// Цвета — из токенов дизайна v2 (#795): `--tai-chart-4` (бирюза) — приходы, `--tai-chart-6`
+// (коралл) — расходы, ось и сетка — `--tai-chart-axis`/`--tai-chart-grid`. Canvas переменных CSS не
+// читает, поэтому берём вычисленное значение с <body> (на нём класс `iris-shell`, #794); вне
+// оболочки (лендинг-демо, тесты) — прежние литералы. Пара по-прежнему не различается одним цветом
+// при CVD, поэтому приход/расход ВСЕГДА несут и текст (↑/↓ в плитках, легенды).
+function cssToken(name: string): string {
+  if (typeof document === 'undefined' || !document.body) return ''
+  return getComputedStyle(document.body).getPropertyValue(name).trim()
+}
 function seriesColors() {
   const dark = isDark()
   return {
-    income: dark ? '#34d399' : '#059669', // emerald-400 / emerald-600
-    expense: dark ? '#fb7185' : '#e11d48', // rose-400 / rose-600
-    axis: dark ? '#9aa4b2' : '#6b7280',
-    split: dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)',
-    label: dark ? '#c3c2b7' : '#52514e'
+    income: cssToken('--tai-chart-4') || (dark ? '#34d399' : '#059669'),
+    expense: cssToken('--tai-chart-6') || (dark ? '#fb7185' : '#e11d48'),
+    axis: cssToken('--tai-chart-axis') || (dark ? '#9aa4b2' : '#6b7280'),
+    split: cssToken('--tai-chart-grid') || (dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)'),
+    label: cssToken('--tai-text-2') || (dark ? '#c3c2b7' : '#52514e')
   }
 }
 
@@ -269,31 +272,32 @@ onBeforeUnmount(() => {
 
     <!-- Count-up stat tiles. Numbers animate from 0; identity carries text + arrow, never
          colour alone. -->
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <div class="rounded-lg border border-(--ui-color-base-4) px-4 py-3">
+    <!-- Плитки компактные (#795): в ряд и на телефоне, суммы не переносятся. -->
+    <div class="grid grid-cols-3 gap-2 sm:gap-3">
+      <div class="min-w-0 rounded-lg border border-(--ui-color-base-4) px-2.5 py-2 sm:px-3">
         <div class="text-xs text-(--ui-color-base-3)">
           Операций
         </div>
-        <div class="mt-1 text-2xl font-semibold tabular-nums">
+        <div class="mt-0.5 whitespace-nowrap text-base font-semibold tabular-nums sm:text-xl">
           {{ intFmt.format(Math.round(displayTotal)) }}
         </div>
       </div>
-      <div class="rounded-lg border border-(--ui-color-base-4) px-4 py-3">
+      <div class="min-w-0 rounded-lg border border-(--ui-color-base-4) px-2.5 py-2 sm:px-3">
         <div class="text-xs text-(--ui-color-base-3)">
           <span aria-hidden="true">↑</span> Приходы<span v-if="curLabel">, {{ curLabel }}</span>
         </div>
-        <div class="mt-1 text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+        <div class="mt-0.5 whitespace-nowrap text-base font-semibold tabular-nums sm:text-xl text-(--tai-success)">
           {{ money(displayIncome) }}
         </div>
         <div class="text-[11px] text-(--ui-color-base-4)">
           {{ chosenTotal.incomeCount }} шт.
         </div>
       </div>
-      <div class="rounded-lg border border-(--ui-color-base-4) px-4 py-3">
+      <div class="min-w-0 rounded-lg border border-(--ui-color-base-4) px-2.5 py-2 sm:px-3">
         <div class="text-xs text-(--ui-color-base-3)">
           <span aria-hidden="true">↓</span> Расходы<span v-if="curLabel">, {{ curLabel }}</span>
         </div>
-        <div class="mt-1 text-2xl font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+        <div class="mt-0.5 whitespace-nowrap text-base font-semibold tabular-nums sm:text-xl text-(--tai-danger)">
           {{ money(displayExpense) }}
         </div>
         <div class="text-[11px] text-(--ui-color-base-4)">
@@ -329,10 +333,10 @@ onBeforeUnmount(() => {
         <!-- Legend (text + colour swatch): identity is not colour-alone. -->
         <div class="mt-1 flex items-center justify-center gap-4 text-xs">
           <span class="flex items-center gap-1.5">
-            <i class="size-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />Приходы
+            <i class="size-2.5 rounded-full bg-(--tai-chart-4)" />Приходы
           </span>
           <span class="flex items-center gap-1.5">
-            <i class="size-2.5 rounded-full bg-rose-600 dark:bg-rose-400" />Расходы
+            <i class="size-2.5 rounded-full bg-(--tai-chart-6)" />Расходы
           </span>
         </div>
       </div>

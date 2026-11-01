@@ -65,6 +65,8 @@ function toRow(item: ShownOperation) {
   return {
     key: `${item.account}|${item.docId}`, // dedup convention: docId unique per account
     icon: credit ? ArrowTopSIcon : ArrowDownSIcon,
+    // Направление словом (#795): подсказка на плитке и текст для скринридера — не только цвет и глиф.
+    dirLabel: credit ? 'Приход' : 'Расход',
     // ⚠ Токен на тему: `accent-main-*` в b24ui — цвет ЗАЛИВКИ, а не текста, и на белом даёт
     // 2.07:1 (приход) и 3.12:1 (расход) при пороге 4.5:1 — то есть самый важный элемент строки,
     // сумма, читался бы хуже всего. Правило и числа — `docs/PAGE_GUIDE.md` §9.
@@ -184,12 +186,14 @@ const hasItems = computed(() => props.items.length > 0)
              понять, кто платил. Ниже `sm` сумма уходит ПОД текст и получает всю ширину. -->
         <button
           type="button"
-          class="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-(--ui-color-bg-content-secondary) light:hover:bg-[#f6f8f9] dark:hover:bg-(--tai-surface-3) sm:items-center"
+          class="-mx-2 flex min-h-11 w-[calc(100%+1rem)] cursor-pointer items-start gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-(--ui-color-bg-content-secondary) light:hover:bg-[#f6f8f9] dark:hover:bg-(--tai-surface-3) sm:items-center"
         >
           <span
             class="flex size-10 shrink-0 items-center justify-center rounded-lg"
             :class="row.tile"
+            :title="row.dirLabel"
           >
+            <span class="sr-only">{{ row.dirLabel }}</span>
             <!-- Иконка крупнее (`size-5` в плитке `size-10`): прежние `size-4` в `size-9` терялись
                  в собственной подложке, а это единственный глиф, несущий направление. -->
             <component
@@ -222,7 +226,7 @@ const hasItems = computed(() => props.items.length > 0)
               </p>
             </div>
             <span
-              class="shrink-0 font-semibold tabular-nums"
+              class="shrink-0 whitespace-nowrap font-semibold tabular-nums"
               :class="row.tint"
             >
               {{ row.amount }}

@@ -138,18 +138,18 @@ describe('/app: кнопка «Настройки» — только тому, �
 
   // ⚠ Полоса статуса проверяла флаг сама, но передачу флага страницей не проверяло ничто (находка
   // QA панели #776): забытый `:can-open-settings` возвращал не-админу действие, ведущее в отказ.
-  it('упавший прогон: «Проверить настройки» в полосе — админу, не-админу нет', async () => {
+  it('упавший прогон: «Открыть настройки» в карточке статуса — админу, не-админу нет', async () => {
     mockFailedImport()
     const nonAdmin = await mountApp(true)
     expect(nonAdmin.text()).toContain('портал не ответил')
-    expect(nonAdmin.text()).not.toContain('Проверить настройки')
+    expect(nonAdmin.text()).not.toContain('Открыть настройки')
 
     vi.resetModules()
     mockFailedImport()
     portal.isAdmin = true
     const admin = await mountApp(true)
     expect(admin.text()).toContain('портал не ответил')
-    expect(admin.text()).toContain('Проверить настройки')
+    expect(admin.text()).toContain('Открыть настройки')
   })
 })
 

@@ -9,7 +9,6 @@ import { useB24 } from '~/composables/useB24'
 import { useImportStatus } from '~/composables/useImportStatus'
 import { useSetupStatus } from '~/composables/useSetupStatus'
 import { useRecentOperations } from '~/composables/useRecentOperations'
-import { useLocalMode } from '~/composables/useLocalMode'
 import { useSliderRedirect } from '~/composables/useSliderRedirect'
 import { useIsAdmin } from '~/composables/useIsAdmin'
 import { useChatSettings } from '~/composables/useChatSettings'
@@ -594,9 +593,10 @@ const totalLabel = computed(() =>
   `${recentTotal.value ?? 0} ${pluralRu(recentTotal.value ?? 0, ['операция', 'операции', 'операций'])}`
 )
 
-// Локальный режим форка (#39): скрывает наши промо/брендинг-баннеры (здесь — `CustomDevCard`).
-const localMode = useLocalMode()
-const items = computed<StatementItem[]>(() => (previewMode.value ? PREVIEW_ITEMS : recentOps.value))
+// `?preview=1&empty=1` — пустой старт без портала (#795): иначе увидеть его глазами и в тестах негде,
+// превью всегда несёт синтетический набор операций.
+const previewEmpty = computed(() => previewMode.value && route.query.empty === '1')
+const items = computed<StatementItem[]>(() => (previewMode.value ? (previewEmpty.value ? [] : PREVIEW_ITEMS) : recentOps.value))
 const byDirection = computed(() => splitByDirection(items.value))
 
 // Filter chips (labels keep the "(N)" counts). Default "all" shows everything.
@@ -702,18 +702,26 @@ const showSetupBanner = computed(() =>
   !isLauncher.value && inPortal.value && chatSettings.loaded.value
   && !settingsFailed.value && !configured.value)
 
-// Полоса статуса импорта. «Ещё не запускалась» — правда, но пока банк не подключён и файл не
-// загружали, она сообщает не о состоянии импорта, а о том, что настройка не закончена: про это
-// уже говорит экран готовности в настройках, и вторая формулировка того же читается как поломка.
-// Поэтому полосу показываем, когда прогон был — или когда есть чему запускаться (подключён счёт).
-// ⚠ Прячем полосу, только когда ТОЧНО ЗНАЕМ, что подключать нечего: `/api/setup-status`
-// admin-only и не-админу отвечает 403, поэтому «нет счетов» и «нам не дали посмотреть» —
-// разные вещи. Иначе бухгалтер и админ на одном и том же портале видели бы разное.
+// Карточка статуса и пустой старт (#795).
+// ⚠ Пустой старт — только когда ТОЧНО нечего показывать: прогонов не было, операций нет и
+// подключённых счетов нет. `/api/setup-status` admin-only и не-админу отвечает 403, поэтому
+// «нет счетов» и «нам не дали посмотреть» — разные вещи; не-админ без прогонов видит пустой старт
+// с одной кнопкой «Загрузить файл» (подключать банк ему всё равно нельзя).
 const setup = useSetupStatus()
 const setupKnown = computed(() => setup.loaded.value && setup.error.value === '')
-const showStatusBanner = computed(
-  () => status.value.state !== 'never' || !setupKnown.value || setup.status.value.connectedAccounts > 0
-)
+const showEmptyStart = computed(() =>
+  status.value.state === 'never' && items.value.length === 0
+  && (!setupKnown.value || setup.status.value.connectedAccounts === 0))
+const setupFacts = computed(() => ({
+  known: setupKnown.value,
+  connectedAccounts: setup.status.value.connectedAccounts,
+  pendingAccounts: setup.status.value.pendingAccounts,
+  unhealthyAccounts: setup.status.value.unhealthyAccounts ?? 0,
+  pollEnabled: setup.status.value.pollEnabled,
+  pollIntervalMin: setup.status.value.pollIntervalMin
+}))
+// «Опросить сейчас» — админу и при подключённом счёте; сервер гейтит это ещё раз.
+const canPoll = computed(() => canOpenSettings.value && setupKnown.value && setup.status.value.connectedAccounts > 0)
 
 const b24 = useB24()
 // Мобильное приложение Bitrix24 определяем механизмом b24ui (`useDevice()` → платформа
@@ -999,20 +1007,54 @@ watch(() => items.value.length, async () => {
               :note="recentTruncated ? `Показаны не все: в периоде ${totalLabel}, портал отдал последние ${recentOps.length}.` : ''"
               class="w-full"
             />
-            <div class="w-full lg:max-w-105 shrink-0 flex flex-col items-center justify-between gap-4">
-              <ImportStatusBanner
-                v-if="showStatusBanner"
+            <div
+              v-if="!showEmptyStart"
+              class="w-full lg:max-w-105 shrink-0 flex flex-col gap-4"
+            >
+              <!-- Карточка статуса (#795): последний импорт · период опроса · что сделать. -->
+              <ImportStatusCard
                 :status="status"
+                :setup="setupFacts"
                 :can-open-settings="canOpenSettings"
+                :can-poll="canPoll"
                 @open-settings="openSettings"
               />
-              <!-- Промо-карточка «Нужна доработка» — НАШ cross-sell, в локальном режиме форка
-                   скрыта (#39). -->
-              <CustomDevCard v-if="!localMode" />
             </div>
           </div>
-          <!-- Operations, styled like the "Последние операции" view. -->
-          <B24Card>
+          <!-- Пустой старт (#795): импорта не было и подключать нечего (или не-админу не видно) —
+               вместо «Ещё не запускалась» два действия. «Подключить банк» — только админу:
+               не-админа настройки встретили бы отказом. -->
+          <B24Card
+            v-if="showEmptyStart"
+            data-testid="empty-start"
+          >
+            <h2 class="font-semibold">
+              Операций пока нет
+            </h2>
+            <p class="mt-1 text-sm text-(--ui-color-base-3)">
+              Подключите банк — выписка будет приходить сама — или загрузите файл выписки вручную.
+            </p>
+            <div class="mt-4 flex flex-wrap gap-2">
+              <B24Button
+                v-if="canOpenSettings"
+                label="Подключить банк"
+                color="air-primary"
+                class="min-h-11 sm:min-h-0"
+                data-testid="empty-connect-bank"
+                @click="openSettings"
+              />
+              <B24Button
+                label="Загрузить файл"
+                :color="canOpenSettings ? 'air-secondary-accent' : 'air-primary'"
+                class="min-h-11 sm:min-h-0"
+                data-testid="empty-upload"
+                @click="openImport"
+              />
+            </div>
+          </B24Card>
+          <!-- Operations, styled like the "Последние операции" view. При пустом старте карточка
+               списка не рисуется: пустой список под «Операций пока нет» повторял бы то же самое. -->
+          <B24Card v-if="!showEmptyStart">
             <template #header>
               <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <h2 class="font-semibold">
@@ -1130,7 +1172,7 @@ watch(() => items.value.length, async () => {
       </template>
 
       <template #footer>
-        <BuildFooter />
+        <BuildFooter dev-link />
       </template>
     </B24DashboardPanel>
   </InPortalGate>
