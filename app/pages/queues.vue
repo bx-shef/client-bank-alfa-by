@@ -300,20 +300,50 @@ onBeforeUnmount(() => {
 <template>
   <AuthGate>
     <main class="mx-auto max-w-6xl px-4 py-8">
-      <header class="mb-5">
-        <h1 class="text-2xl font-bold text-(--ui-color-base-1)">
-          Монитор очередей обработки
+      <!-- Вид v2 (#800): короткая шапка, плитки-итоги, затем «что требует человека», и лишь потом
+           график очередей. Порядок — «сначала то, ради чего экран открыли». -->
+      <header class="mb-4">
+        <h1 class="text-2xl font-semibold text-(--ui-color-base-1)">
+          Очереди и подключения
         </h1>
         <p class="mt-1 text-sm text-(--ui-color-base-3)">
-          Сколько задач сейчас в очереди на каждом этапе (ждут и в обработке), а не сколько
-          уже обработано. Источник —
-          <code class="rounded bg-(--ui-color-design-tinted-na-bg) px-1.5 py-0.5">GET /api/ops/queues</code>
-          (по сессии оператора). Флаг
+          Сколько задач сейчас в очереди на каждом этапе, а не сколько уже обработано. Источник —
+          <code class="rounded bg-(--ui-color-design-tinted-na-bg) px-1.5 py-0.5">GET /api/ops/queues</code>;
           <code class="rounded bg-(--ui-color-design-tinted-na-bg) px-1.5 py-0.5">?preview=1</code>
-          показывает синтетику из браузера и <strong>очереди не опрашивает</strong> (для скриншотов и
-          разработки без бэкенда). Подробнее — <code>docs/QUEUES.md</code>.
+          — синтетика, <strong>очереди не опрашиваются</strong>.
         </p>
       </header>
+
+      <div
+        v-if="bankHealth && bankHealth.total.connections"
+        class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3"
+        data-testid="ops-kpi"
+      >
+        <div class="rounded-xl border border-(--ui-color-base-5) bg-(--ui-color-bg-content-primary) p-4">
+          <p class="text-sm text-(--ui-color-base-3)">
+            Подключений
+          </p>
+          <p class="text-2xl font-semibold text-(--ui-color-base-1)">
+            {{ bankHealth.total.connections }}
+          </p>
+        </div>
+        <div class="rounded-xl border border-(--ui-color-base-5) bg-(--ui-color-bg-content-primary) p-4">
+          <p class="text-sm text-(--ui-color-base-3)">
+            Порталов
+          </p>
+          <p class="text-2xl font-semibold text-(--ui-color-base-1)">
+            {{ bankHealth.total.portals }}
+          </p>
+        </div>
+        <div class="rounded-xl border border-(--ui-color-base-5) bg-(--ui-color-bg-content-primary) p-4">
+          <p class="text-sm text-(--ui-color-base-3)">
+            Требуют внимания (порталов)
+          </p>
+          <p class="text-2xl font-semibold text-(--ui-color-base-1)">
+            {{ bankHealth.needAttention }}
+          </p>
+        </div>
+      </div>
 
       <!-- Вердикт проверки здоровья (#426) — над графиком: график показывает глубину, а «встало
            или разгребается» решает проверка. Тон и текст считает чистый `presentQueueHealth`. -->
@@ -359,19 +389,12 @@ onBeforeUnmount(() => {
         {{ channel.note }}
       </p>
 
-      <QueueMonitor
-        :fetcher="fetcher"
-        title="Очереди обработки"
-        :range-min="10"
-        :max-points="400"
-      />
-
       <!-- Состояние банковских подключений по всем порталам (#497 §3). Строки идут «сначала то,
            что требует человека»: экран, начинающийся с «всё хорошо», прячет единственную строку,
            ради которой его открыли. -->
       <B24Card
         v-if="bankHealth || bankHealthError"
-        class="mt-6"
+        class="mb-6"
         data-testid="bank-health"
       >
         <template #header>
@@ -472,7 +495,8 @@ onBeforeUnmount(() => {
                       label="Да, отключить"
                       :aria-label="`Подтвердить отключение: ${r.label}`"
                       color="air-primary-alert"
-                      size="xs"
+                      size="md"
+                      class="min-h-10"
                       :loading="disconnectingId === r.id"
                       :disabled="disconnectingId === r.id"
                       :data-testid="`bank-disconnect-confirm-${r.id}`"
@@ -482,7 +506,8 @@ onBeforeUnmount(() => {
                       label="Отмена"
                       :aria-label="`Отменить отключение: ${r.label}`"
                       color="air-tertiary"
-                      size="xs"
+                      size="md"
+                      class="min-h-10"
                       :disabled="disconnectingId === r.id"
                       :data-testid="`bank-disconnect-cancel-${r.id}`"
                       @click="cancelDisconnect()"
@@ -494,7 +519,8 @@ onBeforeUnmount(() => {
                   label="Отключить"
                   :aria-label="`Отключить: ${r.label}`"
                   color="air-tertiary-no-accent"
-                  size="xs"
+                  size="md"
+                  class="min-h-10"
                   :data-testid="`bank-disconnect-${r.id}`"
                   @click="askDisconnect(r.id)"
                 />
@@ -535,7 +561,8 @@ onBeforeUnmount(() => {
                       label="Да, отключить"
                       :aria-label="`Подтвердить отключение: ${r.label}`"
                       color="air-primary-alert"
-                      size="xs"
+                      size="md"
+                      class="min-h-10"
                       :loading="disconnectingId === r.id"
                       :disabled="disconnectingId === r.id"
                       :data-testid="`subscription-disconnect-confirm-${r.id}`"
@@ -545,7 +572,8 @@ onBeforeUnmount(() => {
                       label="Отмена"
                       :aria-label="`Отменить отключение: ${r.label}`"
                       color="air-tertiary"
-                      size="xs"
+                      size="md"
+                      class="min-h-10"
                       :disabled="disconnectingId === r.id"
                       :data-testid="`subscription-disconnect-cancel-${r.id}`"
                       @click="cancelDisconnect()"
@@ -557,7 +585,8 @@ onBeforeUnmount(() => {
                   label="Отключить"
                   :aria-label="`Отключить: ${r.label}`"
                   color="air-tertiary-no-accent"
-                  size="xs"
+                  size="md"
+                  class="min-h-10"
                   :data-testid="`subscription-disconnect-${r.id}`"
                   @click="askDisconnect(r.id)"
                 />
@@ -580,6 +609,15 @@ onBeforeUnmount(() => {
           </template>
         </template>
       </B24Card>
+
+      <div class="mt-6">
+        <QueueMonitor
+          :fetcher="fetcher"
+          title="Очереди обработки"
+          :range-min="10"
+          :max-points="400"
+        />
+      </div>
 
       <!-- Оценки приложения — управление жизненным циклом «оцените приложение» вручную (не через SQL).
            После клика «Оценить» владелец проверяет отзыв в Маркете и отмечает результат кнопками. -->
@@ -631,7 +669,8 @@ onBeforeUnmount(() => {
                 v-if="r.state !== 'reviewed'"
                 label="Отзыв оставлен"
                 color="air-primary-success"
-                size="sm"
+                size="md"
+                class="min-h-10"
                 :loading="rating.busy.value === r.memberId"
                 :disabled="rating.busy.value !== ''"
                 @click="() => rating.setRating(r.memberId, 'reviewed')"
@@ -639,7 +678,8 @@ onBeforeUnmount(() => {
               <B24Button
                 label="Сбросить"
                 color="air-tertiary-no-accent"
-                size="sm"
+                size="md"
+                class="min-h-10"
                 :loading="rating.busy.value === r.memberId"
                 :disabled="rating.busy.value !== ''"
                 @click="() => rating.setRating(r.memberId, 'reset')"

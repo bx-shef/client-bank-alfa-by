@@ -17,7 +17,7 @@ vi.mock('~/composables/useAuth', () => ({
 describe('login.vue', () => {
   it('renders the operator login form (noindex, prefilled user)', async () => {
     const wrapper = await mountSuspended(LoginPage)
-    expect(wrapper.text()).toContain('Вход для сотрудников')
+    expect(wrapper.text()).toContain('Вход оператора')
     expect((wrapper.find('input[name="username"]').element as HTMLInputElement).value).toBe('operator')
     expect(wrapper.find('input[name="password"]').exists()).toBe(true)
   })

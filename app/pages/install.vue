@@ -508,34 +508,41 @@ onMounted(runInstall)
      заглушку вместо фальшивого прогресса и редиректа. -->
 <template>
   <InPortalGate>
-    <div class="flex min-h-screen flex-col items-center justify-center gap-4 p-4">
-      <div class="flex w-full max-w-2xl flex-col items-center gap-4">
-        <h1 class="text-center text-2xl font-bold text-(--ui-color-base-1)">
-          {{ LANDING_TITLE }}
-        </h1>
+    <!-- Вид v2 (#800): одна карточка «Установка» — прогресс, этапы с проблемами строками (у каждой
+         проблемы своё действие) и итог. Логика вердикта (`installVerdict.ts`) не менялась. -->
+    <div class="flex min-h-screen flex-col items-center justify-center p-4">
+      <section class="flex w-full max-w-xl flex-col gap-4 rounded-2xl border border-(--ui-color-base-5) bg-(--ui-color-bg-content-primary) p-5 sm:p-6">
+        <div>
+          <h1 class="text-2xl font-semibold text-(--ui-color-base-1)">
+            Установка
+          </h1>
+          <p class="text-sm text-(--ui-color-base-3)">
+            {{ LANDING_TITLE }}
+          </p>
+        </div>
 
         <B24Progress
           v-model="progressValue"
           size="xs"
           animation="elastic"
           :color="progressColor"
-          class="w-1/2"
+          class="w-full"
         />
 
         <div
           v-if="installError"
-          class="flex flex-col items-center gap-2 text-center"
+          class="flex flex-col gap-2"
         >
-          <p class="text-sm font-medium text-(--ui-color-accent-main-alert)">
+          <p class="text-sm font-medium text-(--ui-color-base-1)">
             Ошибка установки
           </p>
-          <p class="max-w-md break-all text-xs text-(--ui-color-base-3)">
+          <p class="break-all text-xs text-(--ui-color-base-3)">
             {{ installError }}
           </p>
           <B24Button
             label="Повторить"
             color="air-primary"
-            size="sm"
+            class="min-h-10 self-start"
             :disabled="isRunning"
             @click="runInstall"
           />
@@ -547,44 +554,59 @@ onMounted(runInstall)
           {{ caption }}
         </p>
 
-        <!-- Вердикт (#410): «Готово» больше не означает «всё работает». Недовыданные права раньше
-           были видны только в свёрнутой диагностике мелкими бейджами — то есть не были видны.
-           Живая область: вердикт появляется асинхронно, и без неё скринридер о нём не сообщит.
-           role="alert" сам по себе live (assertive) — явный aria-live="polite" ему противоречил
-           и поведение зависело от прочтения браузером (U4, #430). -->
+        <!-- Вердикт (#410): «Готово» больше не означает «всё работает». Живая область: вердикт
+           появляется асинхронно, и без неё скринридер о нём не сообщит. role="alert" сам по себе
+           live (assertive) — явный aria-live="polite" ему противоречил (U4, #430).
+           ⚠ Каждая проблема — своей строкой со своим действием (#800), итог — под ними. -->
         <div
           class="w-full"
           role="alert"
         >
-          <B24Alert
+          <div
             v-if="isUseB24 && !checkingBackend && verdict.level !== 'ok' && !isRunning && !installError"
-            :color="verdict.level === 'failed' ? 'air-primary-alert' : 'air-primary-warning'"
-            :title="verdict.title"
-            class="mt-4 w-full"
+            class="flex flex-col gap-3"
             data-testid="install-verdict"
           >
-            <template #description>
-              <ul class="mt-1 flex list-disc flex-col gap-2 pl-4">
-                <li
-                  v-for="(issue, n) in verdict.issues"
-                  :key="n"
-                >
-                  {{ issue.title }}
-                  <span
+            <ul class="flex flex-col divide-y divide-(--ui-color-base-6) border-y border-(--ui-color-base-6)">
+              <li
+                v-for="(issue, n) in verdict.issues"
+                :key="n"
+                class="flex items-start gap-3 py-3"
+                data-testid="install-issue"
+              >
+                <span
+                  aria-hidden="true"
+                  class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                  :class="verdict.level === 'failed'
+                    ? 'bg-(--ui-color-design-tinted-alert-bg) text-(--ui-color-base-1)'
+                    : 'bg-(--ui-color-design-tinted-warning-bg) text-(--ui-color-base-1)'"
+                >!</span>
+                <div class="min-w-0">
+                  <p class="text-sm text-(--ui-color-base-1)">
+                    {{ issue.title }}
+                  </p>
+                  <p
                     v-if="issue.action"
-                    class="block opacity-80"
-                  >{{ issue.action }}</span>
-                </li>
-              </ul>
-            </template>
-          </B24Alert>
+                    class="text-xs text-(--ui-color-base-2)"
+                  >
+                    {{ issue.action }}
+                  </p>
+                </div>
+              </li>
+            </ul>
+            <B24Alert
+              :color="verdict.level === 'failed' ? 'air-primary-alert' : 'air-primary-warning'"
+              :title="verdict.title"
+              class="w-full"
+            />
+          </div>
 
           <B24Alert
             v-else-if="isUseB24 && !checkingBackend && verdict.level === 'ok' && !isRunning && !installError"
             color="air-primary-success"
             :title="verdict.title"
             description="Все запрошенные права выданы. Дальше — настройте приложение: подключите банк и выберите чат для уведомлений."
-            class="mt-4 w-full"
+            class="w-full"
             data-testid="install-verdict"
           />
         </div>
@@ -593,7 +615,7 @@ onMounted(runInstall)
           v-model="diagOpen"
           :items="[{ label: 'Диагностика', value: 'diag', slot: 'diag' }]"
           type="multiple"
-          class="mt-4 w-full"
+          class="w-full"
         >
           <template #diag>
             <div class="flex flex-col gap-3 p-2 font-mono text-sm">
@@ -696,7 +718,7 @@ onMounted(runInstall)
             </div>
           </template>
         </B24Accordion>
-      </div>
+      </section>
     </div>
   </InPortalGate>
 </template>
