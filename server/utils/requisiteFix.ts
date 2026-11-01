@@ -17,11 +17,19 @@
 // читает реквизиты (`bankMatrix.ts`) и пишет настройки `handleWriteSetting`. Запись остаётся в
 // пределах прав человека, который только что доказал, что он админ, и в истории изменений CRM
 // автором стоит он, а не приложение.
+//
+// ⚠ НЕ ЗАМЕРЕНО на живом портале (2026-11-01):
+//   • примет ли портал `crm.requisite.bankdetail.add` с таким набором полей
+//     (`ENTITY_ID`, `COUNTRY_ID` реквизита, `NAME`, номер);
+//   • сохраняет ли `crm.requisite.bankdetail.update` с ОДНИМ полем остальные поля строки;
+//   • есть ли у фрейм-токена админа право ЗАПИСИ в реквизиты «моей компании» — право читать их
+//     (сверка) права писать не доказывает. Отказ портала здесь честно станет 502.
 
 import { normalizeForCompare } from '../../app/utils/bankAccountMatrix'
 import type { BankSideProviderResult } from './bankAccountList'
 import type { MyCompanyAccounts } from './myCompanyRequisites'
 import { isValidAccountKey } from './bankConnectStart'
+import { sanitizeForLog } from './logSanitize'
 
 export interface RequisiteFixResult {
   status: number
@@ -37,6 +45,8 @@ export interface RequisiteFixDeps {
   bankSide: (memberId: string) => Promise<BankSideProviderResult[]>
   /** REST-вызов фрейм-токеном администратора. */
   call: (domain: string, accessToken: string, method: string, params: Record<string, unknown>) => Promise<Record<string, unknown>>
+  /** Журнал отказов портала (текст санитизируется здесь). */
+  log?: (msg: string) => void
 }
 
 export interface RequisiteFixInput {
@@ -54,14 +64,16 @@ export interface RequisiteFixInput {
 
 /** Название по умолчанию для нового банковского реквизита. */
 export const DEFAULT_BANK_DETAIL_NAME = 'Расчётный счёт'
-const MAX_NAME = 100
+export const BANK_SILENT_TEXT = 'Банк сейчас не прислал этот счёт — подтвердить номер нечем. Обновите сверку; '
+  + 'если банк по-прежнему молчит, проверьте подключение выше'
+export const MAX_NAME = 100
 const ID_RE = /^[1-9]\d{0,17}$/
 
 export async function handleRequisiteFix(deps: RequisiteFixDeps, input: RequisiteFixInput): Promise<RequisiteFixResult> {
   const accessToken = input.accessToken?.trim() ?? ''
   const domain = input.domain?.trim() ?? ''
   if (!accessToken || !domain) {
-    return { status: 400, body: { error: 'frame auth (Bearer token + domain) required' } }
+    return { status: 400, body: { error: 'нет авторизации портала: откройте настройки внутри Битрикс24' } }
   }
   const action = input.action
   if (action !== 'update' && action !== 'add') {
@@ -84,12 +96,12 @@ export async function handleRequisiteFix(deps: RequisiteFixDeps, input: Requisit
   const name = (input.name ?? '').trim().slice(0, MAX_NAME) || DEFAULT_BANK_DETAIL_NAME
 
   const memberId = await deps.memberIdByDomain(domain)
-  if (!memberId) return { status: 409, body: { error: 'portal not installed (no key)' } }
+  if (!memberId) return { status: 409, body: { error: 'приложение не установлено на этом портале (нет ключа)' } }
   let frame: { userId: string, isAdmin: boolean }
   try {
     frame = await deps.validateFrame(domain, accessToken)
   } catch {
-    return { status: 403, body: { error: 'invalid frame token for this portal' } }
+    return { status: 403, body: { error: 'токен портала не подтвердился — обновите страницу' } }
   }
   if (!frame.isAdmin) {
     return { status: 403, body: { error: 'исправлять реквизиты может только администратор портала' } }
@@ -104,8 +116,10 @@ export async function handleRequisiteFix(deps: RequisiteFixDeps, input: Requisit
 
   // ⚠ Одинаковый отказ на «чужой» и «несуществующий» id: разные ответы рассказывали бы, какие id
   // в CRM существуют.
-  const notMine = { status: 403, body: { error: 'это не реквизит вашей компании' } }
+  const notMine = { status: 403, body: { error: 'это не реквизит вашей компании — обновите сверку' } }
   let companyId: string
+  let updateField: 'RQ_ACC_NUM' | 'RQ_IIK' = 'RQ_ACC_NUM'
+  let countryId = ''
   if (action === 'update') {
     const owner = companies.find(c => c.details?.some(d => d.id === bankDetailId))
     const detail = owner?.details?.find(d => d.id === bankDetailId)
@@ -113,41 +127,66 @@ export async function handleRequisiteFix(deps: RequisiteFixDeps, input: Requisit
     // Исправление «записан иначе» — только когда это ТОТ ЖЕ счёт, записанный иначе. Иначе кнопка
     // стала бы способом заменить один счёт компании другим.
     if (normalizeForCompare(detail.number) !== normalizeForCompare(account)) {
-      return { status: 409, body: { error: 'в реквизите записан другой счёт — исправление не применимо' } }
+      return { status: 409, body: { error: 'в реквизите записан другой счёт — исправление не применимо, обновите сверку' } }
     }
     if (detail.number === account) {
       return { status: 200, body: { ok: true, changed: false, companyId: owner.companyId } }
     }
     companyId = owner.companyId
+    updateField = detail.field ?? 'RQ_ACC_NUM'
   } else {
     const owner = companies.find(c => c.requisites?.some(r => r.id === requisiteId))
     if (!owner) return notMine
+    countryId = owner.requisites?.find(r => r.id === requisiteId)?.countryId ?? ''
     // Тот же счёт уже есть в реквизитах (в любом написании) — добавление дало бы дубль.
     if (companies.some(c => c.accounts.some(n => normalizeForCompare(n) === normalizeForCompare(account)))) {
-      return { status: 409, body: { error: 'этот счёт уже есть в реквизитах «моих компаний»' } }
+      return { status: 409, body: { error: 'этот счёт уже есть в реквизитах «моих компаний» — обновите сверку' } }
     }
     companyId = owner.companyId
   }
 
   // Банк обязан назвать этот номер буква в букву. Молчащий банк — не подтверждение: отказ.
-  const providers = await deps.bankSide(memberId)
-  if (!providers.some(p => p.accounts.some(a => a.number === account))) {
-    return { status: 409, body: { error: 'подключённый банк сейчас не называет этот счёт — записывать нечем подтверждённое. Обновите сверку и повторите' } }
+  const bankSilent = { status: 409, body: { error: BANK_SILENT_TEXT } }
+  let providers: BankSideProviderResult[]
+  try {
+    providers = await deps.bankSide(memberId)
+  } catch {
+    return bankSilent
   }
+  // ⚠ Строгое `===`: номер записывается ровно так, как его назвал банк.
+  if (!providers.some(p => p.accounts.some(a => a.number === account))) return bankSilent
 
+  const notConfirmed = { status: 502, body: { error: 'портал не подтвердил запись реквизита' } }
   try {
     if (action === 'update') {
-      await deps.call(domain, accessToken, 'crm.requisite.bankdetail.update', {
+      const res = await deps.call(domain, accessToken, 'crm.requisite.bankdetail.update', {
         id: Number(bankDetailId),
-        fields: { RQ_ACC_NUM: account }
+        // Пишем ТО поле, из которого номер прочитан: иначе в строке остались бы два счёта.
+        fields: { [updateField]: account }
       })
+      if (res?.result !== true) {
+        deps.log?.(`bankdetail.update не подтверждён: ${sanitizeForLog(JSON.stringify(res ?? null))}`)
+        return notConfirmed
+      }
     } else {
-      await deps.call(domain, accessToken, 'crm.requisite.bankdetail.add', {
-        fields: { ENTITY_ID: Number(requisiteId), NAME: name, RQ_ACC_NUM: account }
+      const res = await deps.call(domain, accessToken, 'crm.requisite.bankdetail.add', {
+        fields: {
+          ENTITY_ID: Number(requisiteId),
+          ...(countryId ? { COUNTRY_ID: Number(countryId) } : {}),
+          NAME: name,
+          RQ_ACC_NUM: account
+        }
       })
+      const raw = res?.result
+      const id = typeof raw === 'number' || (typeof raw === 'string' && /^\d+$/.test(raw)) ? Number(raw) : NaN
+      if (!Number.isInteger(id) || id <= 0) {
+        deps.log?.(`bankdetail.add не вернул id: ${sanitizeForLog(JSON.stringify(res ?? null))}`)
+        return notConfirmed
+      }
     }
-  } catch {
-    return { status: 502, body: { error: 'Bitrix24 не принял изменение реквизита' } }
+  } catch (e) {
+    deps.log?.(`запись реквизита отклонена: ${sanitizeForLog((e as Error)?.message ?? String(e))}`)
+    return notConfirmed
   }
   return { status: 200, body: { ok: true, changed: true, companyId } }
 }

@@ -53,7 +53,8 @@ export function crmSideAccounts(companies: readonly MyCompanyAccounts[]): CrmSid
         companyId: c.companyId,
         number,
         ...(d?.id ? { bankDetailId: d.id } : {}),
-        ...(c.title ? { companyTitle: c.title } : {})
+        ...(c.title ? { companyTitle: c.title } : {}),
+        ...(d ? { requisiteName: c.requisites?.find(r => r.id === d.requisiteId)?.name ?? '' } : {})
       })
     })
   }
@@ -110,7 +111,7 @@ export async function handleBankMatrix(deps: BankMatrixDeps, input: BankMatrixIn
     body: {
       rows,
       // Варианты формы «Добавить в CRM» (#799): только «мои компании» и их реквизиты.
-      companies: companies.map(c => ({ companyId: c.companyId, title: c.title ?? '', requisites: c.requisites ?? [] })),
+      companies: companies.map(c => ({ companyId: c.companyId, title: c.title ?? '', requisites: (c.requisites ?? []).map(r => ({ id: r.id, name: r.name })) })),
       // Per-provider errors are reported separately from the rows: an empty bank side caused by a
       // failed request must not read as «банк не отдаёт ни одного счёта», which would send the
       // admin to fix requisites that are perfectly fine.

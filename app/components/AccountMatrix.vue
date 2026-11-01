@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import {
   bankSideIncomplete, type MatrixCompany, matrixIsClean, matrixProblems, matrixStateLabel, providerErrorDescription,
   uncheckedNumbers, type MatrixRow
@@ -7,7 +7,7 @@ import {
 import type { MatrixProviderStatus } from '~/composables/useBankMatrix'
 import { BANK_LABELS } from '~/utils/bankLabels'
 import { pluralRu } from '~/utils/importStatus'
-import { useRequisiteFix } from '~/composables/useRequisiteFix'
+import { useRequisiteFix, type RequisiteFixRequest } from '~/composables/useRequisiteFix'
 import { usePortalSlider } from '~/composables/usePortalSlider'
 
 // «Наш счёт ↔ счёт в банке» (#494) — the screen that answers «почему платежи не приземляются».
@@ -40,28 +40,52 @@ const emit = defineEmits<{ fixed: [] }>()
 
 // ─── Исправление в CRM (#799) ────────────────────────────────────────────────────────────────
 // ⚠ ЗАПИСЬ В CRM КЛИЕНТА — только после ЯВНОГО «Записать» (решение владельца 2026-11-01). Каждое
-// действие двухшаговое: кнопка открывает подтверждение, называющее номер и компанию, и лишь
-// второе нажатие уходит на сервер. «Отмена» не отправляет ничего. Сервер всё равно проверяет
-// сам — номер, принадлежность реквизита и что банк этот номер называет.
+// действие двухшаговое: кнопка открывает подтверждение, называющее реквизит, компанию и номера,
+// и лишь второе нажатие уходит на сервер. «Отмена» не отправляет ничего. Сервер всё равно
+// проверяет сам — номер, принадлежность реквизита и что банк этот номер называет.
+// Выбор банка из макета сознательно отложен: имени банка и БИК у нас надёжно нет.
+type FixMode = 'update' | 'add-form' | 'add-confirm'
 const fix = useRequisiteFix()
 const slider = usePortalSlider()
-/** Строка, для которой открыто подтверждение/форма. */
-const activeKey = ref('')
-/** `add`: шаг формы — сначала выбор, затем подтверждение. */
-const addConfirm = ref(false)
+const rootEl = ref<HTMLElement | null>(null)
+const active = ref<{ key: string, mode: FixMode } | null>(null)
+/** Ошибка и занятость — ПО СТРОКЕ: поздний отказ не должен всплыть под другой строкой. */
+const rowError = ref<{ key: string, msg: string } | null>(null)
+const busyKey = ref('')
 const addForm = reactive({ companyId: '', requisiteId: '', name: '' })
-/** Исправленные строки: после перечитывания строка уходит из расхождений, итог показываем отдельно. */
-const fixedNotes = ref<Array<{ number: string, companyId: string }>>([])
+/** Исправленные строки. После перечитывания строка уходит из расхождений, поэтому итог рисуем
+ *  отдельной строкой таблицы (снимок), а на ЧУЖОЕ перечитывание — сбрасываем. */
+const fixedRows = ref<Array<{ key: string, row: MatrixRow, kind: 'update' | 'add', companyId: string }>>([])
+let ownReload = false
+watch(() => props.rows, () => {
+  if (ownReload) {
+    ownReload = false
+    return
+  }
+  fixedRows.value = []
+})
 
 function rowKey(r: MatrixRow): string {
   return `${r.state}|${r.crm?.number ?? ''}|${r.bank?.number ?? ''}`
 }
+/** Ключ для селектора DOM: без пробелов и спецсимволов. */
+function domKey(k: string): string {
+  return k.replace(/[^A-Za-z0-9]/g, '_')
+}
+function isActive(r: MatrixRow, mode?: FixMode): boolean {
+  return active.value?.key === rowKey(r) && (!mode || active.value.mode === mode)
+}
+function errorFor(r: MatrixRow): string {
+  return rowError.value?.key === rowKey(r) ? rowError.value.msg : ''
+}
+
 const companyOptions = computed(() => (props.companies ?? []).map(c => ({ label: c.title || `Компания #${c.companyId}`, value: c.companyId })))
 const requisiteOptions = computed(() => {
   const c = (props.companies ?? []).find(x => x.companyId === addForm.companyId)
   return (c?.requisites ?? []).map(r => ({ label: r.name || `Реквизит #${r.id}`, value: r.id }))
 })
 const addCompanyTitle = computed(() => companyOptions.value.find(o => o.value === addForm.companyId)?.label ?? '')
+const addRequisiteName = computed(() => requisiteOptions.value.find(o => o.value === addForm.requisiteId)?.label ?? '')
 
 function canUpdate(r: MatrixRow): boolean {
   return r.state === 'looks-same' && !!r.crm?.bankDetailId && !!r.bank?.number
@@ -69,51 +93,71 @@ function canUpdate(r: MatrixRow): boolean {
 function canAdd(r: MatrixRow): boolean {
   return r.state === 'bank-only' && !!r.bank?.number
 }
-function openAction(r: MatrixRow): void {
-  activeKey.value = rowKey(r)
-  addConfirm.value = false
-  fix.error.value = ''
-  const first = props.companies?.[0]
+async function focusIn(selector: string): Promise<void> {
+  await nextTick()
+  rootEl.value?.querySelector<HTMLElement>(selector)?.focus()
+}
+function openAction(r: MatrixRow, mode: FixMode): void {
+  active.value = { key: rowKey(r), mode }
+  rowError.value = null
+  // Первая компания, у которой ЕСТЬ реквизит, — иначе форма открывалась бы в тупике.
+  const first = (props.companies ?? []).find(c => c.requisites.length) ?? props.companies?.[0]
   addForm.companyId = first?.companyId ?? ''
   addForm.requisiteId = first?.requisites[0]?.id ?? ''
   addForm.name = ''
+  void focusIn(`[data-confirm-title="${domKey(rowKey(r))}"]`)
 }
-function cancelAction(): void {
-  activeKey.value = ''
-  addConfirm.value = false
-  fix.error.value = ''
+function toConfirm(r: MatrixRow): void {
+  if (!addForm.requisiteId) return
+  active.value = { key: rowKey(r), mode: 'add-confirm' }
+  void focusIn(`[data-confirm-title="${domKey(rowKey(r))}"]`)
+}
+function cancelAction(r: MatrixRow): void {
+  active.value = null
+  rowError.value = null
+  void focusIn(`[data-trigger="${domKey(rowKey(r))}"]`)
 }
 function onCompanyChange(v: string): void {
   addForm.companyId = v
   addForm.requisiteId = (props.companies ?? []).find(c => c.companyId === v)?.requisites[0]?.id ?? ''
 }
-async function confirmUpdate(r: MatrixRow): Promise<void> {
-  if (fix.busy.value || !canUpdate(r)) return
-  const companyId = await fix.submit({ action: 'update', account: r.bank!.number, bankDetailId: r.crm!.bankDetailId! })
-  if (companyId === null) return
-  fixedNotes.value.push({ number: r.bank!.number, companyId: companyId || r.crm!.companyId })
-  activeKey.value = ''
+async function submitFix(r: MatrixRow, req: RequisiteFixRequest, fallbackCompany: string): Promise<void> {
+  const key = rowKey(r)
+  if (busyKey.value) return
+  busyKey.value = key
+  rowError.value = null
+  const companyId = await fix.submit(req)
+  busyKey.value = ''
+  if (companyId === null) {
+    rowError.value = { key, msg: fix.error.value }
+    return
+  }
+  fixedRows.value.push({ key, row: r, kind: req.action, companyId: companyId || fallbackCompany })
+  active.value = null
+  ownReload = true
   emit('fixed')
+  void focusIn(`[data-fixed="${domKey(key)}"]`)
 }
-async function confirmAdd(r: MatrixRow): Promise<void> {
-  if (fix.busy.value || !canAdd(r) || !addForm.requisiteId) return
-  const companyId = await fix.submit({ action: 'add', account: r.bank!.number, requisiteId: addForm.requisiteId, name: addForm.name })
-  if (companyId === null) return
-  fixedNotes.value.push({ number: r.bank!.number, companyId: companyId || addForm.companyId })
-  activeKey.value = ''
-  addConfirm.value = false
-  emit('fixed')
+function confirmUpdate(r: MatrixRow): Promise<void> {
+  if (!canUpdate(r)) return Promise.resolve()
+  return submitFix(r, { action: 'update', account: r.bank!.number, bankDetailId: r.crm!.bankDetailId! }, r.crm!.companyId)
+}
+function confirmAdd(r: MatrixRow): Promise<void> {
+  if (!canAdd(r) || !addForm.requisiteId) return Promise.resolve()
+  return submitFix(r, { action: 'add', account: r.bank!.number, requisiteId: addForm.requisiteId, name: addForm.name }, addForm.companyId)
 }
 function companyPath(id: string): string {
   return `/crm/company/details/${id}/`
 }
 async function openCompany(e: MouseEvent, id: string): Promise<void> {
   // Внутри портала — слайдер поверх, снаружи — обычная ссылка (если адрес известен).
-  if (!slider.inFrame()) return
+  if (!slider.inFrame() || !id) return
   e.preventDefault()
   await slider.openPath(companyPath(id))
 }
-
+function refresh(): void {
+  emit('fixed')
+}
 const clean = computed(() => matrixIsClean(props.rows))
 // ⚠ НЕ `state !== 'matched'`: строка `unchecked` означает «банк не ответил, мы не спрашивали», и в
 // списке проблем она предлагала бы чинить исправный реквизит — ровно то, от чего этот экран лечит.
@@ -190,6 +234,7 @@ function stateColor(state: MatrixRow['state']) {
 
 <template>
   <section
+    ref="rootEl"
     class="space-y-3"
     data-testid="account-matrix"
   >
@@ -273,30 +318,11 @@ function stateColor(state: MatrixRow['state']) {
       {{ cleanNote }}
     </p>
 
-    <!-- Итог записи в CRM (#799): строка после перечитывания уходит из расхождений. -->
-    <p
-      v-for="n in fixedNotes"
-      :key="n.number"
-      class="text-sm"
-      data-testid="matrix-fixed"
-    >
-      <span class="font-mono break-all">{{ n.number }}</span> — исправлено в CRM.
-      <a
-        v-if="n.companyId"
-        :href="slider.resolveUrl(companyPath(n.companyId)) ?? undefined"
-        target="_blank"
-        rel="noopener"
-        class="underline"
-        data-testid="matrix-fixed-open"
-        @click="openCompany($event, n.companyId)"
-      >Открыть реквизит ↗</a>
-    </p>
-
     <!-- Таблица с колонкой «Что сделать» (#797). На 390 px шапка прячется, а строка складывается в
          карточку (подписи колонок — внутри ячеек), иначе 28-значные номера дали бы горизонтальную
          прокрутку. Исправление — двухшаговое, с подтверждением (#799). -->
     <table
-      v-if="problems.length"
+      v-if="problems.length || fixedRows.length"
       role="table"
       class="block w-full text-xs sm:table"
       aria-label="Расхождения счетов: реквизиты CRM и счета банка"
@@ -378,159 +404,284 @@ function stateColor(state: MatrixRow['state']) {
             <!-- «Записан иначе» → исправить на номер банка (#799). Два шага: кнопка → подтверждение. -->
             <template v-if="canUpdate(r)">
               <B24Button
-                v-if="activeKey !== rowKey(r)"
+                v-if="!isActive(r)"
                 class="mt-2 min-h-11 sm:min-h-0"
                 size="xs"
                 color="air-secondary-accent"
                 label="Исправить в CRM"
                 data-testid="matrix-fix-update"
-                @click="openAction(r)"
+                :data-trigger="domKey(rowKey(r))"
+                @click="openAction(r, 'update')"
               />
               <div
                 v-else
-                class="mt-2 space-y-2 rounded border border-(--ui-color-design-tinted-na-stroke) p-2"
+                role="group"
+                :aria-labelledby="`matrix-confirm-${domKey(rowKey(r))}`"
+                class="mt-2 space-y-2 rounded border border-(--ui-color-accent-main-warning) bg-(--ui-color-design-tinted-warning-bg) p-2"
                 data-testid="matrix-fix-confirm"
               >
-                <p>
-                  Записать «<span class="font-mono break-all">{{ r.bank!.number }}</span>» в реквизит
-                  компании «{{ r.crm!.companyTitle || `#${r.crm!.companyId}` }}»?
+                <p
+                  :id="`matrix-confirm-${domKey(rowKey(r))}`"
+                  tabindex="-1"
+                  class="font-semibold"
+                  :data-confirm-title="domKey(rowKey(r))"
+                >
+                  Запись в CRM клиента
+                </p>
+                <p data-testid="matrix-fix-question">
+                  Заменить в реквизите «{{ r.crm!.requisiteName || 'без названия' }}» компании
+                  «{{ r.crm!.companyTitle || `#${r.crm!.companyId}` }}» номер
+                  «<span class="font-mono break-all">{{ r.crm!.number }}</span>» на
+                  «<span class="font-mono break-all">{{ r.bank!.number }}</span>»?
+                </p>
+                <p
+                  v-if="errorFor(r)"
+                  role="alert"
+                  class="text-(--tai-danger)"
+                  data-testid="matrix-fix-error"
+                >
+                  {{ errorFor(r) }}
                 </p>
                 <div class="flex flex-wrap gap-2">
-                  <B24Button
-                    class="min-h-11 sm:min-h-0"
-                    size="xs"
-                    color="air-tertiary"
-                    label="Отмена"
-                    data-testid="matrix-fix-cancel"
-                    :disabled="fix.busy.value"
-                    @click="cancelAction"
-                  />
                   <B24Button
                     class="min-h-11 sm:min-h-0"
                     size="xs"
                     color="air-primary"
                     label="Записать"
                     data-testid="matrix-fix-submit"
-                    :loading="fix.busy.value"
+                    :loading="busyKey === rowKey(r)"
                     @click="confirmUpdate(r)"
+                  />
+                  <B24Button
+                    class="min-h-11 sm:min-h-0"
+                    size="xs"
+                    color="air-tertiary"
+                    label="Отмена"
+                    data-testid="matrix-fix-cancel"
+                    :disabled="busyKey === rowKey(r)"
+                    @click="cancelAction(r)"
                   />
                 </div>
               </div>
             </template>
 
             <!-- «Нет в реквизитах» → добавить в реквизит «моей компании» (#799). Только СУЩЕСТВУЮЩИЙ
-                 реквизит: новый реквизит требует шаблона (PRESET_ID) портала, а его выбор вслепую —
-                 риск записать реквизит не той страны; создать реквизит — в карточке компании. -->
+                 реквизит: новый требует шаблона (PRESET_ID) портала, а выбирать его вслепую — риск
+                 записать реквизит не той страны; создать реквизит — в карточке компании. -->
             <template v-else-if="canAdd(r)">
               <B24Button
-                v-if="activeKey !== rowKey(r)"
+                v-if="!isActive(r)"
                 class="mt-2 min-h-11 sm:min-h-0"
                 size="xs"
                 color="air-secondary-accent"
                 label="Добавить в CRM"
                 data-testid="matrix-fix-add"
-                @click="openAction(r)"
+                :data-trigger="domKey(rowKey(r))"
+                @click="openAction(r, 'add-form')"
               />
               <div
-                v-else
+                v-else-if="isActive(r, 'add-form')"
+                role="group"
+                :aria-labelledby="`matrix-confirm-${domKey(rowKey(r))}`"
                 class="mt-2 space-y-2 rounded border border-(--ui-color-design-tinted-na-stroke) p-2"
                 data-testid="matrix-add-form"
               >
-                <template v-if="!requisiteOptions.length && !companyOptions.length">
-                  <p>
-                    Нет ни одной «моей компании». Отметьте компанию своей в CRM и обновите сверку.
-                  </p>
-                </template>
-                <template v-else-if="!addConfirm">
+                <p
+                  :id="`matrix-confirm-${domKey(rowKey(r))}`"
+                  tabindex="-1"
+                  class="font-semibold"
+                  :data-confirm-title="domKey(rowKey(r))"
+                >
+                  Куда записать <span class="font-mono break-all">{{ r.bank!.number }}</span>
+                </p>
+                <p class="text-(--ui-color-base-3)">
+                  Номер запишется ровно как в выписке — без пробелов; сверка обновится сразу.
+                </p>
+                <div
+                  v-if="!companyOptions.length"
+                  class="rounded bg-(--ui-color-design-tinted-warning-bg) p-2"
+                  data-testid="matrix-add-no-company"
+                >
+                  Нет ни одной «моей компании». Откройте карточку своей компании в CRM и включите в ней
+                  отметку «Моя компания», затем обновите сверку.
+                  <HelpLink
+                    anchor="my-company"
+                    label="Как это сделать?"
+                  />
+                </div>
+                <template v-else>
                   <label class="block">
-                    <span class="text-(--ui-color-base-3)">Компания</span>
+                    <span class="mb-1 block text-(--ui-color-base-3)">Компания</span>
                     <B24Select
                       :model-value="addForm.companyId"
                       :items="companyOptions"
-                      class="w-full"
+                      class="w-full min-h-11 sm:min-h-0"
                       data-testid="matrix-add-company"
                       @update:model-value="(v: unknown) => onCompanyChange(String(v ?? ''))"
                     />
                   </label>
-                  <label class="block">
-                    <span class="text-(--ui-color-base-3)">Реквизит</span>
+                  <div
+                    v-if="!requisiteOptions.length"
+                    class="space-y-1 rounded bg-(--ui-color-design-tinted-warning-bg) p-2"
+                    data-testid="matrix-add-no-requisite"
+                  >
+                    <p>
+                      У компании нет реквизита, а счёт добавляется только в существующий. Поэтому
+                      «Далее» недоступно: создайте реквизит в карточке компании и обновите сверку.
+                    </p>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <a
+                        :href="slider.resolveUrl(companyPath(addForm.companyId)) ?? undefined"
+                        target="_blank"
+                        rel="noopener"
+                        class="underline"
+                        data-testid="matrix-add-open-company"
+                        @click="openCompany($event, addForm.companyId)"
+                      >Открыть карточку компании ↗<span class="sr-only"> (откроется в карточке компании)</span></a>
+                      <B24Button
+                        class="min-h-11 sm:min-h-0"
+                        size="xs"
+                        color="air-tertiary"
+                        label="Обновить сверку"
+                        data-testid="matrix-add-refresh"
+                        @click="refresh"
+                      />
+                    </div>
+                  </div>
+                  <label
+                    v-else
+                    class="block"
+                  >
+                    <span class="mb-1 block text-(--ui-color-base-3)">Реквизит</span>
                     <B24Select
                       v-model="addForm.requisiteId"
                       :items="requisiteOptions"
-                      class="w-full"
+                      class="w-full min-h-11 sm:min-h-0"
                       data-testid="matrix-add-requisite"
                     />
                   </label>
-                  <p
-                    v-if="!requisiteOptions.length"
-                    class="text-(--tai-danger)"
-                  >
-                    У компании нет реквизита — создайте его в карточке компании, затем обновите сверку.
-                  </p>
                   <label class="block">
-                    <span class="text-(--ui-color-base-3)">Название банковского реквизита</span>
+                    <span class="mb-1 block text-(--ui-color-base-3)">Название банковского реквизита (необязательно)</span>
                     <B24Input
                       v-model="addForm.name"
                       placeholder="Расчётный счёт"
                       class="w-full"
+                      :b24ui="{ base: 'min-h-11 sm:min-h-0' }"
                       data-testid="matrix-add-name"
                     />
                   </label>
-                  <div class="flex flex-wrap gap-2">
-                    <B24Button
-                      class="min-h-11 sm:min-h-0"
-                      size="xs"
-                      color="air-tertiary"
-                      label="Отмена"
-                      data-testid="matrix-fix-cancel"
-                      @click="cancelAction"
-                    />
-                    <B24Button
-                      class="min-h-11 sm:min-h-0"
-                      size="xs"
-                      color="air-primary"
-                      label="Записать в CRM"
-                      data-testid="matrix-add-next"
-                      :disabled="!addForm.requisiteId"
-                      @click="addConfirm = true"
-                    />
-                  </div>
                 </template>
-                <template v-else>
-                  <p data-testid="matrix-fix-confirm">
-                    Записать «<span class="font-mono break-all">{{ r.bank!.number }}</span>» в реквизит
-                    компании «{{ addCompanyTitle }}»?
-                  </p>
-                  <div class="flex flex-wrap gap-2">
-                    <B24Button
-                      class="min-h-11 sm:min-h-0"
-                      size="xs"
-                      color="air-tertiary"
-                      label="Отмена"
-                      data-testid="matrix-fix-cancel"
-                      :disabled="fix.busy.value"
-                      @click="cancelAction"
-                    />
-                    <B24Button
-                      class="min-h-11 sm:min-h-0"
-                      size="xs"
-                      color="air-primary"
-                      label="Записать"
-                      data-testid="matrix-fix-submit"
-                      :loading="fix.busy.value"
-                      @click="confirmAdd(r)"
-                    />
-                  </div>
-                </template>
+                <div class="flex flex-wrap gap-2">
+                  <B24Button
+                    class="min-h-11 sm:min-h-0"
+                    size="xs"
+                    color="air-primary"
+                    label="Далее"
+                    data-testid="matrix-add-next"
+                    :disabled="!addForm.requisiteId"
+                    @click="toConfirm(r)"
+                  />
+                  <B24Button
+                    class="min-h-11 sm:min-h-0"
+                    size="xs"
+                    color="air-tertiary"
+                    label="Отмена"
+                    data-testid="matrix-fix-cancel"
+                    @click="cancelAction(r)"
+                  />
+                </div>
+              </div>
+              <div
+                v-else
+                role="group"
+                :aria-labelledby="`matrix-confirm-${domKey(rowKey(r))}`"
+                class="mt-2 space-y-2 rounded border border-(--ui-color-accent-main-warning) bg-(--ui-color-design-tinted-warning-bg) p-2"
+                data-testid="matrix-fix-confirm"
+              >
+                <p
+                  :id="`matrix-confirm-${domKey(rowKey(r))}`"
+                  tabindex="-1"
+                  class="font-semibold"
+                  :data-confirm-title="domKey(rowKey(r))"
+                >
+                  Запись в CRM клиента
+                </p>
+                <p data-testid="matrix-fix-question">
+                  Добавить банковский реквизит «{{ addForm.name.trim() || 'Расчётный счёт' }}» с номером
+                  <span class="font-mono break-all">{{ r.bank!.number }}</span> в реквизит
+                  «{{ addRequisiteName }}» компании «{{ addCompanyTitle }}»?
+                </p>
+                <p
+                  v-if="errorFor(r)"
+                  role="alert"
+                  class="text-(--tai-danger)"
+                  data-testid="matrix-fix-error"
+                >
+                  {{ errorFor(r) }}
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  <B24Button
+                    class="min-h-11 sm:min-h-0"
+                    size="xs"
+                    color="air-primary"
+                    label="Записать"
+                    data-testid="matrix-fix-submit"
+                    :loading="busyKey === rowKey(r)"
+                    @click="confirmAdd(r)"
+                  />
+                  <B24Button
+                    class="min-h-11 sm:min-h-0"
+                    size="xs"
+                    color="air-tertiary"
+                    label="Отмена"
+                    data-testid="matrix-fix-cancel"
+                    :disabled="busyKey === rowKey(r)"
+                    @click="cancelAction(r)"
+                  />
+                </div>
               </div>
             </template>
+          </td>
+        </tr>
+        <!-- Исправленные строки (#799): итог — В СТРОКЕ, а не абзацем над таблицей. -->
+        <tr
+          v-for="f in fixedRows"
+          :key="`fixed-${f.key}`"
+          role="row"
+          class="flex flex-col gap-1 border-t border-(--ui-color-design-tinted-na-stroke) py-2 sm:table-row"
+          data-testid="matrix-row-fixed"
+        >
+          <td
+            role="cell"
+            class="min-w-0 break-all font-mono sm:py-2 sm:pe-2 sm:align-top sm:break-normal sm:whitespace-nowrap"
+          >
+            <span class="text-(--ui-color-base-3) sm:hidden">В реквизитах CRM: </span>{{ f.row.bank?.number || '—' }}
+          </td>
+          <td
+            role="cell"
+            class="min-w-0 break-all font-mono sm:py-2 sm:pe-2 sm:align-top sm:break-normal sm:whitespace-nowrap"
+          >
+            <span class="text-(--ui-color-base-3) sm:hidden">Отдаёт банк: </span>{{ f.row.bank?.number || '—' }}
+          </td>
+          <td
+            role="cell"
+            class="sm:py-2 sm:align-top"
+          >
             <p
-              v-if="activeKey === rowKey(r) && fix.error.value"
-              role="alert"
-              class="mt-1 text-(--tai-danger)"
-              data-testid="matrix-fix-error"
+              tabindex="-1"
+              :data-fixed="domKey(f.key)"
+              data-testid="matrix-fixed"
             >
-              {{ fix.error.value }}
+              {{ f.kind === 'update' ? 'Исправлено в CRM.' : 'Добавлено в CRM.' }}
+              <a
+                v-if="f.companyId"
+                :href="slider.resolveUrl(companyPath(f.companyId)) ?? undefined"
+                target="_blank"
+                rel="noopener"
+                class="underline"
+                data-testid="matrix-fixed-open"
+                @click="openCompany($event, f.companyId)"
+              >Открыть компанию ↗<span class="sr-only"> (откроется в карточке компании)</span></a>
             </p>
           </td>
         </tr>

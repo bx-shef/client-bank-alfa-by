@@ -33,8 +33,9 @@ export interface MyCompanyAccounts {
    *  банковских реквизитов с id — чтобы сверка могла предложить исправление, а сервер — проверить,
    *  что исправляют реквизит именно «моей компании» этого портала. */
   title?: string
-  requisites?: Array<{ id: string, name: string }>
-  details?: Array<{ id: string, requisiteId: string, number: string }>
+  requisites?: Array<{ id: string, name: string, countryId?: string }>
+  /** `field` — из какого поля взят номер: исправление пишет ТО ЖЕ поле (одна строка — один счёт). */
+  details?: Array<{ id: string, requisiteId: string, number: string, field: 'RQ_ACC_NUM' | 'RQ_IIK' }>
 }
 
 /** Pull ids out of a `crm.item.list` envelope (`{result:{items:[{id}]}}`). */
@@ -84,7 +85,7 @@ export async function findMyCompanyRequisites(call: RestCall): Promise<MyCompany
 
   const requisites = await call('crm.requisite.list', {
     filter: { ENTITY_TYPE_ID: CRM_ENTITY_TYPE_COMPANY, ENTITY_ID: companyIds },
-    select: ['ID', 'ENTITY_ID', 'NAME']
+    select: ['ID', 'ENTITY_ID', 'NAME', 'COUNTRY_ID']
   })
   const rows = Array.isArray(requisites?.result) ? requisites.result as Record<string, unknown>[] : []
   /** requisite id → owning company id, so a bank detail can be attributed back. */
@@ -102,7 +103,10 @@ export async function findMyCompanyRequisites(call: RestCall): Promise<MyCompany
   for (const r of rows) {
     const id = `${r?.ID ?? ''}`
     const company = out.get(`${r?.ENTITY_ID ?? ''}`)
-    if (id && company) company.requisites!.push({ id, name: `${r?.NAME ?? ''}` })
+    if (id && company) company.requisites!.push({
+      id, name: `${r?.NAME ?? ''}`,
+      ...(r?.COUNTRY_ID != null && `${r.COUNTRY_ID}` !== '' ? { countryId: `${r.COUNTRY_ID}` } : {})
+    })
   }
   if (!owner.size) return [...out.values()]
 
@@ -126,13 +130,13 @@ export async function findMyCompanyRequisites(call: RestCall): Promise<MyCompany
     // for an account the import cannot find. That is the green-check-on-a-broken-portal outcome
     // this module's header calls worse than no check at all, and it is reached precisely by being
     // helpful.
-    const raw = [d?.RQ_ACC_NUM, d?.RQ_IIK]
-      .map(v => `${v ?? ''}`)
-      .find(v => v.trim() !== '')
-    if (raw !== undefined) {
+    const fields = ['RQ_ACC_NUM', 'RQ_IIK'] as const
+    const field = fields.find(f => `${d?.[f] ?? ''}`.trim() !== '')
+    const raw = field ? `${d?.[field] ?? ''}` : undefined
+    if (raw !== undefined && field) {
       const c = out.get(companyId)
       c?.accounts.push(raw)
-      c?.details!.push({ id: `${d?.ID ?? ''}`, requisiteId: `${d?.ENTITY_ID ?? ''}`, number: raw })
+      c?.details!.push({ id: `${d?.ID ?? ''}`, requisiteId: `${d?.ENTITY_ID ?? ''}`, number: raw, field })
     }
   }
   return [...out.values()]

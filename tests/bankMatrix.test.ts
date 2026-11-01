@@ -212,3 +212,22 @@ describe('handleBankMatrix result', () => {
     expect(rows[0]?.connected).toBe(false)
   })
 })
+
+describe('bankMatrix — поля для исправления (#799)', () => {
+  it('строка CRM несёт bankDetailId/companyTitle/requisiteName, ответ — companies', async () => {
+    const res = await handleBankMatrix({
+      memberIdByDomain: async () => 'm1',
+      validateFrame: async () => ({ userId: '1', isAdmin: true }),
+      myCompanies: async () => [{
+        companyId: '7', title: 'ООО Ромашка', accounts: ['BY11 ALFA 0001'],
+        requisites: [{ id: '30', name: 'Основной', countryId: '4' }],
+        details: [{ id: '50', requisiteId: '30', number: 'BY11 ALFA 0001', field: 'RQ_ACC_NUM' }]
+      }],
+      bankSide: async () => [{ provider: 'alfa-by', accounts: [{ number: 'BY11ALFA0001' }], asked: 1, failed: 0 }],
+      connected: async () => []
+    }, { accessToken: 't', domain: 'p' })
+    const rows = res.body.rows as Array<{ crm?: Record<string, unknown> }>
+    expect(rows[0]!.crm).toMatchObject({ bankDetailId: '50', companyTitle: 'ООО Ромашка', requisiteName: 'Основной' })
+    expect(res.body.companies).toEqual([{ companyId: '7', title: 'ООО Ромашка', requisites: [{ id: '30', name: 'Основной' }] }])
+  })
+})

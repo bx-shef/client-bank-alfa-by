@@ -21,7 +21,7 @@ beforeEach(() => {
 
 const looksSame: MatrixRow = {
   state: 'looks-same',
-  crm: { companyId: '7', number: 'BY11 ALFA 0001', bankDetailId: '50', companyTitle: 'ООО Ромашка' },
+  crm: { companyId: '7', number: 'BY11 ALFA 0001', bankDetailId: '50', companyTitle: 'ООО Ромашка', requisiteName: 'Основной' },
   bank: { number: 'BY11ALFA0001', provider: 'alfa-by' },
   connected: true
 }
@@ -38,9 +38,9 @@ describe('AccountMatrix — запись в CRM (#799)', () => {
     await w.find('[data-testid="matrix-fix-update"]').trigger('click')
     await flushPromises()
     expect(fetchMock).not.toHaveBeenCalled()
-    const confirm = w.find('[data-testid="matrix-fix-confirm"]')
-    expect(confirm.text()).toContain('BY11ALFA0001')
-    expect(confirm.text()).toContain('ООО Ромашка')
+    const q = w.find('[data-testid="matrix-fix-question"]').text()
+    for (const part of ['Основной', 'ООО Ромашка', 'BY11 ALFA 0001', 'BY11ALFA0001']) expect(q).toContain(part)
+    expect(w.find('[data-testid="matrix-fix-confirm"]').text()).toContain('Запись в CRM клиента')
   })
 
   it('«Отмена» не отправляет запрос', async () => {
@@ -61,7 +61,8 @@ describe('AccountMatrix — запись в CRM (#799)', () => {
       method: 'POST', body: { action: 'update', account: 'BY11ALFA0001', bankDetailId: '50' }
     }))
     expect(w.emitted('fixed')).toHaveLength(1)
-    expect(w.find('[data-testid="matrix-fixed"]').text()).toContain('исправлено в CRM')
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ retry: 0 })
+    expect(w.find('[data-testid="matrix-fixed"]').text()).toContain('Исправлено в CRM')
     expect(w.find('[data-testid="matrix-fixed-open"]').exists()).toBe(true)
   })
 
@@ -81,12 +82,40 @@ describe('AccountMatrix — запись в CRM (#799)', () => {
     await w.find('[data-testid="matrix-add-next"]').trigger('click')
     await flushPromises()
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(w.find('[data-testid="matrix-fix-confirm"]').text()).toContain('ООО Ромашка')
+    const q = w.find('[data-testid="matrix-fix-question"]').text()
+    for (const part of ['Расчётный счёт', 'BY22ALFA0002', 'Основной', 'ООО Ромашка']) expect(q).toContain(part)
     await w.find('[data-testid="matrix-fix-submit"]').trigger('click')
     await flushPromises()
     expect(fetchMock).toHaveBeenCalledWith('/api/bank/requisite-fix', expect.objectContaining({
       body: { action: 'add', account: 'BY22ALFA0002', requisiteId: '30', name: '' }
     }))
+    expect(w.emitted('fixed')).toHaveLength(1)
+    expect(w.find('[data-testid="matrix-fixed"]').text()).toContain('Добавлено в CRM')
+  })
+
+  it('фокус: на заголовок подтверждения, после отмены — обратно на кнопку', async () => {
+    const w = await mountSuspended(AccountMatrix, {
+      props: { rows: [looksSame], providers: [], loading: false, loaded: true, error: '', companies },
+      attachTo: document.body
+    })
+    await w.find('[data-testid="matrix-fix-update"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.textContent).toContain('Запись в CRM клиента')
+    await w.find('[data-testid="matrix-fix-cancel"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('matrix-fix-update')
+    w.unmount()
+  })
+
+  it('нет реквизита у компании — «Далее» недоступно, есть ссылка и «Обновить сверку»', async () => {
+    const w = await mountSuspended(AccountMatrix, {
+      props: { rows: [bankOnly], providers: [], loading: false, loaded: true, error: '', companies: [{ companyId: '8', title: 'ИП', requisites: [] }] }
+    })
+    await w.find('[data-testid="matrix-fix-add"]').trigger('click')
+    expect(w.find('[data-testid="matrix-add-no-requisite"]').exists()).toBe(true)
+    expect(w.find('[data-testid="matrix-add-open-company"]').exists()).toBe(true)
+    expect(w.find('[data-testid="matrix-add-next"]').attributes('disabled')).toBeDefined()
+    await w.find('[data-testid="matrix-add-refresh"]').trigger('click')
     expect(w.emitted('fixed')).toHaveLength(1)
   })
 })

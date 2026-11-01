@@ -13,6 +13,9 @@ import { getMemberIdByDomain } from '../../utils/tokenStore'
 import { withFrameRouteSpan } from '../../utils/frameRouteSpan'
 import { httpOutcomeForStatus } from '../../utils/telemetryAttributes'
 import { dbQuery } from '../../db/client'
+import { useServerLogger } from '../../utils/serverLogger'
+
+const log = useServerLogger('bank-connect')
 
 function liveDeps(): RequisiteFixDeps {
   return {
@@ -25,7 +28,8 @@ function liveDeps(): RequisiteFixDeps {
     myCompanies: (domain, accessToken) =>
       findMyCompanyRequisites((method, params) => frameRestCall(domain, accessToken, method, params)),
     bankSide: memberId => listBankSideAccounts(memberId, bankSideDeps(BANK_REFRESH_LOCK_WAIT)),
-    call: (domain, accessToken, method, params) => frameRestCall(domain, accessToken, method, params)
+    call: (domain, accessToken, method, params) => frameRestCall(domain, accessToken, method, params),
+    log: msg => log.warning(msg)
   }
 }
 
