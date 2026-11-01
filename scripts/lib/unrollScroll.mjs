@@ -34,8 +34,12 @@ export function unrollScrollContainers() {
     return /auto|scroll/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 2
   }
   /** Обрезанный элемент: содержимое не влезает, а прокрутить его нельзя. */
+  // Visually-hidden text (the `sr-only` pattern: 1x1 px box, overflow hidden) is clipped ON
+  // PURPOSE - it exists for screen readers only, so it is not content the snapshot misses.
+  // Without this exclusion every accessible label on a page made the guard permanently red.
   const isClipped = (e) => {
     const cs = getComputedStyle(e)
+    if (e.clientHeight <= 1) return false
     return /hidden|clip/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 2
   }
 

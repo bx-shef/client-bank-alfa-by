@@ -65,6 +65,9 @@ function toRow(item: ShownOperation) {
   return {
     key: `${item.account}|${item.docId}`, // dedup convention: docId unique per account
     icon: credit ? ArrowTopSIcon : ArrowDownSIcon,
+    // Направление словом (#795) для скринридера — не только цвет и глиф. Подсказки `title` нет:
+    // на нефокусируемой плитке её не увидят ни клавиатура, ни сенсорный экран.
+    dirLabel: credit ? 'Приход' : 'Расход',
     // ⚠ Токен на тему: `accent-main-*` в b24ui — цвет ЗАЛИВКИ, а не текста, и на белом даёт
     // 2.07:1 (приход) и 3.12:1 (расход) при пороге 4.5:1 — то есть самый важный элемент строки,
     // сумма, читался бы хуже всего. Правило и числа — `docs/PAGE_GUIDE.md` §9.
@@ -178,18 +181,18 @@ const hasItems = computed(() => props.items.length > 0)
              (см. `.nuxt/b24ui/table.ts`) — берём то же значение, чтобы не расходиться с ним. -->
         <!-- ⚠ Именно <button>, не <div>: CollapsibleTrigger рендерится as-child, то есть кликер —
              сам этот элемент. Div не фокусируется — строка не раскрывалась с клавиатуры (U2, #430). -->
-        <!-- ⚠ РАСКЛАДКА МЕНЯЕТСЯ НА `sm`, и это не украшение. Один ряд «плитка + текст + сумма» на
-             375 px не помещался: сумма не переносится и не сжимается, поэтому колонку с текстом
-             дожимало до `ЗАО "АЛЬФ…` и `Вознагражд-е за …` — по названию контрагента нельзя было
-             понять, кто платил. Ниже `sm` сумма уходит ПОД текст и получает всю ширину. -->
+        <!-- ⚠ Сумма стоит в строке контрагента и на телефоне (макет #795). Цена названа: длинное имя
+             на 375 px режется многоточием раньше, чем при сумме ниже текста; полное имя видно в
+             раскрытой строке (реквизиты). -->
         <button
           type="button"
-          class="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-(--ui-color-bg-content-secondary) light:hover:bg-[#f6f8f9] dark:hover:bg-(--tai-surface-3) sm:items-center"
+          class="-mx-2 flex min-h-11 w-[calc(100%+1rem)] cursor-pointer items-start gap-3 rounded-md px-2 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tai-focus) hover:bg-(--ui-color-bg-content-secondary) light:hover:bg-[#f6f8f9] dark:hover:bg-(--tai-surface-3) sm:items-center"
         >
           <span
             class="flex size-10 shrink-0 items-center justify-center rounded-lg"
             :class="row.tile"
           >
+            <span class="sr-only">{{ row.dirLabel }}</span>
             <!-- Иконка крупнее (`size-5` в плитке `size-10`): прежние `size-4` в `size-9` терялись
                  в собственной подложке, а это единственный глиф, несущий направление. -->
             <component
@@ -198,35 +201,37 @@ const hasItems = computed(() => props.items.length > 0)
               aria-hidden="true"
             />
           </span>
-          <div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-            <div class="min-w-0 flex-1">
-              <p class="truncate font-semibold">
+          <!-- Сумма — на ОДНОЙ строке с контрагентом и прижата вправо (макет #795): прежде на
+               телефоне она уезжала под текст. Имя режется многоточием, сумма не переносится. -->
+          <div class="min-w-0 flex-1">
+            <div class="flex items-baseline justify-between gap-3">
+              <p class="min-w-0 truncate font-semibold">
                 {{ row.name }}
               </p>
-              <p class="truncate text-xs text-(--ui-color-base-3)">
-                {{ row.purpose }}
-              </p>
-              <p
-                v-if="hasLandings"
-                class="truncate text-xs text-(--ui-color-base-2)"
-                data-testid="operation-landing"
+              <span
+                class="shrink-0 whitespace-nowrap font-semibold tabular-nums"
+                :class="row.tint"
               >
-                <template v-if="row.landing">
-                  <template v-if="row.landing.target">
-                    <span aria-hidden="true">→ </span><span class="sr-only">Записано в </span>
-                  </template>{{ row.landing.text }}
-                </template>
-                <template v-else>
-                  &nbsp;
-                </template>
-              </p>
+                {{ row.amount }}
+              </span>
             </div>
-            <span
-              class="shrink-0 font-semibold tabular-nums"
-              :class="row.tint"
+            <p class="truncate text-xs text-(--ui-color-base-3)">
+              {{ row.purpose }}
+            </p>
+            <p
+              v-if="hasLandings"
+              class="truncate text-xs text-(--ui-color-base-2)"
+              data-testid="operation-landing"
             >
-              {{ row.amount }}
-            </span>
+              <template v-if="row.landing">
+                <template v-if="row.landing.target">
+                  <span aria-hidden="true">→ </span><span class="sr-only">Записано в </span>
+                </template>{{ row.landing.text }}
+              </template>
+              <template v-else>
+                &nbsp;
+              </template>
+            </p>
           </div>
         </button>
 

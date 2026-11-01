@@ -159,6 +159,11 @@ describe('раскатка скроллеров (#630)', () => {
     expect(clipped.applied, 'обрезанный чиним не мы — о нём сообщаем').toEqual({})
   })
 
+  it('визуально скрытый текст (sr-only, 1px) обрезкой не считается', () => {
+    const srOnly = el({ clientHeight: 1, scrollHeight: 24, css: { overflowY: 'hidden' }, className: 'sr-only' })
+    expect(run([srOnly]).clipped).toEqual([])
+  })
+
   it('отчёт НАЗЫВАЕТ застрявшее, а не считает', () => {
     // Голое «остался 1 контейнер» отправляет следующего человека воспроизводить измерение с нуля.
     const stuck = el({ clientHeight: 10, scrollHeight: 99, className: 'stuck-one', css: { overflowY: 'scroll', overflowX: 'scroll' } })

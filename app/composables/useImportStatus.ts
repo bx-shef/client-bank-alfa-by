@@ -15,6 +15,10 @@ import { frameAuth, frameAuthHeaders } from '~/composables/useFrameAuth'
 export function useImportStatus() {
   const status = ref<ImportRunSummary>(emptyImportSummary())
   const loading = ref(false)
+  // Прочитано (#795): до этого пустая сводка — НЕ «прогонов не было», а «ещё не знаем»; на ней
+  // пустой старт мелькнул бы у портала с историей. `failed` — прочитать не удалось.
+  const loaded = ref(false)
+  const failed = ref(false)
 
   async function refresh() {
     loading.value = true
@@ -26,14 +30,17 @@ export function useImportStatus() {
         return
       }
       status.value = await $fetch<ImportRunSummary>('/api/import/status', { headers: frameAuthHeaders(auth) })
+      failed.value = false
     } catch {
       // In-frame fetch error (not installed / transient) → keep the safe empty state
       // rather than crashing the status card.
       status.value = emptyImportSummary()
+      failed.value = true
     } finally {
       loading.value = false
+      loaded.value = true
     }
   }
 
-  return { status, loading, refresh }
+  return { status, loading, loaded, failed, refresh }
 }

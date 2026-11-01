@@ -9,13 +9,13 @@ import { useB24 } from '~/composables/useB24'
 import { useImportStatus } from '~/composables/useImportStatus'
 import { useSetupStatus } from '~/composables/useSetupStatus'
 import { useRecentOperations } from '~/composables/useRecentOperations'
-import { useLocalMode } from '~/composables/useLocalMode'
 import { useSliderRedirect } from '~/composables/useSliderRedirect'
 import { useIsAdmin } from '~/composables/useIsAdmin'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { useSettingsSync } from '~/composables/useSettingsSync'
 import { pageTitle } from '~/utils/landing'
-import { pluralRu } from '~/utils/importStatus'
+import { emptyImportSummary, pluralRu } from '~/utils/importStatus'
+import type { ImportRunSummary } from '~/types/importStatus'
 import { useLogger } from '~/utils/logger'
 import { isPreviewQuery } from '~/utils/inPortalGate'
 import {
@@ -506,7 +506,7 @@ const route = useRoute()
 // список был жёстко пуст, хотя реестр в настройках уже показывал те же операции своим endpoint'ом.
 const {
   operations: recentOps, total: recentTotal, truncated: recentTruncated,
-  loading: recentLoading, error: recentError, load: loadRecentOps
+  loading: recentLoading, loaded: recentLoaded, error: recentError, load: loadRecentOps
 } = useRecentOperations()
 
 // ── Период показа (#42) ────────────────────────────────────────────────────────────────────────
@@ -594,9 +594,10 @@ const totalLabel = computed(() =>
   `${recentTotal.value ?? 0} ${pluralRu(recentTotal.value ?? 0, ['операция', 'операции', 'операций'])}`
 )
 
-// Локальный режим форка (#39): скрывает наши промо/брендинг-баннеры (здесь — `CustomDevCard`).
-const localMode = useLocalMode()
-const items = computed<StatementItem[]>(() => (previewMode.value ? PREVIEW_ITEMS : recentOps.value))
+// `?preview=1&empty=1` — пустой старт без портала (#795): иначе увидеть его глазами и в тестах негде,
+// превью всегда несёт синтетический набор операций.
+const previewEmpty = computed(() => previewMode.value && route.query.empty === '1')
+const items = computed<StatementItem[]>(() => (previewMode.value ? (previewEmpty.value ? [] : PREVIEW_ITEMS) : recentOps.value))
 const byDirection = computed(() => splitByDirection(items.value))
 
 // Filter chips (labels keep the "(N)" counts). Default "all" shows everything.
@@ -647,7 +648,19 @@ async function openImport(): Promise<void> {
 }
 
 // Import status (demo until the backend poller, #5). Client fetches on mount.
-const { status, refresh } = useImportStatus()
+const { status: liveStatus, loaded: statusLoaded, failed: statusFailed, refresh } = useImportStatus()
+// Превью (#795): синтетическая сводка с ФИКСИРОВАННОЙ меткой от PREVIEW_TODAY — эталоны снимков
+// обязаны быть детерминированными; при `empty=1` — «прогонов не было».
+const PREVIEW_STATUS: ImportRunSummary = {
+  state: 'ok', lastSyncAt: `${PREVIEW_TODAY}T09:15:00Z`, operations: 4,
+  activitiesCreated: 4, chatNotified: 1, errors: []
+}
+// Подменяем только ПУСТУЮ живую сводку: вне портала она пуста всегда, а тесты, подсунувшие свою
+// сводку, должны видеть её, а не синтетику.
+const status = computed<ImportRunSummary>(() =>
+  previewMode.value && liveStatus.value.state === 'never'
+    ? (previewEmpty.value ? emptyImportSummary() : PREVIEW_STATUS)
+    : liveStatus.value)
 
 // Admin gate (drives which setup banner shows). Resolved after useB24().init().
 const { inPortal, isAdmin, check: checkAdmin } = useIsAdmin()
@@ -702,18 +715,43 @@ const showSetupBanner = computed(() =>
   !isLauncher.value && inPortal.value && chatSettings.loaded.value
   && !settingsFailed.value && !configured.value)
 
-// Полоса статуса импорта. «Ещё не запускалась» — правда, но пока банк не подключён и файл не
-// загружали, она сообщает не о состоянии импорта, а о том, что настройка не закончена: про это
-// уже говорит экран готовности в настройках, и вторая формулировка того же читается как поломка.
-// Поэтому полосу показываем, когда прогон был — или когда есть чему запускаться (подключён счёт).
-// ⚠ Прячем полосу, только когда ТОЧНО ЗНАЕМ, что подключать нечего: `/api/setup-status`
-// admin-only и не-админу отвечает 403, поэтому «нет счетов» и «нам не дали посмотреть» —
-// разные вещи. Иначе бухгалтер и админ на одном и том же портале видели бы разное.
+// Карточка статуса и пустой старт (#795).
+// ⚠ Пустой старт — только когда ТОЧНО нечего показывать: прогонов не было, операций нет и
+// подключённых счетов нет. `/api/setup-status` admin-only и не-админу отвечает 403, поэтому
+// «нет счетов» и «нам не дали посмотреть» — разные вещи; не-админ без прогонов видит пустой старт
+// с одной кнопкой «Загрузить файл» (подключать банк ему всё равно нельзя).
 const setup = useSetupStatus()
 const setupKnown = computed(() => setup.loaded.value && setup.error.value === '')
-const showStatusBanner = computed(
-  () => status.value.state !== 'never' || !setupKnown.value || setup.status.value.connectedAccounts > 0
-)
+// ⚠ Решение принимается ПО ПЕРВОЙ загрузке операций, а не по выбранному периоду: иначе смена
+// срока на пустой прятала бы выбор периода у портала, у которого данные есть в других сроках.
+// И только по ПРОЧИТАННЫМ данным: пока что-то грузится — не показываем ни пустой старт, ни
+// карточку, иначе у портала с историей мелькал бы «Операций пока нет» (#705: «не прочитали» и
+// «пусто» — разные вещи). Сбой чтения операций или настроек — показываем ошибку, а не пустоту.
+const firstOpsEmpty = ref<boolean | null>(null)
+watch(recentLoaded, (v) => {
+  if (v && firstOpsEmpty.value === null) firstOpsEmpty.value = recentError.value === '' && recentOps.value.length === 0
+})
+const statusReady = computed(() => previewMode.value || (statusLoaded.value && !statusFailed.value))
+const opsKnownEmpty = computed(() => previewMode.value ? items.value.length === 0 : firstOpsEmpty.value === true)
+// Настройка: прочитана с нулём счетов ЛИБО не прочитана (403 у не-админа) — но не «ещё грузится».
+const setupSaysNothing = computed(() => previewMode.value
+  ? (setup.loaded.value ? (setup.error.value !== '' || setup.status.value.connectedAccounts === 0) : true)
+  : setup.loaded.value && (setup.error.value !== '' || setup.status.value.connectedAccounts === 0))
+const showEmptyStart = computed(() =>
+  !settingsFailed.value && statusReady.value && status.value.state === 'never'
+  && opsKnownEmpty.value && setupSaysNothing.value)
+const showStatusCard = computed(() => statusReady.value && !showEmptyStart.value)
+const setupFacts = computed(() => ({
+  known: setupKnown.value,
+  connectedAccounts: setup.status.value.connectedAccounts,
+  pendingAccounts: setup.status.value.pendingAccounts,
+  unhealthyAccounts: setup.status.value.unhealthyAccounts ?? 0,
+  pollEnabled: setup.status.value.pollEnabled,
+  pollIntervalMin: setup.status.value.pollIntervalMin
+}))
+// «Опросить сейчас» — админу и при подключённом счёте; сервер гейтит это ещё раз.
+const canPoll = computed(() => canOpenSettings.value && setupKnown.value && setup.status.value.pollEnabled
+  && setup.status.value.connectedAccounts > 0)
 
 const b24 = useB24()
 // Мобильное приложение Bitrix24 определяем механизмом b24ui (`useDevice()` → платформа
@@ -873,6 +911,7 @@ watch(() => items.value.length, async () => {
               color="air-primary"
               size="sm"
               aria-label="Загрузить выписку"
+              class="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
               @click="openImport"
             >
               <span class="hidden sm:inline">Загрузить выписку</span>
@@ -885,6 +924,7 @@ watch(() => items.value.length, async () => {
               size="sm"
               aria-label="Настройки"
               data-testid="open-settings"
+              class="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
               @click="openSettings"
             >
               <span class="hidden sm:inline">Настройки</span>
@@ -999,20 +1039,64 @@ watch(() => items.value.length, async () => {
               :note="recentTruncated ? `Показаны не все: в периоде ${totalLabel}, портал отдал последние ${recentOps.length}.` : ''"
               class="w-full"
             />
-            <div class="w-full lg:max-w-105 shrink-0 flex flex-col items-center justify-between gap-4">
-              <ImportStatusBanner
-                v-if="showStatusBanner"
+            <!-- На телефоне карточка статуса — ПЕРВОЙ (макет #795): сводка длинная, и ответ на «живо
+                 ли» уезжал бы за экран. -->
+            <div
+              v-if="showStatusCard"
+              class="order-first w-full lg:order-none lg:max-w-105 shrink-0 flex flex-col gap-4"
+            >
+              <!-- Карточка статуса (#795): последний импорт · период опроса · что сделать. -->
+              <ImportStatusCard
                 :status="status"
+                :setup="setupFacts"
                 :can-open-settings="canOpenSettings"
+                :can-poll="canPoll"
                 @open-settings="openSettings"
+                @polled="refresh"
               />
-              <!-- Промо-карточка «Нужна доработка» — НАШ cross-sell, в локальном режиме форка
-                   скрыта (#39). -->
-              <CustomDevCard v-if="!localMode" />
             </div>
           </div>
-          <!-- Operations, styled like the "Последние операции" view. -->
-          <B24Card>
+          <!-- Пустой старт (#795): импорта не было и подключать нечего (или не-админу не видно) —
+               вместо «Ещё не запускалась» два действия. «Подключить банк» — только админу:
+               не-админа настройки встретили бы отказом. -->
+          <B24Card
+            v-if="showEmptyStart"
+            data-testid="empty-start"
+          >
+            <div class="flex flex-col items-center py-6 text-center">
+              <h2 class="text-lg font-semibold">
+                Операций пока нет
+              </h2>
+              <!-- Не-админу «подключите банк» не говорим: подключать ему нельзя, совет вёл бы в отказ. -->
+              <p class="mt-1 max-w-md text-sm text-(--ui-color-base-3)">
+                {{ canOpenSettings
+                  ? 'Подключите банк, и выписка будет приходить сама. Или загрузите файл выписки вручную.'
+                  : 'Операции появятся после первого импорта. Файл выписки можно загрузить вручную.' }}
+              </p>
+              <div class="mt-4 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                <B24Button
+                  v-if="canOpenSettings"
+                  :icon="SettingsIcon"
+                  label="Подключить банк"
+                  color="air-primary"
+                  class="min-h-11 justify-center sm:min-h-0"
+                  data-testid="empty-connect-bank"
+                  @click="openSettings"
+                />
+                <B24Button
+                  :icon="UploadFileIcon"
+                  label="Загрузить выписку"
+                  :color="canOpenSettings ? 'air-secondary-accent' : 'air-primary'"
+                  class="min-h-11 justify-center sm:min-h-0"
+                  data-testid="empty-upload"
+                  @click="openImport"
+                />
+              </div>
+            </div>
+          </B24Card>
+          <!-- Operations, styled like the "Последние операции" view. При пустом старте карточка
+               списка не рисуется: пустой список под «Операций пока нет» повторял бы то же самое. -->
+          <B24Card v-if="!showEmptyStart">
             <template #header>
               <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <h2 class="font-semibold">
@@ -1038,6 +1122,7 @@ watch(() => items.value.length, async () => {
                 :color="period === p.value ? 'air-primary' : 'air-tertiary-no-accent'"
                 :aria-pressed="period === p.value"
                 size="sm"
+                class="min-h-11 sm:min-h-0"
                 @click="setPeriod(p.value)"
               />
             </div>
@@ -1095,6 +1180,7 @@ watch(() => items.value.length, async () => {
                 :color="filter === c.value ? 'air-primary' : 'air-tertiary-no-accent'"
                 :aria-pressed="filter === c.value"
                 size="sm"
+                class="min-h-11 sm:min-h-0"
                 @click="setFilter(c.value)"
               />
             </div>
@@ -1123,6 +1209,7 @@ watch(() => items.value.length, async () => {
               v-model:page="page"
               :total="shown.length"
               :items-per-page="perPage"
+              :b24ui="{ item: 'min-h-11 sm:min-h-0', first: 'min-h-11 sm:min-h-0', prev: 'min-h-11 sm:min-h-0', next: 'min-h-11 sm:min-h-0', last: 'min-h-11 sm:min-h-0' }"
               class="mt-4 justify-center"
             />
           </B24Card>
@@ -1130,7 +1217,7 @@ watch(() => items.value.length, async () => {
       </template>
 
       <template #footer>
-        <BuildFooter />
+        <BuildFooter dev-link />
       </template>
     </B24DashboardPanel>
   </InPortalGate>
