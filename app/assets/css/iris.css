@@ -1,0 +1,238 @@
+/* =====================================================================
+   Дизайн v2 «Ледяной неон» (Iris) — ТОЛЬКО служебные экраны в портале (#794).
+   Источник токенов — docs/design/v2/tokens.css; здесь та же палитра, но
+   привязанная к классу `.iris-shell` (контейнер в AppShell.vue, layouts
+   `portal` и `operator`), а не к :root.
+   ⚠ Почему класс, а не :root: на :root токены и переопределения b24ui
+   задели бы лендинг (`.landing-shell`, своя тёмная тема — #801).
+   ⚠ Тёмная тема в приложении — класс `.dark` на <html> (app.vue), а не
+   `html.shef-aip-dark` из макета.
+   ⚠ Имена переменных b24ui ниже — только существующие в установленной
+   теме (в т.ч. в комментариях): их сверяет tests/irisCss.test.ts. Несуществующая переменная не
+   ругается, а молча не действует (история с несуществующим токеном фона, #532).
+   ===================================================================== */
+
+.iris-shell {
+  color-scheme: light;
+  color-scheme: light;
+
+  /* ---------- Перелив (бренд) ---------- */
+  --tai-iris: linear-gradient(90deg, #6E5BFF, #3FA9FF, #7CFFE4);
+  --tai-iris-soft: linear-gradient(90deg, rgba(110,91,255,.6), rgba(63,169,255,.6), rgba(124,255,228,.6));
+  --tai-iris-tint: linear-gradient(100deg, #F0EDFF, #EAF5FF 55%, #EAFFF9);
+  --tai-iris-tint-hover: linear-gradient(100deg, #E6E1FF, #DDEEFF 55%, #DAFBF2);
+  --tai-iris-fill: linear-gradient(135deg, #4B3CD0 0%, #1F6FC8 55%, #137A78 100%);
+  --tai-iris-mark: linear-gradient(135deg, #6E5BFF 0%, #3FA9FF 55%, #7CFFE4 100%);
+  --tai-iris-text: linear-gradient(90deg, #4B3CD0, #1F6FC8 50%, #0E7A74);
+
+  /* ---------- Фон и поверхности ---------- */
+  --tai-bg:          #FBFAFD;
+  --tai-bg-glow:
+    radial-gradient(120% 60% at 0% 0%, rgba(236,232,255,1) 0%, rgba(236,232,255,0) 55%),
+    radial-gradient(90% 55% at 100% 30%, rgba(229,243,255,1) 0%, rgba(229,243,255,0) 60%),
+    radial-gradient(90% 50% at 30% 100%, rgba(230,255,250,1) 0%, rgba(230,255,250,0) 60%);
+  --tai-surface:     #FFFFFF;   /* карточки, поле ввода, слои */
+  --tai-surface-2:   #F6F5FA;   /* шапки таблиц, вложенные блоки */
+  --tai-surface-3:   #EEECF4;   /* наведение строк, скелетоны */
+  --tai-surface-glass: rgba(255,255,255,.85);
+  --tai-overlay:     rgba(20,18,30,.40);  /* затемнение под слоем/диалогом */
+
+  /* ---------- Текст ---------- */
+  --tai-text:        #1F1F23;   /* основной            16.4:1 на surface */
+  --tai-text-2:      #45454C;   /* вторичный           9.6:1  */
+  --tai-text-3:      #5E5E68;   /* слабый (подписи)    6.4:1; 5.9:1 на bg */
+  --tai-text-disabled: #8C8A99; /* только для отключённых, AA не требуется */
+  --tai-text-inverse: #FFFFFF;
+  --tai-link-line: #2F86E0;
+
+  /* ---------- Акцент ---------- */
+  --tai-accent: #4B3CD0;  /* ссылки при наведении, фокус, активные значки  8.9:1 */
+  --tai-accent-hover: #3E30B8;
+  --tai-accent-soft: #EFEDFF;  /* фон выбранного пункта, чипа */
+  --tai-accent-on-soft: #3E30B8; /* текст на accent-soft 8.8:1 */
+  --tai-chip-text: #2E2A6B;  /* текст чипов-подсказок 10:1 на tint */
+  --tai-chip-icon: #5A55E0;
+  --tai-focus: #4B3CD0;
+
+  /* ---------- Рамки ---------- */
+  --tai-border:       #E6E3EE;  /* разделители, рамки карточек (декор) */
+  --tai-border-strong:#8E8A9E;  /* рамки полей и элементов управления, 3.4:1 */
+  --tai-border-mine: #BFD2F7;  /* пузырь сообщения сотрудника */
+  --tai-border-dash:  #B8B4C4;
+
+  /* ---------- Статусы (текст / фон / значок) ---------- */
+  --tai-success:      #1E7A3C;  --tai-success-bg: #E7F5EC;  --tai-success-icon: #2E9150;
+  --tai-warning:      #8A5300;  --tai-warning-bg: #FFF3DC;  --tai-warning-icon: #B87A12;
+  --tai-danger:       #B42318;  --tai-danger-bg:  #FDECEA;  --tai-danger-icon:  #D23B2F;  --tai-danger-fill: #B42318;
+  --tai-info:         #2A5FB0;  --tai-info-bg:    #EAF1FD;  --tai-info-icon:    #3E7BDB;
+
+  /* ---------- Графики (8 цветов, ≥3:1 к фону, различимы при дейтеранопии по светлоте) ---------- */
+  --tai-chart-1: #3E7BDB; /* синий */
+  --tai-chart-2: #7A4FE0; /* фиолетовый */
+  --tai-chart-3: #B8862A; /* янтарь */
+  --tai-chart-4: #178A82; /* бирюза */
+  --tai-chart-5: #C2459F; /* маджента */
+  --tai-chart-6: #D2603F; /* коралл */
+  --tai-chart-7: #4A4FB8; /* индиго */
+  --tai-chart-8: #6E7F2A; /* олива */
+  --tai-chart-grid: #ECEAF2;
+  --tai-chart-axis: #5E5E68;
+
+  /* ---------- Индикатор ожидания («Арнамент» и др.): только цвета ---------- */
+  --tai-indicator-1: #5B47E8;  /* основной стежок */
+  --tai-indicator-2: #2F86E0;  /* второй стежок */
+  --tai-indicator-3: #1E9E9A;  /* третий (для многоцветных вариантов) */
+  --tai-indicator-track: #E6E3EE;
+
+  /* ---------- Шрифт ---------- */
+  --tai-font: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --tai-font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --tai-fs-11: 11.5px;  --tai-lh-11: 16px;   /* подписи, время, бейджи */
+  --tai-fs-12: 12.5px;  --tai-lh-12: 18px;   /* мелкий текст, заголовки колонок */
+  --tai-fs-13: 13.5px;  --tai-lh-13: 20px;   /* кнопки, чипы, таблицы, меню */
+  --tai-fs-14: 14.5px;  --tai-lh-14: 23px;   /* основной текст ответа (1.6) */
+  --tai-fs-15: 15.5px;  --tai-lh-15: 24px;   /* сообщение сотрудника, поле ввода */
+  --tai-fs-17: 17px;    --tai-lh-17: 22px;   /* заголовок шапки, слоя */
+  --tai-fs-20: 20px;    --tai-lh-20: 26px;   /* заголовок пустого состояния, KPI */
+  --tai-fs-24: 24px;    --tai-lh-24: 30px;   /* крупные числа KPI, H1 MCP */
+  --tai-fs-32: 32px;    --tai-lh-32: 38px;   /* H1 посадочной */
+  --tai-fs-44: 44px;    --tai-lh-44: 50px;   /* герой посадочной, 1280 */
+  --tai-fw-regular: 400; --tai-fw-medium: 500; --tai-fw-semibold: 600; --tai-fw-bold: 700;
+  --tai-tracking-tight: -0.01em; --tai-tracking-caps: 0.06em;
+
+  /* ---------- Отступы (шкала) ---------- */
+  --tai-sp-1: 2px;  --tai-sp-2: 4px;  --tai-sp-3: 6px;  --tai-sp-4: 8px;
+  --tai-sp-5: 10px; --tai-sp-6: 12px; --tai-sp-7: 14px; --tai-sp-8: 16px;
+  --tai-sp-9: 20px; --tai-sp-10: 24px; --tai-sp-11: 28px; --tai-sp-12: 32px;
+  --tai-sp-13: 40px; --tai-sp-14: 48px; --tai-sp-15: 64px;
+
+  /* ---------- Размеры элементов ---------- */
+  --tai-h-control-sm: 32px;   /* значки-кнопки, малые кнопки */
+  --tai-h-control:    36px;   /* кнопки, чипы, поля (десктоп) */
+  --tai-h-control-touch: 44px;/* цель нажатия на телефоне (≥40 по ТЗ) */
+  --tai-h-header:     64px;   /* шапка окна */
+  --tai-icon-sm: 16px; --tai-icon: 20px; --tai-icon-lg: 24px;
+
+  /* ---------- Скругления ---------- */
+  --tai-r-xs: 6px;    /* бейджи, теги в таблице */
+  --tai-r-sm: 8px;    /* значки-кнопки, пункты меню */
+  --tai-r-md: 10px;   /* кнопки прямоугольные, поля MCP */
+  --tai-r-lg: 14px;   /* карточки, виджеты, таблицы */
+  --tai-r-xl: 20px;   /* поле ввода чата, пузырь сотрудника, слои */
+  --tai-r-pill: 999px;
+  --tai-r-mine: 20px 20px 6px 20px;
+
+  /* ---------- Тени ---------- */
+  --tai-sh-1: 0 1px 2px rgba(31,31,35,.04), 0 10px 28px -14px rgba(63,169,255,.20);  /* карточки */
+  --tai-sh-2: 0 14px 34px -16px rgba(63,169,255,.38);                              /* поле ввода */
+  --tai-sh-3: 0 2px 6px rgba(31,31,35,.06), 0 24px 48px -20px rgba(40,24,90,.30);  /* меню, слои, диалоги */
+  --tai-sh-mine: 0 6px 18px -12px rgba(91,71,232,.30);
+  --tai-sh-mark: 0 6px 16px -6px rgba(63,169,255,.55);
+  --tai-sh-fill: 0 3px 8px -4px rgba(91,71,232,.5);
+
+  /* ---------- Движение ---------- */
+  --tai-dur-1: 120ms;   /* наведение, нажатие */
+  --tai-dur-2: 200ms;   /* меню, появление сообщений */
+  --tai-dur-3: 320ms;   /* слои, диалоги */
+  --tai-ease-out: cubic-bezier(.2,.7,.2,1);
+  --tai-ease-in-out: cubic-bezier(.6,0,.4,1);
+  --tai-ease-emph: cubic-bezier(.3,1.3,.5,1);  /* лёгкий «подскок» чипов */
+
+  /* ---------- Фокус ---------- */
+  --tai-focus-ring: 0 0 0 2px var(--tai-surface), 0 0 0 4px var(--tai-focus);
+}
+
+.dark .iris-shell,
+.iris-shell.dark {
+  color-scheme: dark;
+
+  --tai-iris-tint: linear-gradient(100deg, rgba(110,91,255,.18), rgba(63,169,255,.18) 55%, rgba(124,255,228,.14));
+  --tai-iris-tint-hover: linear-gradient(100deg, rgba(110,91,255,.28), rgba(63,169,255,.28) 55%, rgba(124,255,228,.22));
+  --tai-iris-text: linear-gradient(90deg, #A9A0FF, #7CC6FF 50%, #8CFFE8);
+
+  --tai-bg:          #121118;
+  --tai-bg-glow:
+    radial-gradient(120% 60% at 0% 0%, rgba(110,91,255,.16) 0%, rgba(110,91,255,0) 55%),
+    radial-gradient(90% 55% at 100% 30%, rgba(63,169,255,.14) 0%, rgba(63,169,255,0) 60%),
+    radial-gradient(90% 50% at 30% 100%, rgba(124,255,228,.10) 0%, rgba(124,255,228,0) 60%);
+  --tai-surface:     #1C1B24;
+  --tai-surface-2:   #24232E;
+  --tai-surface-3:   #2D2B39;
+  --tai-surface-glass: rgba(28,27,36,.85);
+  --tai-overlay:     rgba(0,0,0,.55);
+
+  --tai-text:        #ECEBF2;  /* 14.6:1 на surface */
+  --tai-text-2:      #C9C7D4;  /* 10.4:1 */
+  --tai-text-3:      #A3A1B0;  /*  6.9:1 */
+  --tai-text-disabled: #6C6A7A;
+  --tai-text-inverse: #FFFFFF;
+  --tai-link-line: #7CC6FF;
+
+  --tai-accent: #A9B4FF;  /* 8.2:1 на surface */
+  --tai-accent-hover: #C3CBFF;
+  --tai-accent-soft: rgba(110,91,255,.22);
+  --tai-accent-on-soft: #D3D8FF;
+  --tai-chip-text: #E6EEFF;
+  --tai-chip-icon: #A9B4FF;
+  --tai-focus: #A9B4FF;
+
+  --tai-border:       #2F2D3A;
+  --tai-border-strong:#6E6A82;  /* 3.3:1 на surface */
+  --tai-border-mine: #3A4A7A;
+  --tai-border-dash:  #5A5670;
+
+  --tai-success:      #6FD49A;  --tai-success-bg: rgba(46,145,80,.18);  --tai-success-icon: #6FD49A;
+  --tai-warning:      #F2B654;  --tai-warning-bg: rgba(184,122,18,.20); --tai-warning-icon: #F2B654;
+  --tai-danger:       #FF8E85;  --tai-danger-bg:  rgba(210,59,47,.20);  --tai-danger-icon:  #FF8E85;  --tai-danger-fill: #C2362B;
+  --tai-info:         #8DB8FF;  --tai-info-bg:    rgba(62,123,219,.20); --tai-info-icon:    #8DB8FF;
+
+  --tai-chart-1: #6FA3FF; --tai-chart-2: #A98BFF; --tai-chart-3: #E3B04F; --tai-chart-4: #3CC2B6;
+  --tai-chart-5: #F07CCF; --tai-chart-6: #FF8A66; --tai-chart-7: #8E92FF; --tai-chart-8: #AFC25A;
+  --tai-chart-grid: #2F2D3A;
+  --tai-chart-axis: #A3A1B0;
+
+  --tai-indicator-1: #8C7BFF;
+  --tai-indicator-2: #5FB8FF;
+  --tai-indicator-3: #7CFFE4;
+  --tai-indicator-track: #2F2D3A;
+
+  --tai-sh-1: 0 1px 2px rgba(0,0,0,.30), 0 10px 28px -14px rgba(0,0,0,.6);
+  --tai-sh-2: 0 14px 34px -16px rgba(63,169,255,.45);
+  --tai-sh-3: 0 2px 6px rgba(0,0,0,.35), 0 24px 48px -20px rgba(0,0,0,.7);
+  --tai-sh-mine: none;
+}
+
+/* ---------- Мост к теме b24ui ----------
+   `.base-mode` b24ui сам переобъявляет токены контекста на потомках,
+   поэтому перечисляем его рядом — иначе внутри такого блока вернулась бы
+   стандартная палитра. Тексты b24ui НЕ трогаем: их контраст на новых
+   поверхностях замерен (PAGE_GUIDE §9) и проходит с запасом. */
+.iris-shell,
+.iris-shell .base-mode {
+  font-family: var(--tai-font);
+  /* Поверхности: карточки и фон контента. */
+  --ui-color-bg-content-primary: var(--tai-surface);
+  --ui-color-bg-content-secondary: var(--tai-surface-2);
+  /* Акцент: обводка фокуса (focus-visible:outline-…), активные значки. */
+  --ui-color-accent-main-primary: var(--tai-accent);
+  /* Основная кнопка: сплошной запасной цвет (b24ui считает от него hover через
+     color-mix — градиент туда подставить нельзя), белый текст в обеих темах. */
+  --ui-color-design-filled-bg: #4B3CD0;
+  --ui-color-design-filled-stroke: transparent;
+  --ui-color-design-filled-content: #FFFFFF;
+}
+
+.iris-shell {
+  background: var(--tai-bg-glow), var(--tai-bg);
+  color: var(--tai-text);
+}
+
+/* Сама заливка основной кнопки — перелив. `.style-filled` объявляет
+   --b24ui-background-gradient на самой кнопке, поэтому переопределяем там же
+   (специфичность двух классов выше одного). */
+.iris-shell .style-filled {
+  --b24ui-background-gradient: var(--tai-iris-fill);
+  --b24ui-background-gradient-hover: var(--tai-iris-fill);
+  --b24ui-background-gradient-active: var(--tai-iris-fill);
+}
+.iris-shell .style-filled:hover { filter: brightness(1.08); }

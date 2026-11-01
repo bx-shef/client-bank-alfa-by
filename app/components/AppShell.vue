@@ -30,7 +30,8 @@ import { ru } from '@bitrix24/b24ui-nuxt/locale'
          полосы (замерено: ширина полосы 0 при вертикальной прокрутке), и по той же причине
          визуальные эталоны CI такой дефект не поймают. Механизм известен из спецификации, цена
          правки нулевая — поэтому правим, но честно помечаем, что это не наблюдение. -->
-    <div class="min-h-screen w-full overflow-x-clip">
+    <!-- `iris-shell` — палитра дизайна v2 (#794, app/assets/css/iris.css), только служебные экраны. -->
+    <div class="iris-shell min-h-screen w-full overflow-x-clip">
       <slot />
     </div>
   </B24App>
