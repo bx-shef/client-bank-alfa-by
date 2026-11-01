@@ -7,13 +7,31 @@ import { SETTINGS_SECTIONS, type SettingsSectionId } from '~/utils/settingsSecti
 import { MOCK_STATEMENT } from '~/utils/mockStatement'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { defaultPortalSettings } from '~/utils/settings'
+import { PopoverStub } from './helpers/popoverStub'
+
+/** Добавить правило исключения через чип и подтверждение (#798). */
+/** Состояние переключателя «Сигнал роботам» — по `aria-checked` его кнопки. */
+const signalOn = (w: Awaited<ReturnType<typeof mountSuspended>>) =>
+  w.find('[data-testid="trigger-signal"]').attributes('aria-checked') === 'true'
+const clickSignal = async (w: Awaited<ReturnType<typeof mountSuspended>>) => {
+  await w.find('[data-testid="trigger-signal"]').trigger('click')
+  await nextTick()
+}
+
+async function addRule(wrapper: Awaited<ReturnType<typeof mountSuspended>>, list: string, value: string) {
+  const box = wrapper.find(`[data-testid="${list}"]`)
+  await box.find('input').setValue(value)
+  await box.find(`[data-testid="${list}-add"]`).trigger('click')
+  await wrapper.find(`[data-testid="${list}-add-ok"]`).trigger('click')
+  await nextTick()
+}
 
 // Монтируем САМУ форму, а не страницу `/settings`: страница — тонкая оболочка (шапка + механика
 // закрытия), и она покрыта отдельно в `appSlider.nuxt.test.ts`.
 // Форма придерживает содержимое до конца цепочки onMounted (init + nextTick + checkAdmin + load) —
 // прокручиваем её, чтобы форма отрисовалась.
 async function mountReady(section: SettingsSectionId = 'bank') {
-  const wrapper = await mountSuspended(SettingsForm, { props: { section } })
+  const wrapper = await mountSuspended(SettingsForm, { props: { section }, global: { stubs: { B24Popover: PopoverStub } } })
   await flushPromises()
   await nextTick()
   return wrapper
@@ -164,10 +182,7 @@ describe('форма настроек', () => {
   it('typing an exclude pattern marks the matching op NOT imported (UI wiring)', async () => {
     const wrapper = await mountReady()
     await openSection(wrapper, 'Исключения')
-    const textarea = wrapper.find('textarea[data-testid="exclude-patterns"]')
-    expect(textarea.exists()).toBe(true)
-    await textarea.setValue(MOCK_STATEMENT.items[creditIdx]!.purpose)
-    await nextTick()
+    await addRule(wrapper, 'exclude-patterns', MOCK_STATEMENT.items[creditIdx]!.purpose)
     expect(previewRows(wrapper)[creditIdx]!.text()).toContain('исключена')
   })
 
@@ -264,6 +279,41 @@ describe('форма настроек', () => {
     expect(wrapper.find('[data-testid="trigger-code"]').exists()).toBe(true)
     // The canonical code the app registers at install is surfaced so the admin knows what to enter.
     expect(wrapper.find('[data-testid="trigger-code-field"]').text()).toContain('cba_payment_received')
+  })
+
+  it('переключатель «Сигнал роботам»: ВКЛ пишет канонический код, ВЫКЛ удаляет (#798)', async () => {
+    const wrapper = await mountReady()
+    await openSection(wrapper, 'Авто-проведение')
+    const cs = useChatSettings().settings
+    cs.autoDistribute = true
+    delete cs.allocation.triggerCode
+    await nextTick()
+    expect(signalOn(wrapper)).toBe(false)
+    await clickSignal(wrapper)
+    expect(cs.allocation.triggerCode).toBe('cba_payment_received')
+    expect(signalOn(wrapper)).toBe(true)
+    await clickSignal(wrapper)
+    expect('triggerCode' in cs.allocation).toBe(false)
+  })
+
+  it('свой код: переключатель ВЫКЛ, «Дополнительно» раскрыто; канонический в поле — ВКЛ (#798)', async () => {
+    const cs = useChatSettings().settings
+    cs.autoDistribute = true
+    cs.allocation.triggerCode = 'my_trigger'
+    const wrapper = await mountReady('autoDistribute' as SettingsSectionId)
+    await openSection(wrapper, 'Авто-проведение')
+    await nextTick()
+    expect(signalOn(wrapper)).toBe(false)
+    expect(wrapper.find('[data-testid="trigger-code-custom"]').exists()).toBe(true)
+    // Включение заменяет свой код каноническим.
+    await clickSignal(wrapper)
+    expect(cs.allocation.triggerCode).toBe('cba_payment_received')
+    // Код не по маске — предупреждаем до сохранения.
+    await wrapper.find('input[data-testid="trigger-code"]').setValue('мой триггер')
+    await nextTick()
+    expect(wrapper.find('[data-testid="trigger-code-error"]').exists()).toBe(true)
+    delete cs.allocation.triggerCode
+    cs.autoDistribute = false
   })
 
   it('typing a trigger code sets allocation.triggerCode; clearing removes it (#79 UI wiring)', async () => {
