@@ -121,8 +121,8 @@ function hasCanvas2d(): boolean {
   }
 }
 
-// Цвета — из токенов дизайна v2 (#795): `--tai-chart-4` (бирюза) — приходы, `--tai-chart-6`
-// (коралл) — расходы, ось и сетка — `--tai-chart-axis`/`--tai-chart-grid`. Canvas переменных CSS не
+// Цвета — из токенов дизайна v2 (#795): `--tai-success-icon` (зелёный) — приходы, `--tai-danger-icon`
+// (красный) — расходы, как в макете, ось и сетка — `--tai-chart-axis`/`--tai-chart-grid`. Canvas переменных CSS не
 // читает, поэтому берём вычисленное значение с <body> (на нём класс `iris-shell`, #794); вне
 // оболочки (лендинг-демо, тесты) — прежние литералы. Пара по-прежнему не различается одним цветом
 // при CVD, поэтому приход/расход ВСЕГДА несут и текст (↑/↓ в плитках, легенды).
@@ -133,8 +133,8 @@ function cssToken(name: string): string {
 function seriesColors() {
   const dark = isDark()
   return {
-    income: cssToken('--tai-chart-4') || (dark ? '#34d399' : '#059669'),
-    expense: cssToken('--tai-chart-6') || (dark ? '#fb7185' : '#e11d48'),
+    income: cssToken('--tai-success-icon') || (dark ? '#34d399' : '#059669'),
+    expense: cssToken('--tai-danger-icon') || (dark ? '#fb7185' : '#e11d48'),
     axis: cssToken('--tai-chart-axis') || (dark ? '#9aa4b2' : '#6b7280'),
     split: cssToken('--tai-chart-grid') || (dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)'),
     label: cssToken('--tai-text-2') || (dark ? '#c3c2b7' : '#52514e')
@@ -272,8 +272,8 @@ onBeforeUnmount(() => {
 
     <!-- Count-up stat tiles. Numbers animate from 0; identity carries text + arrow, never
          colour alone. -->
-    <!-- Плитки компактные (#795): в ряд и на телефоне, суммы не переносятся. -->
-    <div class="grid grid-cols-3 gap-2 sm:gap-3">
+    <!-- Плитки компактные (#795): на телефоне столбиком во всю ширину, с `sm` — в ряд; суммы не переносятся. -->
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
       <div class="min-w-0 rounded-lg border border-(--ui-color-base-4) px-2.5 py-2 sm:px-3">
         <div class="text-xs text-(--ui-color-base-3)">
           Операций
@@ -286,7 +286,7 @@ onBeforeUnmount(() => {
         <div class="text-xs text-(--ui-color-base-3)">
           <span aria-hidden="true">↑</span> Приходы<span v-if="curLabel">, {{ curLabel }}</span>
         </div>
-        <div class="mt-0.5 whitespace-nowrap text-base font-semibold tabular-nums sm:text-xl text-(--tai-success)">
+        <div class="mt-0.5 whitespace-nowrap text-base font-semibold tabular-nums sm:text-xl text-(--tai-success,#059669)">
           {{ money(displayIncome) }}
         </div>
         <div class="text-[11px] text-(--ui-color-base-4)">
@@ -297,7 +297,7 @@ onBeforeUnmount(() => {
         <div class="text-xs text-(--ui-color-base-3)">
           <span aria-hidden="true">↓</span> Расходы<span v-if="curLabel">, {{ curLabel }}</span>
         </div>
-        <div class="mt-0.5 whitespace-nowrap text-base font-semibold tabular-nums sm:text-xl text-(--tai-danger)">
+        <div class="mt-0.5 whitespace-nowrap text-base font-semibold tabular-nums sm:text-xl text-(--tai-danger,#e11d48)">
           {{ money(displayExpense) }}
         </div>
         <div class="text-[11px] text-(--ui-color-base-4)">
@@ -333,10 +333,10 @@ onBeforeUnmount(() => {
         <!-- Legend (text + colour swatch): identity is not colour-alone. -->
         <div class="mt-1 flex items-center justify-center gap-4 text-xs">
           <span class="flex items-center gap-1.5">
-            <i class="size-2.5 rounded-full bg-(--tai-chart-4)" />Приходы
+            <i class="size-2.5 rounded-full bg-(--tai-success-icon,#059669)" />Приходы
           </span>
           <span class="flex items-center gap-1.5">
-            <i class="size-2.5 rounded-full bg-(--tai-chart-6)" />Расходы
+            <i class="size-2.5 rounded-full bg-(--tai-danger-icon,#e11d48)" />Расходы
           </span>
         </div>
       </div>

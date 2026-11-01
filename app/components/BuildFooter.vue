@@ -9,14 +9,14 @@ const props = defineProps<{ devLink?: boolean }>()
 const localMode = useLocalMode()
 const showDevLink = computed(() => props.devLink && !localMode)
 
-// Shared footer: author + a link to the exact build commit.
+// Общий подвал: автор и ссылка на коммит сборки.
 const { public: { authorName, authorUrl } } = useRuntimeConfig()
-// The config keys are empty on purpose; the default lives in resolveAuthor (#758).
+// Ключи конфига пустые намеренно: умолчание живёт в resolveAuthor (#758).
 const author = resolveAuthor(authorName, authorUrl)
 
 const years = copyrightYears(START_YEAR, new Date().getFullYear())
 
-// No URL ⇒ plain text: a menu item without `to` renders as a <button> that does nothing.
+// Без адреса — простой текст: пункт меню без `to` рендерится кнопкой, которая ничего не делает.
 const items = author.url ? [{ label: author.name, to: author.url, target: '_blank' }] : []
 </script>
 
@@ -52,9 +52,9 @@ const items = author.url ? [{ label: author.name, to: author.url, target: '_blan
         href="https://offer.bx-shef.by/#brief"
         target="_blank"
         rel="noopener"
-        class="text-xs underline decoration-dashed underline-offset-2 me-3"
+        class="me-3 inline-flex min-h-11 items-center text-xs underline decoration-dashed underline-offset-2 sm:min-h-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tai-focus,#4b3cd0)"
         data-testid="footer-dev-link"
-      >Нужна доработка?</a>
+      >Нужна доработка?<span class="sr-only"> (откроется в новой вкладке)</span></a>
       <BuildSha />
     </template>
   </B24Footer>

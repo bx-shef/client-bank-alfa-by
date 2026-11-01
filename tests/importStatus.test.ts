@@ -56,7 +56,8 @@ describe('importStateMeta', () => {
 describe('карточка статуса (#795)', () => {
   const base = { known: true, connectedAccounts: 1, pendingAccounts: 0, unhealthyAccounts: 0, pollEnabled: true, pollIntervalMin: 5 }
   it('период опроса — только когда прочитано', () => {
-    expect(pollPeriodLine(base)).toBe('Автоопрос банка — каждые 5 минут')
+    expect(pollPeriodLine(base)).toBe('Автоопрос: каждые 5 минут')
+    expect(pollPeriodLine({ ...base, connectedAccounts: 0 })).toBe('Автоопрос: счёт не подключён')
     expect(pollPeriodLine({ ...base, known: false })).toBe('')
     expect(pollPeriodLine({ ...base, pollEnabled: false })).toContain('выключен')
   })

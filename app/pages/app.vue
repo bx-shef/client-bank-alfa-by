@@ -14,7 +14,8 @@ import { useIsAdmin } from '~/composables/useIsAdmin'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { useSettingsSync } from '~/composables/useSettingsSync'
 import { pageTitle } from '~/utils/landing'
-import { pluralRu } from '~/utils/importStatus'
+import { emptyImportSummary, pluralRu } from '~/utils/importStatus'
+import type { ImportRunSummary } from '~/types/importStatus'
 import { useLogger } from '~/utils/logger'
 import { isPreviewQuery } from '~/utils/inPortalGate'
 import {
@@ -505,7 +506,7 @@ const route = useRoute()
 // список был жёстко пуст, хотя реестр в настройках уже показывал те же операции своим endpoint'ом.
 const {
   operations: recentOps, total: recentTotal, truncated: recentTruncated,
-  loading: recentLoading, error: recentError, load: loadRecentOps
+  loading: recentLoading, loaded: recentLoaded, error: recentError, load: loadRecentOps
 } = useRecentOperations()
 
 // ── Период показа (#42) ────────────────────────────────────────────────────────────────────────
@@ -647,7 +648,19 @@ async function openImport(): Promise<void> {
 }
 
 // Import status (demo until the backend poller, #5). Client fetches on mount.
-const { status, refresh } = useImportStatus()
+const { status: liveStatus, loaded: statusLoaded, failed: statusFailed, refresh } = useImportStatus()
+// Превью (#795): синтетическая сводка с ФИКСИРОВАННОЙ меткой от PREVIEW_TODAY — эталоны снимков
+// обязаны быть детерминированными; при `empty=1` — «прогонов не было».
+const PREVIEW_STATUS: ImportRunSummary = {
+  state: 'ok', lastSyncAt: `${PREVIEW_TODAY}T09:15:00Z`, operations: 4,
+  activitiesCreated: 4, chatNotified: 1, errors: []
+}
+// Подменяем только ПУСТУЮ живую сводку: вне портала она пуста всегда, а тесты, подсунувшие свою
+// сводку, должны видеть её, а не синтетику.
+const status = computed<ImportRunSummary>(() =>
+  previewMode.value && liveStatus.value.state === 'never'
+    ? (previewEmpty.value ? emptyImportSummary() : PREVIEW_STATUS)
+    : liveStatus.value)
 
 // Admin gate (drives which setup banner shows). Resolved after useB24().init().
 const { inPortal, isAdmin, check: checkAdmin } = useIsAdmin()
@@ -709,9 +722,25 @@ const showSetupBanner = computed(() =>
 // с одной кнопкой «Загрузить файл» (подключать банк ему всё равно нельзя).
 const setup = useSetupStatus()
 const setupKnown = computed(() => setup.loaded.value && setup.error.value === '')
+// ⚠ Решение принимается ПО ПЕРВОЙ загрузке операций, а не по выбранному периоду: иначе смена
+// срока на пустой прятала бы выбор периода у портала, у которого данные есть в других сроках.
+// И только по ПРОЧИТАННЫМ данным: пока что-то грузится — не показываем ни пустой старт, ни
+// карточку, иначе у портала с историей мелькал бы «Операций пока нет» (#705: «не прочитали» и
+// «пусто» — разные вещи). Сбой чтения операций или настроек — показываем ошибку, а не пустоту.
+const firstOpsEmpty = ref<boolean | null>(null)
+watch(recentLoaded, (v) => {
+  if (v && firstOpsEmpty.value === null) firstOpsEmpty.value = recentError.value === '' && recentOps.value.length === 0
+})
+const statusReady = computed(() => previewMode.value || (statusLoaded.value && !statusFailed.value))
+const opsKnownEmpty = computed(() => previewMode.value ? items.value.length === 0 : firstOpsEmpty.value === true)
+// Настройка: прочитана с нулём счетов ЛИБО не прочитана (403 у не-админа) — но не «ещё грузится».
+const setupSaysNothing = computed(() => previewMode.value
+  ? (setup.loaded.value ? (setup.error.value !== '' || setup.status.value.connectedAccounts === 0) : true)
+  : setup.loaded.value && (setup.error.value !== '' || setup.status.value.connectedAccounts === 0))
 const showEmptyStart = computed(() =>
-  status.value.state === 'never' && items.value.length === 0
-  && (!setupKnown.value || setup.status.value.connectedAccounts === 0))
+  !settingsFailed.value && statusReady.value && status.value.state === 'never'
+  && opsKnownEmpty.value && setupSaysNothing.value)
+const showStatusCard = computed(() => statusReady.value && !showEmptyStart.value)
 const setupFacts = computed(() => ({
   known: setupKnown.value,
   connectedAccounts: setup.status.value.connectedAccounts,
@@ -721,7 +750,8 @@ const setupFacts = computed(() => ({
   pollIntervalMin: setup.status.value.pollIntervalMin
 }))
 // «Опросить сейчас» — админу и при подключённом счёте; сервер гейтит это ещё раз.
-const canPoll = computed(() => canOpenSettings.value && setupKnown.value && setup.status.value.connectedAccounts > 0)
+const canPoll = computed(() => canOpenSettings.value && setupKnown.value && setup.status.value.pollEnabled
+  && setup.status.value.connectedAccounts > 0)
 
 const b24 = useB24()
 // Мобильное приложение Bitrix24 определяем механизмом b24ui (`useDevice()` → платформа
@@ -881,6 +911,7 @@ watch(() => items.value.length, async () => {
               color="air-primary"
               size="sm"
               aria-label="Загрузить выписку"
+              class="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
               @click="openImport"
             >
               <span class="hidden sm:inline">Загрузить выписку</span>
@@ -893,6 +924,7 @@ watch(() => items.value.length, async () => {
               size="sm"
               aria-label="Настройки"
               data-testid="open-settings"
+              class="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
               @click="openSettings"
             >
               <span class="hidden sm:inline">Настройки</span>
@@ -1007,9 +1039,11 @@ watch(() => items.value.length, async () => {
               :note="recentTruncated ? `Показаны не все: в периоде ${totalLabel}, портал отдал последние ${recentOps.length}.` : ''"
               class="w-full"
             />
+            <!-- На телефоне карточка статуса — ПЕРВОЙ (макет #795): сводка длинная, и ответ на «живо
+                 ли» уезжал бы за экран. -->
             <div
-              v-if="!showEmptyStart"
-              class="w-full lg:max-w-105 shrink-0 flex flex-col gap-4"
+              v-if="showStatusCard"
+              class="order-first w-full lg:order-none lg:max-w-105 shrink-0 flex flex-col gap-4"
             >
               <!-- Карточка статуса (#795): последний импорт · период опроса · что сделать. -->
               <ImportStatusCard
@@ -1018,6 +1052,7 @@ watch(() => items.value.length, async () => {
                 :can-open-settings="canOpenSettings"
                 :can-poll="canPoll"
                 @open-settings="openSettings"
+                @polled="refresh"
               />
             </div>
           </div>
@@ -1028,28 +1063,35 @@ watch(() => items.value.length, async () => {
             v-if="showEmptyStart"
             data-testid="empty-start"
           >
-            <h2 class="font-semibold">
-              Операций пока нет
-            </h2>
-            <p class="mt-1 text-sm text-(--ui-color-base-3)">
-              Подключите банк — выписка будет приходить сама — или загрузите файл выписки вручную.
-            </p>
-            <div class="mt-4 flex flex-wrap gap-2">
-              <B24Button
-                v-if="canOpenSettings"
-                label="Подключить банк"
-                color="air-primary"
-                class="min-h-11 sm:min-h-0"
-                data-testid="empty-connect-bank"
-                @click="openSettings"
-              />
-              <B24Button
-                label="Загрузить файл"
-                :color="canOpenSettings ? 'air-secondary-accent' : 'air-primary'"
-                class="min-h-11 sm:min-h-0"
-                data-testid="empty-upload"
-                @click="openImport"
-              />
+            <div class="flex flex-col items-center py-6 text-center">
+              <h2 class="text-lg font-semibold">
+                Операций пока нет
+              </h2>
+              <!-- Не-админу «подключите банк» не говорим: подключать ему нельзя, совет вёл бы в отказ. -->
+              <p class="mt-1 max-w-md text-sm text-(--ui-color-base-3)">
+                {{ canOpenSettings
+                  ? 'Подключите банк, и выписка будет приходить сама. Или загрузите файл выписки вручную.'
+                  : 'Операции появятся после первого импорта. Файл выписки можно загрузить вручную.' }}
+              </p>
+              <div class="mt-4 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                <B24Button
+                  v-if="canOpenSettings"
+                  :icon="SettingsIcon"
+                  label="Подключить банк"
+                  color="air-primary"
+                  class="min-h-11 justify-center sm:min-h-0"
+                  data-testid="empty-connect-bank"
+                  @click="openSettings"
+                />
+                <B24Button
+                  :icon="UploadFileIcon"
+                  label="Загрузить выписку"
+                  :color="canOpenSettings ? 'air-secondary-accent' : 'air-primary'"
+                  class="min-h-11 justify-center sm:min-h-0"
+                  data-testid="empty-upload"
+                  @click="openImport"
+                />
+              </div>
             </div>
           </B24Card>
           <!-- Operations, styled like the "Последние операции" view. При пустом старте карточка
@@ -1080,6 +1122,7 @@ watch(() => items.value.length, async () => {
                 :color="period === p.value ? 'air-primary' : 'air-tertiary-no-accent'"
                 :aria-pressed="period === p.value"
                 size="sm"
+                class="min-h-11 sm:min-h-0"
                 @click="setPeriod(p.value)"
               />
             </div>
@@ -1137,6 +1180,7 @@ watch(() => items.value.length, async () => {
                 :color="filter === c.value ? 'air-primary' : 'air-tertiary-no-accent'"
                 :aria-pressed="filter === c.value"
                 size="sm"
+                class="min-h-11 sm:min-h-0"
                 @click="setFilter(c.value)"
               />
             </div>
@@ -1165,6 +1209,7 @@ watch(() => items.value.length, async () => {
               v-model:page="page"
               :total="shown.length"
               :items-per-page="perPage"
+              :b24ui="{ item: 'min-h-11 sm:min-h-0', first: 'min-h-11 sm:min-h-0', prev: 'min-h-11 sm:min-h-0', next: 'min-h-11 sm:min-h-0', last: 'min-h-11 sm:min-h-0' }"
               class="mt-4 justify-center"
             />
           </B24Card>

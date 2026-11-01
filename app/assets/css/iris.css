@@ -272,3 +272,10 @@ html:not(.dark) .iris-shell .menu-item-vertical { --menu-item-background-active:
    утилитами `focus-visible:outline-(…)` разных переменных (у кнопки — её фон),
    поэтому задаём цвет обводки напрямую. */
 .dark .iris-shell :focus-visible { outline-color: var(--tai-focus); }
+
+/* Видимое кольцо фокуса у кнопок и чипов (#795): штатная обводка b24ui берёт цвет фона кнопки и
+   у «третичных» чипов почти не видна. */
+.iris-shell .ui-btn:focus-visible {
+  outline: 2px solid var(--tai-focus);
+  outline-offset: 2px;
+}

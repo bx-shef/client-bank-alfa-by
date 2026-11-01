@@ -79,18 +79,18 @@ export interface StatusSetupFacts {
  */
 export function pollPeriodLine(s: StatusSetupFacts): string {
   if (!s.known) return ''
-  if (!s.pollEnabled) return 'Автоопрос выключен — операции попадают только ручной загрузкой'
-  if (s.connectedAccounts === 0) return 'Автоопрос: нет подключённых счетов'
+  if (!s.pollEnabled) return 'Автоопрос выключен — операции появятся только после загрузки файла'
+  if (s.connectedAccounts === 0) return 'Автоопрос: счёт не подключён'
   const n = s.pollIntervalMin
-  return `Автоопрос банка — каждые ${n} ${pluralRu(n, ['минуту', 'минуты', 'минут'])}`
+  return `Автоопрос: каждые ${n} ${pluralRu(n, ['минуту', 'минуты', 'минут'])}`
 }
 
 /**
  * «Что сделать» — одно самое важное действие, либо пусто, если делать нечего.
- * Порядок — по цене промаха: ошибка прогона и мёртвые подключения раньше незаконченной настройки.
+ * Порядок — по цене промаха: ошибка импорта и мёртвые подключения раньше незаконченной настройки.
  */
 export function statusNextStep(state: ImportState, s: StatusSetupFacts): string {
-  if (state === 'error') return 'Проверьте настройки: последний прогон завершился ошибкой.'
+  if (state === 'error') return 'Проверьте настройки: последний импорт завершился ошибкой.'
   if (s.known && s.unhealthyAccounts > 0) return 'Подключение банка перестало работать — переподключите его в настройках.'
   if (s.known && s.pendingAccounts > 0) return 'Банк подключён, но счёт не выбран — укажите номер счёта в настройках.'
   return ''

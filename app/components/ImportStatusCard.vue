@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import type { ImportRunSummary } from '~/types/importStatus'
 import {
   formatRelativeTime, importStateMeta, pluralRu, pollPeriodLine, statusNextStep,
@@ -9,15 +9,17 @@ import { useManualPoll } from '~/composables/useManualPoll'
 
 // Карточка статуса импорта на /app (#795, вместо полосы ImportStatusBanner): три вопроса —
 // «когда был последний импорт», «как часто опрашиваем банк», «что сделать». Презентационная:
-// данные отдаёт страница. Кнопка ручного опроса — только админу (сервер гейтит её тоже).
+// данные отдаёт страница. «Опросить сейчас» — только админу при включённом автоопросе и
+// подключённом счёте (сервер гейтит это ещё раз).
 const props = withDefaults(defineProps<{
   status: ImportRunSummary
   setup: StatusSetupFacts
   canOpenSettings?: boolean
-  /** Показывать ли «Опросить сейчас»: админ и есть подключённый счёт. */
   canPoll?: boolean
 }>(), { canOpenSettings: true, canPoll: false })
-const emit = defineEmits<{ openSettings: [] }>()
+/** `polled` — исход забора дождались: страница перечитывает статус, иначе строка «последний
+ *  импорт» оставалась бы прежней рядом с сообщением об успехе. */
+const emit = defineEmits<{ openSettings: [], polled: [] }>()
 
 // `now` — только на клиенте: относительное время на пререндере расходилось бы с гидратацией.
 const now = ref(0)
@@ -35,6 +37,8 @@ const lastImport = computed(() => {
   const ops = n > 0 ? ` · ${n} ${pluralRu(n, ['операция', 'операции', 'операций'])}` : ''
   return `Последний импорт — ${rel}${ops}`
 })
+// ⚠ Точное время — ВИДИМЫМ текстом в <time>, а не подсказкой `title` на нефокусируемом элементе:
+// её не видят ни клавиатура, ни сенсорный экран (#795, ревью доступности).
 const absoluteTime = computed(() => props.status.lastSyncAt
   ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(props.status.lastSyncAt))
   : '')
@@ -42,7 +46,11 @@ const period = computed(() => pollPeriodLine(props.setup))
 const step = computed(() => statusNextStep(props.status.state, props.setup))
 const firstError = computed(() => props.status.state === 'error' ? props.status.errors[0] ?? '' : '')
 
-const { poll, polling, message, error: pollError } = useManualPoll()
+const { poll, polling, waiting, outcome, message, error: pollError } = useManualPoll()
+// Дождались исхода — просим страницу перечитать статус.
+watch(outcome, (v) => {
+  if (v) emit('polled')
+})
 </script>
 
 <template>
@@ -50,11 +58,7 @@ const { poll, polling, message, error: pollError } = useManualPoll()
     class="w-full"
     data-testid="import-status-card"
   >
-    <div
-      role="status"
-      aria-live="polite"
-      class="flex flex-col gap-2"
-    >
+    <div class="flex flex-col gap-2">
       <div class="flex items-center justify-between gap-2">
         <h2 class="font-semibold">
           Импорт выписки
@@ -64,8 +68,15 @@ const { poll, polling, message, error: pollError } = useManualPoll()
           :color="meta.color"
         />
       </div>
-      <p class="text-sm">
-        <span :title="absoluteTime">{{ lastImport }}</span>
+      <!-- Озвучивается только строка импорта, а не вся карточка с заголовком и бейджем. -->
+      <p
+        class="text-sm"
+        role="status"
+        aria-live="polite"
+      >
+        {{ lastImport }}<template v-if="absoluteTime">
+          <span class="text-(--ui-color-base-3)"> (<time :datetime="status.lastSyncAt ?? ''">{{ absoluteTime }}</time>)</span>
+        </template>
       </p>
       <p
         v-if="period"
@@ -75,9 +86,10 @@ const { poll, polling, message, error: pollError } = useManualPoll()
       </p>
       <p
         v-if="firstError"
-        class="text-sm"
+        class="text-sm text-(--tai-danger,#b42318)"
+        role="alert"
       >
-        {{ firstError }}
+        Ошибка: {{ firstError }}
       </p>
       <p
         v-if="step"
@@ -102,18 +114,41 @@ const { poll, polling, message, error: pollError } = useManualPoll()
         v-if="canPoll"
         label="Опросить сейчас"
         color="air-secondary-accent"
-        :loading="polling"
+        :loading="polling || waiting"
+        :disabled="polling || waiting"
+        :aria-busy="polling || waiting"
         class="min-h-11 sm:min-h-0"
         data-testid="status-poll-now"
         @click="poll()"
       />
     </div>
-    <p
-      v-if="canPoll && (message || pollError)"
-      class="mt-2 text-xs text-(--ui-color-base-3)"
-      aria-live="polite"
-    >
-      {{ pollError || message }}
-    </p>
+    <template v-if="canPoll">
+      <p
+        v-if="pollError"
+        class="mt-2 text-sm text-(--tai-danger,#b42318)"
+        role="alert"
+        data-testid="status-poll-error"
+      >
+        Ошибка: {{ pollError }}
+      </p>
+      <div
+        role="status"
+        aria-live="polite"
+        class="mt-2 text-sm text-(--ui-color-base-3)"
+      >
+        <p v-if="waiting">
+          Ждём ответа банка…
+        </p>
+        <p
+          v-else-if="outcome"
+          data-testid="status-poll-outcome"
+        >
+          {{ outcome }}
+        </p>
+        <p v-else-if="!pollError && message">
+          {{ message }}
+        </p>
+      </div>
+    </template>
   </B24Card>
 </template>
