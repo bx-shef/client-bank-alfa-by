@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DropdownMenuStub } from './helpers/dropdownStub'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -45,7 +46,7 @@ afterEach(() => {
 })
 
 async function mountReady() {
-  const wrapper = await mountSuspended(ConnectedBankAccounts)
+  const wrapper = await mountSuspended(ConnectedBankAccounts, { global: { stubs: { B24DropdownMenu: DropdownMenuStub } } })
   await flushPromises()
   await nextTick()
   return wrapper
@@ -229,7 +230,7 @@ describe('ConnectedBankAccounts — выбор счёта из ответа ба
   }
 
   async function mountWithBank(bankAccounts: BankSideAccount[]) {
-    const wrapper = await mountSuspended(ConnectedBankAccounts, { props: { bankAccounts } })
+    const wrapper = await mountSuspended(ConnectedBankAccounts, { props: { bankAccounts }, global: { stubs: { B24DropdownMenu: DropdownMenuStub } } })
     await flushPromises()
     await nextTick()
     return wrapper
@@ -563,7 +564,7 @@ describe('#23 добавление счёта к существующему по
       // Уже подключённый предлагать незачем — сервер ответил бы 409.
       { provider: 'alfa-by', number: 'BY01ALFA0001', currency: 'BYN' }
     ]
-    const wrapper = await mountSuspended(ConnectedBankAccounts, { props: { bankAccounts } })
+    const wrapper = await mountSuspended(ConnectedBankAccounts, { props: { bankAccounts }, global: { stubs: { B24DropdownMenu: DropdownMenuStub } } })
     await flushPromises()
     await nextTick()
     await openAdd(wrapper)
@@ -817,5 +818,42 @@ describe('ПОЧЕМУ истекло — строкой, а не всплыва
     // Разбор причин истечения сюда не примешивается: здесь нечем продлевать в принципе, и
     // «мы ни разу не пытались» было бы про другое — совет остаётся верным.
     expect(hint.text()).not.toContain('НИ РАЗУ')
+  })
+})
+
+describe('меню «…» строки подключения (#797)', () => {
+  it('редкие действия — забор за день, пауза и отключение — лежат в меню строки', async () => {
+    fetchMock.mockImplementation((url: string) => url === '/api/bank/accounts'
+      ? Promise.resolve({ accounts: [{ id: 5, provider: 'alfa-by', accountKey: 'BY00ALFA30120000000000000001', connectedAt: Date.now(), expiresAt: Date.now() + 3600e3, grantId: 'g', pollPaused: false }] })
+      : defaultFetch(url))
+    const w = await mountReady()
+    const menu = w.find('[data-testid="dropdown-stub"]')
+    expect(menu.exists()).toBe(true)
+    expect(menu.find('[data-testid="row-menu-5"]').exists(), 'триггер «…»').toBe(true)
+    for (const id of ['fetch-day-open-5', 'pause-5', 'disconnect-5']) {
+      expect(menu.find(`[data-testid="${id}"]`).exists(), id).toBe(true)
+    }
+    fetchMock.mockImplementation(defaultFetch)
+  })
+})
+
+describe('меню «…» на НАСТОЯЩЕМ B24DropdownMenu (#797)', () => {
+  // Заглушка проверяет, ЧТО лежит в меню; здесь — что настоящее меню открывается и рисует пункт.
+  it('открывается с клавиатуры, пункт рисуется в body', async () => {
+    fetchMock.mockImplementation((url: string) => url === '/api/bank/accounts'
+      ? Promise.resolve({ accounts: [{ id: 5, provider: 'alfa-by', accountKey: 'BY00ALFA30120000000000000001', connectedAt: Date.now(), expiresAt: Date.now() + 3600e3, grantId: 'g', pollPaused: false }] })
+      : defaultFetch(url))
+    const w = await mountSuspended(ConnectedBankAccounts, { attachTo: document.body })
+    await flushPromises()
+    const trigger = w.find('[data-testid="row-menu-5"]')
+    expect(trigger.exists()).toBe(true)
+    await trigger.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    await nextTick()
+    const items = [...document.body.querySelectorAll('[role="menuitem"]')].map(e => e.textContent?.trim())
+    expect(items).toContain('Отключить')
+    expect(items).toContain('Забрать за день')
+    w.unmount()
+    fetchMock.mockImplementation(defaultFetch)
   })
 })

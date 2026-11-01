@@ -7,7 +7,6 @@ import { frameAuth } from '~/composables/useFrameAuth'
 import { useSetupStatus } from '~/composables/useSetupStatus'
 import { PREVIEW_BANK_MATRIX, useBankMatrix } from '~/composables/useBankMatrix'
 import { isPreviewQuery } from '~/utils/inPortalGate'
-import { BANK_LABELS } from '~/utils/bankLabels'
 import { useBankInvite } from '~/composables/useBankInvite'
 import { useSettingsSync } from '~/composables/useSettingsSync'
 import { BANK_CONNECTED_COMMAND } from '~/utils/settingsSync'
@@ -101,12 +100,11 @@ const adminChecked = ref(false)
 
 /** The banks that have an online (OAuth) connect path. `manual` is file upload — not connectable,
  *  so the picker's type is the NARROWED union (a `manual` value can't be selected or sent). */
-const PROVIDERS = [
-  { value: 'alfa-by' as const, label: BANK_LABELS['alfa-by'] },
-  { value: 'prior-by' as const, label: BANK_LABELS['prior-by'] }
-]
-type ConnectableProvider = (typeof PROVIDERS)[number]['value']
-const provider = ref<ConnectableProvider>('alfa-by')
+type ConnectableProvider = 'alfa-by' | 'prior-by'
+/** Банк последней отправки — ВМЕСТЕ с адресатом (#797). Сервер помнит только адресата, поэтому
+ *  банк известен лишь после отправки в этой сессии; без него «Ещё раз» не показываем — угадывать
+ *  банк нельзя: у Альфы и Приора разные инструкции. */
+const lastProvider = ref<ConnectableProvider | null>(null)
 
 onMounted(async () => {
   await useB24().init().catch(() => {})
@@ -143,20 +141,47 @@ const invite = useBankInvite()
 /** Подпись «в прошлый раз отправляли …» — пусто, если ещё никому. */
 const lastContact = computed(() => contactLabel(invite.contact.value))
 
-async function onHandOver() {
-  const user = await invite.pickUser()
-  // Закрыли диалог, ничего не выбрав — штатный исход, молчим.
-  if (!user) return
-  await invite.send(provider.value, user)
+/** Мастер «Добавить подключение» (#797) — главное действие раздела. */
+const wizardOpen = ref(false)
+const wizardProvider = ref<ConnectableProvider>('alfa-by')
+/** Алерты карточки отражают ТОЛЬКО действие, начатое с карточки («Ещё раз»), а не исход мастера:
+ *  иначе после закрытия мастера под ним висело бы устаревшее «Отправили…» или чужая ошибка. */
+const cardAction = ref(false)
+function onHandOver(p: ConnectableProvider = 'alfa-by') {
+  wizardProvider.value = p
+  cardAction.value = false
+  wizardOpen.value = true
 }
+/** «Переподключить» в строке: мастер с банком этой строки. Ручной загрузке переподключаться не к
+ *  чему — такой строки здесь не бывает, но тип провайдера шире двух банков. */
+function onReconnect(p: string) {
+  if (p === 'alfa-by' || p === 'prior-by') onHandOver(p)
+}
+function onWizardSent(payload: { provider: ConnectableProvider }) {
+  lastProvider.value = payload.provider
+}
+
+/** Что требует действия — сверху, до списков (#797). Числа уже есть в статусе готовности.
+ *  ⚠ Не смогли прочитать статус — говорим об этом, а не прячем блок: «нечего чинить» и «не
+ *  знаем» — разные вещи. */
+const attention = computed(() => {
+  if (setup.loaded.value && !setup.loadedOk.value) return ['не удалось проверить состояние подключений']
+  const s = setup.status.value
+  const parts: string[] = []
+  if (s.unhealthyAccounts) parts.push(`нерабочих подключений: ${s.unhealthyAccounts} — нажмите «Переподключить» в строке`)
+  if (s.pendingAccounts) parts.push(`без выбранного счёта: ${s.pendingAccounts} — укажите счёт в строке`)
+  return parts
+})
+const attentionUnknown = computed(() => setup.loaded.value && !setup.loadedOk.value)
 
 const chatOpenFailed = ref(false)
 /** Кого открывать. ⚠ Пусто, пока никому не отправляли — открывать тогда нечего, и кнопка гаснет. */
 const chatDialogId = computed(() => contactDialogId(invite.contact.value))
 
-async function openChat() {
+async function openChat(userId?: string) {
   chatOpenFailed.value = false
-  const id = chatDialogId.value
+  // Из мастера приходит адресат только что отправленного сообщения; с кнопки карточки — запомненный.
+  const id = userId ? contactDialogId({ userId }) : chatDialogId.value
   // Сужение типа. Достижимо только если снять `disabled` у кнопки — гардом это не называем.
   if (!id) {
     chatOpenFailed.value = true
@@ -174,8 +199,9 @@ async function openChat() {
 
 async function onHandOverAgain() {
   const c = invite.contact.value
-  if (!c) return
-  await invite.send(provider.value, { id: c.userId, name: c.name ?? '' })
+  if (!c || !lastProvider.value) return
+  cardAction.value = true
+  await invite.send(lastProvider.value, { id: c.userId, name: c.name ?? '' })
 }
 </script>
 
@@ -205,26 +231,62 @@ async function onHandOverAgain() {
     data-testid="bank-connect"
   >
     <template #header>
-      <h2 class="font-semibold">
-        Онлайн-подключение банка
-      </h2>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="font-semibold">
+          Подключение банка
+        </h2>
+        <!-- ОДНО главное действие раздела (#797). ⚠ Ведёт ТОЛЬКО к отправке инструкции владельцу
+             счёта: самостоятельного подключения администратором нет (решение владельца 2026-09-17).
+             Видна и вне портала — инертной, иначе предпросмотр остался бы без действия. -->
+        <B24Button
+          v-if="isAdmin || !inPortal"
+          label="Добавить подключение"
+          color="air-primary"
+          class="min-h-11 sm:min-h-0"
+          data-testid="hand-over-button"
+          @click="onHandOver()"
+        />
+      </div>
     </template>
 
     <div class="space-y-4">
-      <!-- What is already bound, with a per-row disconnect (#404). Above the form on purpose:
-           the first question after a connect is «что у меня подключено?». -->
+      <!-- Что требует действия — первым экраном (#797). -->
+      <B24Alert
+        v-if="attention.length"
+        :color="attentionUnknown ? 'air-secondary-accent-2' : 'air-primary-warning'"
+        :title="attentionUnknown ? undefined : 'Требует действия'"
+        :description="attention.join('; ') + '.'"
+        data-testid="bank-attention"
+      />
+
+      <!-- ОДНА лёгкая пометка предпросмотра на раздел (#797), без сплошной заливки. -->
+      <p
+        v-if="!enabled"
+        class="rounded-md border border-(--ui-color-design-tinted-na-stroke) px-3 py-2 text-xs text-(--ui-color-base-3)"
+        data-testid="preview-note"
+      >
+        Предпросмотр: подключение выполняется внутри портала Bitrix24.
+      </p>
+
+      <!-- Подключения строками; редкие действия — в меню «…» строки. -->
       <ConnectedBankAccounts
         ref="connectedList"
         :bank-accounts="matrix.bankAccounts.value"
         @changed="reloadMatrix()"
+        @reconnect="onReconnect"
       />
 
-      <hr class="border-(--ui-color-design-tinted-na-stroke)">
+      <!-- Длинное объяснение — за «Подробнее», а не на экране (#797). -->
+      <p class="text-xs text-(--ui-color-base-3)">
+        Подключает владелец счёта: приложение отправит ему инструкцию в чат. Один счёт — один
+        Bitrix24.
+        <HelpLink
+          anchor="one-portal"
+          label="Подробнее"
+        />
+      </p>
 
-      <!-- Сверка «наш счёт ↔ счёт в банке» (#494). Ниже списка подключений и ВЫШЕ формы: сначала
-           «что подключено», потом «сходится ли это с реквизитами», и только потом «подключить ещё».
-           На первом боевом прогоне именно этот вопрос остался без ответа — портал отчитался
-           «117 обработано, 0 создано», и узнать почему было неоткуда. -->
+      <!-- Сверка «наш счёт ↔ счёт в банке» (#494). -->
       <AccountMatrix
         :rows="matrix.rows.value"
         :providers="matrix.providers.value"
@@ -233,108 +295,46 @@ async function onHandOverAgain() {
         :error="matrix.error.value"
       />
 
-      <hr class="border-(--ui-color-design-tinted-na-stroke)">
-
-      <!-- ⚠ ПОДКЛЮЧАЕТ ТОЛЬКО ВЛАДЕЛЕЦ СЧЁТА (решение владельца 2026-09-17). Кнопка «Подключить»,
-           поле ключа API и ссылка для ручной пересылки убраны отсюда ЦЕЛИКОМ, у ОБОИХ банков.
-           Причина не косметическая: администратор пароля от интернет-банка обычно не знает, а у
-           Альфы ключ вдобавок бессрочен и не ротируется — введённый администратором, он навсегда
-           оседает у того, кто к счёту отношения не имеет. Оставленные «на всякий случай» кнопки
-           сохраняли ровно тот обходной путь, ради закрытия которого всё и делалось. -->
-      <p class="text-sm text-(--ui-color-base-2)">
-        Подключение делает <b>владелец счёта</b>: приложение отправит ему в чат инструкцию со
-        ссылкой. У Приорбанка он подтверждает доступ в интернет-банке, у Альфа-Банка — выпускает
-        ключ API в своём кабинете и вставляет его на своём экране. Ключ администратор не видит.
-        После подключения останется выбрать счёт в списке выше.
-      </p>
-
-      <p class="text-sm text-(--ui-color-base-3)">
-        Подключения складываются: Альфа-Банк, Приорбанк и несколько счетов в каждом могут работать
-        одновременно — подключайте по одному счёту за раз, предыдущие остаются. Ручная загрузка
-        файла выписки доступна всегда и не зависит от онлайн-подключения.
-      </p>
-
-      <B24RadioGroup
-        v-model="provider"
-        legend="Банк"
-        color="air-primary"
-        orientation="horizontal"
-        :items="PROVIDERS"
-        data-testid="provider-picker"
-      />
-
-      <B24Alert
-        v-if="!enabled"
-        color="air-primary"
-        description="Подключение выполняется внутри портала Bitrix24. Здесь — предпросмотр."
-        data-testid="preview-note"
-      />
-
-      <!-- ЕДИНСТВЕННЫЙ ПУТЬ ПОДКЛЮЧЕНИЯ: передать его владельцу счёта (#19).
-           ⚠ Был «вторым, равноправным» и стоял рядом с кнопкой «Подключить»; кнопку сняли
-           (решение владельца 2026-09-17), потому что «равноправный» на практике значило «можно
-           и в обход».
-           ⚠ Ссылку здесь НЕ показываем: сервер выпускает её и сразу отправляет, иначе её короткий
-           срок начал бы течь на экране администратора, а получателю достался бы остаток. -->
-      <!-- ⚠ ВИДЕН И ВНЕ ПОРТАЛА, инертным — тот же приём, что у соседней «Опросить сейчас». Пока
-           рядом стояла кнопка «Подключить» (она гейта не имела), предпросмотр показывал хоть
-           что-то; после её снятия карточка в предпросмотре осталась БЕЗ единственного действия —
-           то есть ни на скриншоте, ни в визуальном эталоне проверять стало нечего. -->
+      <!-- Последний адресат: повторить отправку или открыть с ним переписку. -->
       <div
         v-if="isAdmin || !inPortal"
         class="flex flex-col gap-2 border-t border-(--ui-color-base-6) pt-3"
         data-testid="hand-over-block"
       >
-        <p class="text-sm text-(--ui-color-base-3)">
-          Выберите сотрудника — владельца счёта, и приложение отправит ему инструкцию в чат от
-          своего имени. Если счёт ваш, выберите себя.
-        </p>
         <div class="flex flex-wrap items-center gap-2">
           <B24Button
-            :loading="invite.sending.value"
-            :disabled="!enabled || invite.sending.value"
-            color="air-secondary-accent"
-            data-testid="hand-over-button"
-            @click="onHandOver"
-          >
-            Передать владельцу счёта
-          </B24Button>
-          <B24Button
-            v-if="lastContact"
+            v-if="lastContact && lastProvider"
             :disabled="!enabled || invite.sending.value"
             color="air-tertiary"
+            class="min-h-11 sm:min-h-0"
             data-testid="hand-over-again"
             @click="onHandOverAgain"
           >
             Ещё раз: {{ lastContact }}
           </B24Button>
-          <!-- ⚠ Открывает переписку С АДРЕСАТОМ, а не список чатов: `imOpenMessenger` без параметра
-               показывает список (документация метода), и первая редакция делала именно это.
-               ⚠ Гаснет, пока никому не отправляли: открывать тогда нечего, и кнопка, ведущая в
-               пустоту, хуже отсутствующей.
-               ⚠ Честная граница: откроется переписка ТЕКУЩЕГО пользователя с адресатом. Доставил
-               инструкцию бот — само сообщение лежит в переписке бота с ним, и её администратор не
-               откроет никак; человек при этом будет верный. -->
+          <!-- ⚠ Открывает переписку С АДРЕСАТОМ, а не список чатов (`imOpenMessenger` без параметра
+               показывает список). Гаснет, пока никому не отправляли. Откроется переписка ТЕКУЩЕГО
+               пользователя с адресатом; само сообщение бота лежит в переписке бота с ним. -->
           <B24Button
             :disabled="!enabled || !chatDialogId"
             color="air-tertiary"
+            class="min-h-11 sm:min-h-0"
             data-testid="open-chat"
-            @click="openChat"
+            @click="openChat()"
           >
             Открыть чат
           </B24Button>
         </div>
         <B24Alert
-          v-if="invite.sentTo.value"
+          v-if="cardAction && invite.sentTo.value"
           color="air-primary-success"
-          :description="`Отправили: ${invite.sentTo.value}. Инструкция и ссылка ушли в чат портала.`"
-          data-testid="hand-over-sent"
+          :description="`Отправили: ${invite.sentTo.value}. Инструкция ушла в чат.`"
+          data-testid="hand-over-again-sent"
         />
         <B24Alert
-          v-if="invite.error.value"
+          v-if="cardAction && invite.error.value"
           color="air-primary-alert"
           :description="invite.error.value"
-          data-testid="hand-over-error"
         />
         <B24Alert
           v-if="chatOpenFailed"
@@ -344,5 +344,14 @@ async function onHandOverAgain() {
         />
       </div>
     </div>
+
+    <BankConnectWizard
+      v-model:open="wizardOpen"
+      :enabled="enabled"
+      :invite="invite"
+      :initial-provider="wizardProvider"
+      @open-chat="openChat"
+      @sent="onWizardSent"
+    />
   </B24Card>
 </template>

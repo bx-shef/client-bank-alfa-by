@@ -3,6 +3,9 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { nextTick, reactive } from 'vue'
 import BankConnectCard from '~/components/BankConnectCard.vue'
+import BankConnectWizardSteps from '~/components/BankConnectWizardSteps.vue'
+import BankConnectWizard from '~/components/BankConnectWizard.vue'
+import { useBankInvite } from '~/composables/useBankInvite'
 
 // Admin gate + render + connect interaction for the bank connect card (A7c). Drive it through a
 // mocked useB24 (real SDK can't load in tests) and a mocked useFrameAuth (so `enabled` reflects
@@ -92,6 +95,10 @@ afterEach(() => {
   mockState.isInit = true
   mockState.isAdmin = true
 })
+
+async function mountSteps() {
+  return mountSuspended(BankConnectWizardSteps, { props: { enabled: true, invite: useBankInvite() } })
+}
 
 async function mountReady() {
   const wrapper = await mountSuspended(BankConnectCard)
@@ -188,15 +195,172 @@ describe('«Открыть чат»', () => {
   })
 })
 
-describe('выбор банка (пикер остался — он выбирает, ЧЬЮ инструкцию отправить)', () => {
+describe('выбор банка (пикер остался — он выбирает, ЧЬЮ инструкцию отправить; живёт в мастере, #797)', () => {
   it('предлагает оба банка', async () => {
-    mockState.isInit = true
-    mockState.isAdmin = true
-    const w = await mountReady()
+    const w = await mountSteps()
     const picker = w.find('[data-testid="provider-picker"]')
     expect(picker.exists()).toBe(true)
     expect(picker.text()).toContain('Альфа')
     expect(picker.text()).toContain('Приор')
+  })
+})
+
+const NO_SELF_CONNECT = ['connect-key-button', 'connect-button', 'api-key-input', 'authorize-link', 'account-input']
+const sendOk = (url: string, opts?: Record<string, unknown>) => (
+  url === '/api/bank/send-link' ? Promise.resolve({ sent: true }) : defaultFetchImpl(url, opts)
+)
+type W = Awaited<ReturnType<typeof mountSuspended>>
+const curStep = (w: W) => w.find('[data-testid="wizard-steps"] [aria-current="step"]').text()
+async function walkToSent(w: W) {
+  await w.find('[data-testid="wizard-next"]').trigger('click')
+  await w.find('[data-testid="wizard-pick"]').trigger('click')
+  await flushPromises()
+  await w.find('[data-testid="wizard-send"]').trigger('click')
+  await flushPromises()
+}
+const wizardOf = (w: W) => w.findComponent(BankConnectWizard)
+
+describe('раздел банка: главное действие и мастер (#797)', () => {
+  it('ОДНО главное действие — «Добавить подключение»: открывает мастер и ничего не отправляет само', async () => {
+    const w = await mountReady()
+    const btn = w.find('[data-testid="hand-over-button"]')
+    expect(btn.text()).toContain('Добавить подключение')
+    expect(wizardOf(w).props('open')).toBe(false)
+    await btn.trigger('click')
+    await flushPromises()
+    expect(wizardOf(w).props('open')).toBe(true)
+    expect(fetchMock.mock.calls.some(c => c[0] === '/api/bank/send-link')).toBe(false)
+  })
+
+  it('шаги по порядку, отправка через send-link, отрицание самоподключения на КАЖДОМ шаге', async () => {
+    fetchMock.mockImplementation(sendOk)
+    const w = await mountSteps()
+    const noSelf = () => NO_SELF_CONNECT.forEach(id => expect(w.find(`[data-testid="${id}"]`).exists(), id).toBe(false))
+    expect(curStep(w)).toContain('Банк')
+    noSelf()
+    await w.find('[data-testid="wizard-next"]').trigger('click')
+    expect(curStep(w)).toContain('Владелец счёта')
+    noSelf()
+    expect(w.find('[data-testid="wizard-send"]').attributes('disabled')).toBeDefined()
+    await w.find('[data-testid="wizard-pick"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="wizard-user"]').text()).toContain('Ирина')
+    const preview = w.find('[data-testid="wizard-preview"]').text()
+    expect(preview).toContain('Ирина')
+    expect(preview).toContain('сутки')
+    expect(preview).not.toContain('снимк')
+    await w.find('[data-testid="wizard-send"]').trigger('click')
+    await flushPromises()
+    const call = fetchMock.mock.calls.find(c => c[0] === '/api/bank/send-link')
+    expect(call?.[1]).toMatchObject({ method: 'POST', body: { provider: 'alfa-by', userId: '7' } })
+    expect(curStep(w)).toContain('Готово')
+    noSelf()
+    expect(w.find('[data-testid="wizard-heading"]').text()).toContain('Инструкция отправлена')
+    expect(w.find('[data-testid="wizard-live"]').text()).toContain('инструкция отправлена')
+    // Честная граница «Открыть чат» — на экране.
+    expect(w.find('[data-testid="hand-over-sent"]').text()).toContain('вашу переписку')
+    expect(w.find('[data-testid="hand-over-sent"]').text()).toContain('выбрать в нём счёт')
+    expect(w.emitted('sent')?.[0]).toEqual([{ user: { id: '7', name: 'Ирина Ковалёва' }, provider: 'alfa-by' }])
+    await w.find('[data-testid="wizard-open-chat"]').trigger('click')
+    expect(w.emitted('open-chat')?.[0]).toEqual(['7'])
+    await w.find('[data-testid="wizard-done"]').trigger('click')
+    expect(w.emitted('close')).toBeTruthy()
+    fetchMock.mockImplementation(defaultFetchImpl)
+  })
+
+  it('«Назад» возвращает к выбору банка', async () => {
+    const w = await mountSteps()
+    await w.find('[data-testid="wizard-next"]').trigger('click')
+    await w.find('[data-testid="wizard-back"]').trigger('click')
+    expect(curStep(w)).toContain('Банк')
+  })
+
+  it('отказ сервера оставляет на шаге владельца и называет причину', async () => {
+    fetchMock.mockImplementation((url: string, opts?: Record<string, unknown>) => (
+      url === '/api/bank/send-link' ? Promise.resolve({ sent: false, error: 'нет client_id' }) : defaultFetchImpl(url, opts)
+    ))
+    const w = await mountSteps()
+    await walkToSent(w)
+    expect(curStep(w)).toContain('Владелец')
+    expect(w.find('[data-testid="hand-over-error"]').text()).toContain('нет client_id')
+    fetchMock.mockImplementation(defaultFetchImpl)
+  })
+
+  it('прошлая ошибка не встречает на чистом шаге', async () => {
+    const invite = useBankInvite()
+    invite.error.value = 'старый отказ'
+    const w = await mountSuspended(BankConnectWizardSteps, { props: { enabled: true, invite } })
+    await w.find('[data-testid="wizard-next"]').trigger('click')
+    expect(w.find('[data-testid="hand-over-error"]').exists()).toBe(false)
+  })
+
+  it('повторное открытие начинает с первого шага и с банка по умолчанию', async () => {
+    const w = await mountSuspended(BankConnectWizard, { props: { enabled: true, invite: useBankInvite(), open: true } })
+    await flushPromises()
+    const s1 = (w.vm as unknown as { session: number }).session
+    await w.setProps({ open: false })
+    await w.setProps({ open: true })
+    await flushPromises()
+    // Ключ шагов — счётчик открытий: шаги монтируются заново, то есть с чистого состояния.
+    expect((w.vm as unknown as { session: number }).session).toBe(s1 + 1)
+  })
+
+  it('«Переподключить» открывает мастер с банком этой строки', async () => {
+    const w = await mountReady()
+    w.findComponent({ name: 'ConnectedBankAccounts' }).vm.$emit('reconnect', 'prior-by')
+    await flushPromises()
+    expect(wizardOf(w).props('open')).toBe(true)
+    expect(wizardOf(w).props('initialProvider')).toBe('prior-by')
+    const steps = await mountSuspended(BankConnectWizardSteps, { props: { enabled: true, invite: useBankInvite(), initialProvider: 'prior-by' } })
+    await steps.find('[data-testid="wizard-next"]').trigger('click')
+    expect(steps.text()).toContain('Приорбанк')
+  })
+
+  it('«Открыть чат» из мастера открывает переписку с отправленным адресатом', async () => {
+    const w = await mountReady()
+    wizardOf(w).vm.$emit('open-chat', '7')
+    await flushPromises()
+    expect(openMessengerSpy).toHaveBeenCalledWith(7)
+  })
+
+  it('«Ещё раз» — только когда банк известен, и шлёт ИМЕННО его', async () => {
+    fetchMock.mockImplementation(sendOk)
+    const w = await mountReady()
+    // Адресат с сервера есть, а банк — нет: угадывать нельзя, кнопки нет.
+    expect(w.find('[data-testid="hand-over-again"]').exists()).toBe(false)
+    wizardOf(w).vm.$emit('sent', { user: { id: '12', name: 'Бухгалтер' }, provider: 'prior-by' })
+    await flushPromises()
+    fetchMock.mockClear()
+    await w.find('[data-testid="hand-over-again"]').trigger('click')
+    await flushPromises()
+    const call = fetchMock.mock.calls.find(c => c[0] === '/api/bank/send-link')
+    expect(call?.[1]).toMatchObject({ body: { provider: 'prior-by', userId: '12' } })
+    expect(w.find('[data-testid="hand-over-again-sent"]').exists()).toBe(true)
+    fetchMock.mockImplementation(defaultFetchImpl)
+  })
+
+  it('исход мастера на карточке не показывается', async () => {
+    fetchMock.mockImplementation(sendOk)
+    const w = await mountReady()
+    const invite = wizardOf(w).props('invite') as ReturnType<typeof useBankInvite>
+    await invite.send('alfa-by', { id: '7', name: 'Ирина' })
+    await flushPromises()
+    expect(w.find('[data-testid="hand-over-again-sent"]').exists()).toBe(false)
+    fetchMock.mockImplementation(defaultFetchImpl)
+  })
+
+  it('окно на компьютере, шторка снизу на телефоне', async () => {
+    const orig = window.matchMedia
+    for (const [narrow, expected, other] of [[false, 'wizard-modal', 'wizard-drawer'], [true, 'wizard-drawer', 'wizard-modal']] as const) {
+      // Мок отвечает ПО ЗАПРОСУ: узкий экран совпадает только с запросом «max-width».
+      window.matchMedia = ((q: string) => ({ matches: narrow && q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+      const w = await mountSuspended(BankConnectWizard, { props: { enabled: true, invite: useBankInvite() } })
+      await nextTick()
+      expect(w.findComponent({ name: narrow ? 'B24Drawer' : 'B24Modal' }).exists(), expected).toBe(true)
+      expect(w.findComponent({ name: narrow ? 'B24Modal' : 'B24Drawer' }).exists(), other).toBe(false)
+      w.unmount()
+    }
+    window.matchMedia = orig
   })
 })
 

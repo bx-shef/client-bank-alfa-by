@@ -27,7 +27,8 @@ import { dayVerdictMessage, isoDayFromMs, pollDayVerdict } from '~/utils/dayValu
 const props = withDefaults(defineProps<{ bankAccounts?: BankSideAccount[] }>(), { bankAccounts: () => [] })
 // Родитель перечитывает сверку после привязки/отключения: обе половины экрана описывают одно и то
 // же, и оставить одну устаревшей — значит показать противоречие самому себе.
-const emit = defineEmits<{ changed: [] }>()
+// `reconnect` — строка просит переподключить банк; мастер открывает карточка (#797).
+const emit = defineEmits<{ changed: [], reconnect: [provider: ConnectedBankAccount['provider']] }>()
 
 const {
   accounts, loading, loaded, removing, saving, pausing, pausingAll, adding, error,
@@ -278,6 +279,43 @@ const fetchDayError = computed(() => (fetchDay.value ? dayVerdictMessage(fetchDa
 /** Забор доступен только с выбранным и годным днём — дата обязательна. */
 const canFetchDay = computed(() => fetchDayVerdict.value === 'ok' && !pollingDay.value)
 
+/** Пункты меню «…» строки (#797). Условия те же, что были у кнопок: забирать по ожидающему или
+ *  приостановленному подключению нечего, ставить ожидающее на паузу — тоже. `testid` читает
+ *  заглушка меню в тестах; настоящий b24ui лишнее поле игнорирует. */
+function rowMenu(a: ConnectedBankAccount) {
+  const pending = isPendingAccountKey(a.accountKey)
+  const busy = pausingAll.value
+  // Мобильным — палец, а не курсор: высота пункта 44 px ниже `sm` (#797).
+  const cls = 'min-h-11 sm:min-h-0'
+  return [
+    ...(!pending && !a.pollPaused
+      ? [{ label: 'Забрать за день', testid: `fetch-day-open-${a.id}`, class: cls, disabled: busy, onSelect: () => openFetch(a) }]
+      : []),
+    // Возобновление приостановленного — главное действие в самой строке, в меню только пауза.
+    ...(!pending && !a.pollPaused
+      ? [{
+          label: 'Пауза',
+          testid: `pause-${a.id}`,
+          class: cls,
+          disabled: busy || pausing.value === rowKey(a),
+          onSelect: () => { void setPaused(a, true) }
+        }]
+      : []),
+    ...(canAddAccount(a) && expandingAdd.value !== rowKey(a)
+      ? [{ label: 'Добавить ещё счёт', testid: `add-account-open-${a.id}`, class: cls, disabled: busy, onSelect: () => { void openAdd(a) } }]
+      : []),
+    { label: 'Отключить', testid: `disconnect-${a.id}`, class: cls, color: 'air-primary-alert' as const, onSelect: () => { void askDisconnect(a) } }
+  ]
+}
+
+/** «Отключить» из меню: строка переходит во второе нажатие, и фокус — на «Да, отключить» (#797),
+ *  иначе после закрытия меню клавиатурный пользователь оказался бы в начале страницы. */
+async function askDisconnect(a: ConnectedBankAccount) {
+  confirming.value = rowKey(a)
+  await nextTick()
+  document.querySelector<HTMLElement>(`[data-testid="disconnect-confirm-${a.id}"]`)?.focus()
+}
+
 function openFetch(a: ConnectedBankAccount) {
   fetchDay.value = ''
   pollMessage.value = ''
@@ -320,7 +358,8 @@ async function closeAdd(a: ConnectedBankAccount) {
   // ⚠ Адрес — по `id` СТРОКИ, а не по банку (находка код-ревью). Именно эта правка и создаёт
   // случай, когда у одного банка несколько строк: селектор по провайдеру нашёл бы ПЕРВУЮ из них, и
   // после отмены фокус клавиатурного пользователя уезжал бы на кнопку чужого счёта.
-  const btn = document.querySelector<HTMLElement>(`[data-testid="add-account-open-${a.id}"]`)
+  // Кнопка открытия теперь пункт меню «…» (#797) — фокус возвращаем на триггер меню строки.
+  const btn = document.querySelector<HTMLElement>(`[data-testid="row-menu-${a.id}"]`)
   btn?.focus()
 }
 
@@ -446,8 +485,13 @@ defineExpose({ reload: load })
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="min-w-0">
-            <div class="flex items-center gap-2">
+            <!-- Компактная строка (#797): банк, счёт и короткий бейдж — одной строкой. -->
+            <div class="flex flex-wrap items-center gap-2">
               <span class="font-medium">{{ providerLabel(a.provider) }}</span>
+              <span
+                v-if="!isPendingAccountKey(a.accountKey)"
+                class="min-w-0 truncate font-mono text-xs text-(--ui-color-base-3)"
+              >{{ a.accountKey }}</span>
               <!-- Два РАЗНЫХ состояния, поэтому разные цвета и оба показываются вместе: у Приора
                    refresh часто пуст, и раньше после привязки счёта бейдж «счёт не выбран» сменялся
                    на «нужно переподключить» — читалось так, будто привязка что-то сломала. -->
@@ -502,7 +546,7 @@ defineExpose({ reload: load })
                   :aria-label="`Выбрать счёт ${s.number}`"
                   color="air-secondary-accent"
                   size="xs"
-                  class="font-mono"
+                  class="min-h-11 font-mono sm:min-h-0"
                   :loading="saving === rowKey(a)"
                   :disabled="saving === rowKey(a)"
                   @click="onAssign(a, s.number)"
@@ -515,71 +559,21 @@ defineExpose({ reload: load })
                 :aria-label="`Номер счёта для подключения ${providerLabel(a.provider)}`"
               />
               <B24Button
-                label="Указать номер счёта"
+                label="Указать счёт"
                 color="air-primary"
                 size="xs"
+                class="min-h-11 sm:min-h-0"
                 :loading="saving === rowKey(a)"
                 :disabled="saving === rowKey(a)"
                 @click="onAssign(a)"
-              />
-            </div>
-            <div
-              v-else
-              class="truncate font-mono text-xs text-(--ui-color-base-3)"
-            >
-              {{ a.accountKey }}
-            </div>
-            <!-- ⚠ ПОЧЕМУ истекло — СТРОКОЙ, а не всплывашкой (#488). Бейдж называет состояние, но
-                 не следующее действие, а действий тут ДВА РАЗНЫХ: банк отказал — помогает
-                 переподключение; продление ни разу не бралось за строку — оно бесполезно и вернёт
-                 зелёный ровно на один срок жизни токена. Именно на этой развилке уходили дни:
-                 экран советовал одно и то же в обоих случаях.
-                 ⚠ Стоит ПОСЛЕ номера счёта, а не между ним и названием банка: длинный абзац
-                 посередине разрывает то, что человек читает одним взглядом — какой банк и какой
-                 счёт (замерено скриншотом). -->
-            <p
-              v-if="showsHint(a)"
-              class="mt-1 text-xs text-(--ui-color-base-3)"
-              :data-testid="`health-hint-${a.id}`"
-            >
-              {{ healthHint(a) }} {{ attemptNote(a) }}
-            </p>
-            <!-- ⚠ Отсутствие кнопки надо ОБЪЯСНИТЬ (#23, находка ревью по UX): две визуально
-                 одинаковые строки, у одной кнопка есть, у другой нет — читается как сбой
-                 интерфейса, и первая реакция «кнопка пропала», а не «схожу в справку». Показываем
-                 только когда сравнивать есть с чем: если размеченных подключений в портале нет
-                 вовсе, разницы человек не видит и объяснять нечего. -->
-            <div
-              v-if="!isPendingAccountKey(a.accountKey) && a.grantId === '' && hasGrantedAccount"
-              class="mt-1 text-xs text-(--ui-color-base-3)"
-              :data-testid="`no-grant-${a.id}`"
-            >
-              Добавить второй счёт к этому подключению нельзя — оно сделано до появления такой
-              возможности.
-              <HelpLink
-                anchor="many-accounts"
-                label="Что делать"
               />
             </div>
             <!-- Ещё один счёт того же согласия (#23). Согласие банк выдаёт на НАБОР счетов клиента,
                  поэтому шестой счёт не должен стоить шестого входа владельца в интернет-банк.
                  Свёрнуто по умолчанию: большинству порталов хватает одного счёта, а открытое поле
                  рядом с рабочим подключением читалось бы как «здесь чего-то не хватает». -->
-            <B24Button
-              v-if="canAddAccount(a) && expandingAdd !== rowKey(a)"
-              label="Добавить ещё счёт"
-              :aria-label="`Добавить ещё счёт к подключению ${rowLabel(a)}`"
-              color="air-tertiary"
-              size="xs"
-              class="mt-1"
-              :disabled="pausingAll"
-              :aria-expanded="false"
-              :aria-controls="`add-account-${a.id}`"
-              :data-testid="`add-account-open-${a.id}`"
-              @click="openAdd(a)"
-            />
             <div
-              v-else-if="canAddAccount(a)"
+              v-if="canAddAccount(a) && expandingAdd === rowKey(a)"
               :id="`add-account-${a.id}`"
               class="mt-1 flex flex-wrap items-center gap-2"
               :data-testid="`add-account-${a.id}`"
@@ -601,7 +595,7 @@ defineExpose({ reload: load })
                   :aria-label="`Добавить счёт ${s.number}`"
                   color="air-secondary-accent"
                   size="xs"
-                  class="font-mono"
+                  class="min-h-11 font-mono sm:min-h-0"
                   :loading="adding === rowKey(a)"
                   :disabled="adding === rowKey(a)"
                   @click="onAdd(a, s.number)"
@@ -629,6 +623,7 @@ defineExpose({ reload: load })
                 :aria-label="`Добавить счёт ${providerLabel(a.provider)}`"
                 color="air-primary"
                 size="xs"
+                class="min-h-11 sm:min-h-0"
                 :loading="adding === rowKey(a)"
                 :disabled="adding === rowKey(a)"
                 @click="onAdd(a)"
@@ -638,59 +633,79 @@ defineExpose({ reload: load })
                 :aria-label="`Отменить добавление счёта — ${rowLabel(a)}`"
                 color="air-tertiary"
                 size="xs"
+                class="min-h-11 sm:min-h-0"
                 :disabled="adding === rowKey(a)"
                 @click="closeAdd(a)"
               />
             </div>
-            <div
-              v-if="connectedAgo(a.connectedAt)"
-              class="text-xs text-(--ui-color-base-3)"
+            <!-- Длинные пояснения строки — за «Подробнее» (#797): на экране остаётся строка банка, а
+                 текст причины и сроков раскрывается по запросу. Нативный `<details>` — текст при
+                 этом остаётся в документе, его находит поиск по странице и читатель экрана. -->
+            <details
+              class="mt-1 text-xs"
+              :open="consentSoon(a) || undefined"
             >
-              подключён {{ connectedAgo(a.connectedAt) }}
-            </div>
-            <!-- Срок согласия банка (#503): другие часы, чем у токена, и продлить его может только
-                 владелец счёта из интернет-банка — поэтому предупреждаем заранее, а не по факту. -->
-            <div
-              v-if="consentLine(a)"
-              class="text-xs"
-              :class="consentSoon(a)
-                ? 'text-(--ui-color-accent-main-warning)'
-                : 'text-(--ui-color-base-3)'"
-            >
-              {{ consentLine(a) }}
-            </div>
+              <summary class="inline-flex min-h-11 cursor-pointer items-center text-(--ui-color-base-3) sm:min-h-0">
+                Подробнее
+              </summary>
+              <!-- ⚠ ПОЧЕМУ истекло — СТРОКОЙ, а не всплывашкой (#488). Бейдж называет состояние, но
+                   не следующее действие, а действий тут ДВА РАЗНЫХ: банк отказал — помогает
+                   переподключение; продление ни разу не бралось за строку — оно бесполезно и вернёт
+                   зелёный ровно на один срок жизни токена. Именно на этой развилке уходили дни:
+                   экран советовал одно и то же в обоих случаях.
+                   ⚠ Стоит ПОСЛЕ номера счёта, а не между ним и названием банка: длинный абзац
+                   посередине разрывает то, что человек читает одним взглядом — какой банк и какой
+                   счёт (замерено скриншотом). -->
+              <p
+                v-if="showsHint(a)"
+                class="mt-1 text-xs text-(--ui-color-base-3)"
+                :data-testid="`health-hint-${a.id}`"
+              >
+                {{ healthHint(a) }} {{ attemptNote(a) }}
+              </p>
+              <!-- ⚠ Отсутствие кнопки надо ОБЪЯСНИТЬ (#23, находка ревью по UX): две визуально
+                   одинаковые строки, у одной кнопка есть, у другой нет — читается как сбой
+                   интерфейса, и первая реакция «кнопка пропала», а не «схожу в справку». Показываем
+                   только когда сравнивать есть с чем: если размеченных подключений в портале нет
+                   вовсе, разницы человек не видит и объяснять нечего. -->
+              <div
+                v-if="!isPendingAccountKey(a.accountKey) && a.grantId === '' && hasGrantedAccount"
+                class="mt-1 text-xs text-(--ui-color-base-3)"
+                :data-testid="`no-grant-${a.id}`"
+              >
+                Добавить второй счёт к этому подключению нельзя — оно сделано до появления такой
+                возможности.
+                <HelpLink
+                  anchor="many-accounts"
+                  label="Что делать"
+                />
+              </div>
+              <div
+                v-if="connectedAgo(a.connectedAt)"
+                class="text-xs text-(--ui-color-base-3)"
+              >
+                подключён {{ connectedAgo(a.connectedAt) }}
+              </div>
+              <!-- Срок согласия банка (#503): другие часы, чем у токена, и продлить его может только
+                   владелец счёта из интернет-банка — поэтому предупреждаем заранее, а не по факту. -->
+              <div
+                v-if="consentLine(a)"
+                class="text-xs"
+                :class="consentSoon(a)
+                  ? 'text-(--ui-color-accent-main-warning)'
+                  : 'text-(--ui-color-base-3)'"
+              >
+                {{ consentLine(a) }}
+              </div>
+            </details>
           </div>
 
           <div class="flex items-center gap-2">
-            <!-- Забор за конкретный день ПО ЭТОМУ счёту (#19). Раньше эта кнопка жила в карточке
-                 ручного опроса и ставила задачу на КАЖДЫЙ счёт портала: человек смотрел на
-                 конкретную строку, а спрашивали банк обо всех. Приостановленному подключению
-                 кнопки нет — забирать по нему нечего, сервер ответит отказом. -->
-            <B24Button
-              v-if="!isPendingAccountKey(a.accountKey) && !a.pollPaused && confirming !== rowKey(a)"
-              label="Забрать за день"
-              :aria-label="`Забрать выписку за день — ${rowLabel(a)}`"
-              color="air-tertiary-no-accent"
-              size="xs"
-              :disabled="pausingAll"
-              :data-testid="`fetch-day-open-${a.id}`"
-              @click="openFetch(a)"
-            />
-            <!-- Пауза опроса (#576). Стоит РЯДОМ с «Отключить» намеренно: это и есть тот выбор,
-                 которого не хватало — раньше «слишком много операций» лечилось только отключением,
-                 а оно стоит владельцу счёта повторного входа в интернет-банк. Подтверждения не
-                 требует: действие обратимо тем же нажатием. Для незавершённого подключения кнопки
-                 нет — опрашивать там нечего, ставить на паузу нечего. -->
-            <B24Button
-              v-if="!isPendingAccountKey(a.accountKey) && confirming !== rowKey(a)"
-              :label="a.pollPaused ? 'Возобновить' : 'Пауза'"
-              :aria-label="`${a.pollPaused ? 'Возобновить' : 'Приостановить'} опрос — ${rowLabel(a)}`"
-              color="air-tertiary-no-accent"
-              size="xs"
-              :loading="pausing === rowKey(a)"
-              :disabled="pausingAll || pausing === rowKey(a)"
-              @click="setPaused(a, !a.pollPaused)"
-            />
+            <!-- Редкие действия (#797) — в меню «…»: «Забрать за день», пауза и «Отключить» нужны
+                 нечасто, а три кнопки в каждой строке на 390 px не помещались и спорили с главным
+                 действием. Смысл не изменился: забор адресуется ЭТИМ счётом (#19), пауза обратима
+                 тем же пунктом (#576), отключение — по `id` строки (#517) и ВТОРЫМ нажатием ниже,
+                 а не `confirm()` (тот блокируется в части фреймов). -->
             <template v-if="confirming === rowKey(a)">
               <span
                 class="text-xs text-(--ui-color-base-3)"
@@ -700,8 +715,10 @@ defineExpose({ reload: load })
               <B24Button
                 label="Да, отключить"
                 :aria-label="`Да, отключить ${rowLabel(a)}`"
+                :data-testid="`disconnect-confirm-${a.id}`"
                 color="air-primary-alert"
                 size="xs"
+                class="min-h-11 sm:min-h-0"
                 :loading="removing === rowKey(a)"
                 :disabled="pausingAll || removing === rowKey(a)"
                 @click="onDisconnect(a)"
@@ -710,17 +727,49 @@ defineExpose({ reload: load })
                 label="Отмена"
                 color="air-tertiary-no-accent"
                 size="xs"
+                class="min-h-11 sm:min-h-0"
                 @click="() => { confirming = '' }"
               />
             </template>
-            <B24Button
-              v-else
-              label="Отключить"
-              :aria-label="`Отключить ${rowLabel(a)}`"
-              color="air-secondary-no-accent"
-              size="xs"
-              @click="() => { confirming = rowKey(a) }"
-            />
+            <template v-else>
+              <!-- ОДНО главное действие строки, где оно есть (#797): мёртвое подключение —
+                   переподключить (мастер с этим банком), пауза — возобновить. -->
+              <B24Button
+                v-if="showsHint(a) && !isPendingAccountKey(a.accountKey)"
+                label="Переподключить"
+                :aria-label="`Переподключить ${rowLabel(a)}`"
+                color="air-primary"
+                size="xs"
+                class="min-h-11 sm:min-h-0"
+                :data-testid="`reconnect-${a.id}`"
+                @click="emit('reconnect', a.provider)"
+              />
+              <B24Button
+                v-else-if="a.pollPaused && !isPendingAccountKey(a.accountKey)"
+                label="Возобновить"
+                :aria-label="`Возобновить опрос — ${rowLabel(a)}`"
+                color="air-secondary-no-accent"
+                size="xs"
+                class="min-h-11 sm:min-h-0"
+                :loading="pausing === rowKey(a)"
+                :disabled="pausingAll || pausing === rowKey(a)"
+                @click="setPaused(a, false)"
+              />
+              <B24DropdownMenu
+                :items="rowMenu(a)"
+                :content="{ align: 'end' }"
+              >
+                <B24Button
+                  label="…"
+                  :aria-label="`Действия — ${rowLabel(a)}`"
+                  color="air-tertiary-no-accent"
+                  size="xs"
+                  class="min-h-11 min-w-11 justify-center sm:min-h-0 sm:min-w-0"
+                  :loading="pausing === rowKey(a)"
+                  :data-testid="`row-menu-${a.id}`"
+                />
+              </B24DropdownMenu>
+            </template>
           </div>
         </div>
       </li>
@@ -731,14 +780,20 @@ defineExpose({ reload: load })
          в интернет-банке», — и прямо противоречила справке, которая предлагает исправлять неверный
          номер через «Отключить» + «Добавить счёт». На экране висит именно пугающая формулировка,
          поэтому админ не пошёл бы тем путём, который мы для него и задумали. -->
-    <p class="text-xs text-(--ui-color-base-3)">
-      «Пауза» останавливает только автоматический опрос: доступ и подключение сохраняются, и
-      возобновить можно тем же нажатием. Отключение убирает доступ приложения к этому счёту. Если у
-      подключения есть другие счета, они продолжат работать, а отключённый можно вернуть кнопкой
-      «Добавить ещё счёт» — без повторного входа в интернет-банк. Если счёт был единственным,
-      вернуть доступ сможет только владелец счёта, заново авторизовавшись в банке. Уже записанные в
-      CRM данные остаются в любом случае.
-    </p>
+    <!-- Одна серая подпись + «Подробнее» (#797) вместо абзаца под списком. -->
+    <details class="text-xs text-(--ui-color-base-3)">
+      <summary class="inline-flex min-h-11 cursor-pointer items-center sm:min-h-0">
+        Пауза останавливает только опрос; пропущенные дни загрузите файлом. Подробнее
+      </summary>
+      <p class="mt-1">
+        «Пауза» останавливает только автоматический опрос: доступ и подключение сохраняются, и
+        возобновить можно тем же нажатием. Отключение убирает доступ приложения к этому счёту. Если у
+        подключения есть другие счета, они продолжат работать, а отключённый можно вернуть кнопкой
+        «Добавить ещё счёт» — без повторного входа в интернет-банк. Если счёт был единственным,
+        вернуть доступ сможет только владелец счёта, заново авторизовавшись в банке. Уже записанные в
+        CRM данные остаются в любом случае.
+      </p>
+    </details>
     <!-- ⚠ Окно, а не поле в строке: календарь занимает экран, а строк подключений может быть шесть.
          Заголовок называет БАНК И СЧЁТ — ровно то, чего не хватало прежней кнопке. -->
     <B24Modal

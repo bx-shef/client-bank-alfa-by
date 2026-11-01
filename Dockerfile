@@ -61,7 +61,9 @@ ARG NUXT_PUBLIC_B24_FORM_SECRET
 ENV NUXT_PUBLIC_B24_FORM_SECRET=$NUXT_PUBLIC_B24_FORM_SECRET
 ARG NUXT_PUBLIC_B24_FORM_SCRIPT_URL
 ENV NUXT_PUBLIC_B24_FORM_SCRIPT_URL=$NUXT_PUBLIC_B24_FORM_SCRIPT_URL
-RUN pnpm generate
+# Сборка упиралась в умолчание кучи Node (~2 ГБ) — heap out of memory (#797).
+# Только сборочная стадия: в финальный образ переменная не попадает.
+RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm generate
 
 # --- SEO guards on the ACTUAL built HTML (#425) -------------------------------------------------
 # Unit tests assert the source; these assert the artefact, and that gap is exactly where the bug
@@ -168,7 +170,9 @@ ARG NUXT_PUBLIC_B24_FORM_SECRET
 ENV NUXT_PUBLIC_B24_FORM_SECRET=$NUXT_PUBLIC_B24_FORM_SECRET
 ARG NUXT_PUBLIC_B24_FORM_SCRIPT_URL
 ENV NUXT_PUBLIC_B24_FORM_SCRIPT_URL=$NUXT_PUBLIC_B24_FORM_SCRIPT_URL
-RUN pnpm build
+# Сборка упиралась в умолчание кучи Node (~2 ГБ) — heap out of memory (#797).
+# Только сборочная стадия: в финальный образ переменная не попадает.
+RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm build
 
 FROM node:22-alpine AS backend
 WORKDIR /app
