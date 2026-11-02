@@ -75,7 +75,7 @@ function name(i: StatementItem): string {
         </div>
         <span
           class="col-span-2 row-start-2 break-all font-mono text-xs text-(--ui-color-base-3) sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:self-center"
-        ><span class="sm:hidden">Наш счёт: </span>{{ i.account || '—' }}</span>
+        ><span class="sm:sr-only">Наш счёт: </span>{{ i.account || '—' }}</span>
         <span
           class="col-start-2 row-start-1 whitespace-nowrap text-right font-semibold tabular-nums sm:col-start-3 sm:self-center"
           :class="tint(i)"

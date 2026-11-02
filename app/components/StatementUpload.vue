@@ -23,7 +23,7 @@ import { useImportBatches } from '~/composables/useImportBatches'
 import { useLocalMode } from '~/composables/useLocalMode'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { pluralRu } from '~/utils/importStatus'
-import { batchStateLabel, summaryMessage, totalsOf } from '~/utils/importBatchView'
+import { batchStateLabel, summaryMessage } from '~/utils/importBatchView'
 import { computeImportStats } from '~/utils/importStats'
 
 // Локальный режим форка (#39): скрывает попап «оцените приложение» (наш листинг Маркета).
@@ -47,6 +47,9 @@ const ratingTrigger = ref(false)
 // widget so an employee can attach the statement to a 👎 issue for reproduction (#198). Recomputed
 // on each batch; empty when nothing parsed. Decode matches the parser (кодировка определяется).
 const feedbackFileName = ref('')
+// Индекс файла, из которого взято вложение к отзыву: при удалении файла переходим к следующему
+// разобранному (#807), а не теряем вложение и не держим текст удалённого.
+const feedbackIndex = ref(-1)
 const feedbackFileText = ref('')
 // Monotonic token so a superseded batch's async decode can't clobber a newer batch's state.
 let procSeq = 0
@@ -123,9 +126,6 @@ const previewItems = computed(() => previewFilter.value === 'credit'
   : previewFilter.value === 'debit' ? totals.value.debits : allItems.value)
 // Files that parsed OK (aligned with results) — those we send to CRM.
 const okFiles = computed(() => batchFiles.value.filter((_, i) => results.value[i]?.ok))
-// «После записи» (#807): только счётчики, которые уже хранит строка загрузки (PRIVACY.md — ни
-// счетов, ни имён плательщиков в import_batch нет, и списка неопознанных поэтому тоже нет).
-const batchTotals = computed(() => totalsOf(batches.results.value))
 
 const { submitFiles } = useImport()
 // Итог обработки КОНКРЕТНОЙ загрузки (#417): раньше страница отвечала «принято» и замолкала,
@@ -159,7 +159,16 @@ async function processFiles(files: File[]) {
   truncated.value = out.truncated
   // Cache the first OK file's decoded text for the (opt-in) feedback attach (#198). Cap to
   // MAX_FILE_EMBED so only what could ever be embedded travels over the wire (not the full ≤2 МБ).
-  const firstOk = batchFiles.value.find((_, i) => out.results[i]?.ok)
+  await pickFeedbackFile(seq)
+  if (seq !== procSeq) return
+  busy.value = false
+}
+
+/** Вложение к отзыву — первый разобранный файл выборки (декод как у разбора). */
+async function pickFeedbackFile(seq: number) {
+  const idx = results.value.findIndex(r => r.ok)
+  feedbackIndex.value = idx
+  const firstOk = idx >= 0 ? batchFiles.value[idx] : undefined
   if (firstOk) {
     feedbackFileName.value = firstOk.name
     try {
@@ -173,7 +182,6 @@ async function processFiles(files: File[]) {
     feedbackFileName.value = ''
     feedbackFileText.value = ''
   }
-  busy.value = false
 }
 
 async function writeToCrm() {
@@ -197,18 +205,16 @@ function onInput(e: Event) {
 /** Убрать один файл из выборки (#807): результаты и сырые файлы держатся индекс-в-индекс,
  *  поэтому удаляются вместе; предпросмотр пересчитывается сам (dedupItems по оставшимся). */
 function removeFile(index: number) {
-  procSeq++ // незавершённый разбор не должен вернуть удалённый файл
-  busy.value = false
-  const removedName = batchFiles.value[index]?.name
+  // ⚠ Во время разбора, отправки и после успешной записи ✕ недоступен: иначе удалённый файл
+  // молча отменял бы разбор, а после записи снова взводил бы кнопку при отслеживании ДРУГОГО набора.
+  if (busy.value || submitting.value || submitResult.value?.ok) return
+  const seq = ++procSeq
   results.value = results.value.filter((_, i) => i !== index)
   batchFiles.value = batchFiles.value.filter((_, i) => i !== index)
   submitResult.value = null
   if (!results.value.length) return clearAll()
-  // Вложение к отзыву было из удалённого файла — не предлагаем его больше.
-  if (removedName && removedName === feedbackFileName.value) {
-    feedbackFileName.value = ''
-    feedbackFileText.value = ''
-  }
+  if (index === feedbackIndex.value) void pickFeedbackFile(seq)
+  else if (index < feedbackIndex.value) feedbackIndex.value--
 }
 function clearAll() {
   results.value = []
@@ -218,6 +224,7 @@ function clearAll() {
   previewFilter.value = 'all'
   feedbackFileName.value = ''
   feedbackFileText.value = ''
+  feedbackIndex.value = -1
   if (fileInput.value) fileInput.value.value = ''
 }
 </script>
@@ -370,6 +377,7 @@ function clearAll() {
             color="air-tertiary-no-accent"
             size="sm"
             :aria-label="`Удалить файл ${r.name}`"
+            :disabled="busy || submitting || !!submitResult?.ok"
             class="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-0 sm:min-w-0"
             data-testid="remove-file"
             @click="removeFile(i)"
@@ -575,18 +583,6 @@ function clearAll() {
           class="mt-3 text-sm text-(--ui-color-base-3)"
         >
           Обрабатываем загрузку…
-        </p>
-
-        <!-- «После записи» (#807): неопознанных называем ЧИСЛОМ и говорим, что делать. Списка
-             плательщиков нет: строка загрузки по PRIVACY.md хранит только счётчики. -->
-        <p
-          v-if="batchSummary && batchTotals.unmatched"
-          class="mt-3 text-sm"
-          data-testid="batch-unmatched"
-        >
-          Плательщик не опознан: {{ batchTotals.unmatched }}
-          {{ pluralRu(batchTotals.unmatched, ['операция', 'операции', 'операций']) }}.
-          Добавьте их счета в реквизиты компаний — следующие оплаты найдут компанию сами.
         </p>
 
         <!-- Опрос сдался по времени. Молча замереть здесь нельзя — это ровно тот молчащий импорт,
