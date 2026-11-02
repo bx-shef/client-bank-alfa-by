@@ -6,7 +6,7 @@ import { notifyDeletionErrorViaRest } from '../server/utils/deletionErrorNotify'
 describe('notifyDeletionErrorViaRest', () => {
   it('posts to the error dialog with URL_PREVIEW=N and returns the message id', async () => {
     const call = vi.fn(async (_m: string, _p: Record<string, unknown>) => ({ result: 555 }))
-    const id = await notifyDeletionErrorViaRest('company', '7', 'chat123', call)
+    const id = await notifyDeletionErrorViaRest('company', '7', 'chat123', call, { payment: { id: '45', title: 'Приход от ИП' } })
     expect(id).toBe('555')
     const [method, params] = call.mock.calls[0]!
     expect(method).toBe('im.message.add')
@@ -25,6 +25,6 @@ describe('notifyDeletionErrorViaRest', () => {
     const boom = async (): Promise<never> => {
       throw new Error('im down')
     }
-    await expect(notifyDeletionErrorViaRest('company', '7', 'c', vi.fn(boom))).rejects.toThrow(/im down/)
+    await expect(notifyDeletionErrorViaRest('company', '7', 'c', vi.fn(boom), { payment: { id: '45', title: 'Приход от ИП' } })).rejects.toThrow(/im down/)
   })
 })

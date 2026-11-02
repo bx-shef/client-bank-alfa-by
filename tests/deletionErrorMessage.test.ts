@@ -5,10 +5,23 @@ import { buildDeletionErrorMessage } from '~/utils/deletionErrorMessage'
 
 describe('buildDeletionErrorMessage', () => {
   it('company deletion → «потерян ответственный» notice with the id', () => {
-    const msg = buildDeletionErrorMessage('company', '7')!
+    const msg = buildDeletionErrorMessage('company', '7', { payment: { id: '45', title: 'Приход от ИП' } })!
     expect(msg).toContain('Удалена компания')
     expect(msg).toContain('#7')
     expect(msg).toContain('переназначьте вручную')
+  })
+
+  it('компания (#817): без элемента реестра сообщения нет', () => {
+    expect(buildDeletionErrorMessage('company', '7')).toBeNull()
+    expect(buildDeletionErrorMessage('company', '7', { payment: { id: '', title: 'x' } })).toBeNull()
+  })
+
+  it('компания (#817): называет платёж, заголовок плательщика нейтрализован', () => {
+    const msg = buildDeletionErrorMessage('company', '7', { payment: { id: '45', title: 'Приход [url=http://e]ИП[/url]' } })!
+    expect(msg).toContain('связанная с платежом «Приход')
+    expect(msg).toContain('(#45)')
+    expect(msg).not.toContain('[url=')
+    expect(buildDeletionErrorMessage('company', '7', { payment: { id: '45', title: '' } })).toContain('платежом #45')
   })
 
   it('payment-carrier → structure-damaged notice', () => {
@@ -42,7 +55,7 @@ describe('buildDeletionErrorMessage', () => {
   })
 
   it('neutralizes BB-code in a (hypothetical non-digit) id — no injection', () => {
-    const msg = buildDeletionErrorMessage('company', '[b]x[/b]')!
+    const msg = buildDeletionErrorMessage('company', '[b]x[/b]', { payment: { id: '45', title: 'Приход от ИП' } })!
     expect(msg).not.toContain('[b]x[/b]') // the injected tags are neutralized
     expect(msg).toContain('Удалена компания')
   })

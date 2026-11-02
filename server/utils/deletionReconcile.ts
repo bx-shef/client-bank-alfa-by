@@ -8,7 +8,7 @@
 // §9.2 reactions by kind:
 //   deal / invoice (amount/trigger target) → free the distributions pointing at it (recompute the
 //     parent payment's «осталось» ↑, deactivate the ledger row; manual → «требует распределения»=Y);
-//   company                               → scope/owner lost → error chat;
+//   company                               → error chat ТОЛЬКО если на неё ссылается реестр (#817);
 //   payment-carrier (our payment SP)       → §5 carrier damage → error chat;
 //   distribution (our ledger row)          → lazily recompute the parent payment;
 //   other / unclassifiable                 → skip (not our ledger).
@@ -16,6 +16,7 @@
 import type { DeletionSpConfig, DeletionEntityKind } from '../../app/utils/deletionEvent'
 import { classifyDeletionKind } from '../../app/utils/deletionEvent'
 import type { DeletionJob } from '../queue/topology'
+import type { LinkedPayment } from './companyPaymentLookup'
 
 /** Injected side effects for {@link handleDeletionJob} — the live ledger transport (ledger slice). */
 export interface DeletionReconcileDeps {
@@ -27,8 +28,12 @@ export interface DeletionReconcileDeps {
    *  pointing at it + recompute their parent payments + notify. `cfg` carries the SP entityTypeIds
    *  (from settings) needed to reach the ledger. Returns rows affected. */
   reconcileTargetDeletion: (job: DeletionJob, kind: DeletionEntityKind, cfg: DeletionSpConfig) => Promise<number>
+  /** Элемент реестра «Платежи», ссылающийся на удалённую компанию (#817), либо `null`. `null` и при
+   *  ненастроенном реестре — связь тогда не доказать. Ошибка транспорта пробрасывается (повтор джобы),
+   *  как у ветки сделок/счетов: ложное утверждение о связи хуже задержки. */
+  findCompanyPayment: (job: DeletionJob, cfg: DeletionSpConfig) => Promise<LinkedPayment | null>
   /** A deleted company that scoped a payment — error chat (§5, responsible/scope lost). */
-  notifyCompanyDeleted: (job: DeletionJob) => Promise<void>
+  notifyCompanyDeleted: (job: DeletionJob, payment: LinkedPayment) => Promise<void>
   /** Our payment-carrier SP element was deleted — §5 structure damage → error chat. */
   notifyCarrierDamaged: (job: DeletionJob) => Promise<void>
   /** A ledger row (dist-SP child) deleted by an admin — lazily recompute its parent payment. */
@@ -41,6 +46,7 @@ export type DeletionOutcome
     | 'skipped-irrelevant'
     | 'reconciled-target'
     | 'notified-company'
+    | 'skipped-unlinked-company'
     | 'notified-carrier'
     | 'recomputed-parent'
 
@@ -71,9 +77,15 @@ export async function handleDeletionJob(job: DeletionJob, deps: DeletionReconcil
       const affected = await deps.reconcileTargetDeletion(job, kind, cfg)
       return { outcome: 'reconciled-target', kind, affected }
     }
-    case 'company':
-      await deps.notifyCompanyDeleted(job)
+    case 'company': {
+      // #817: событие приходит на ЛЮБУЮ компанию — сообщаем только о той, на которую ссылается реестр.
+      // Реестр не настроен ⇒ связь не доказать ⇒ молчим (без единого REST).
+      if (!cfg.paymentSpEtid) return { outcome: 'skipped-unlinked-company', kind }
+      const payment = await deps.findCompanyPayment(job, cfg)
+      if (!payment) return { outcome: 'skipped-unlinked-company', kind }
+      await deps.notifyCompanyDeleted(job, payment)
       return { outcome: 'notified-company', kind }
+    }
     case 'payment-carrier':
       await deps.notifyCarrierDamaged(job)
       return { outcome: 'notified-carrier', kind }

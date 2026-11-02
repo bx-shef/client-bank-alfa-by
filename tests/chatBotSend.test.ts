@@ -305,7 +305,7 @@ describe('memberId доезжает до маршрутизатора из ВС�
       'chat1', call, 'M1'
     )],
     ['цель не найдена', call => notifyUnresolvedViaRest(item, ['СЧ-1'], 'chat1', call, false, 'M1')],
-    ['удаление сущности', call => notifyDeletionErrorViaRest('company', '7', 'chat1', call, {}, 'M1')]
+    ['удаление сущности', call => notifyDeletionErrorViaRest('company', '7', 'chat1', call, { payment: { id: '45', title: 'Приход от ИП' } }, 'M1')]
   ]
 
   for (const [label, send] of senders) {

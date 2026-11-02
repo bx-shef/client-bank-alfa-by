@@ -17,6 +17,7 @@ function deps(over: Partial<DeletionReconcileDeps> = {}): DeletionReconcileDeps 
     portalInstalled: async () => true,
     loadSpConfig: async () => CFG,
     reconcileTargetDeletion: async () => 0,
+    findCompanyPayment: async () => ({ id: '45', title: 'Приход' }),
     notifyCompanyDeleted: async () => {},
     notifyCarrierDamaged: async () => {},
     recomputeParent: async () => {},
@@ -48,7 +49,34 @@ describe('handleDeletionJob', () => {
     const notifyCompanyDeleted = vi.fn(async () => {})
     const res = await handleDeletionJob(job({ eventCode: 'ONCRMCOMPANYDELETE', entityId: '7' }), deps({ notifyCompanyDeleted }))
     expect(res).toMatchObject({ outcome: 'notified-company', kind: 'company' })
-    expect(notifyCompanyDeleted).toHaveBeenCalledOnce()
+    expect(notifyCompanyDeleted).toHaveBeenCalledWith(expect.objectContaining({ entityId: '7' }), { id: '45', title: 'Приход' })
+  })
+
+  it('company без ссылок в реестре (#817) → молчим', async () => {
+    const notifyCompanyDeleted = vi.fn(async () => {})
+    const res = await handleDeletionJob(job({ eventCode: 'ONCRMCOMPANYDELETE', entityId: '7' }), deps({ findCompanyPayment: async () => null, notifyCompanyDeleted }))
+    expect(res).toMatchObject({ outcome: 'skipped-unlinked-company', kind: 'company' })
+    expect(notifyCompanyDeleted).not.toHaveBeenCalled()
+  })
+
+  it('company при ненастроенном реестре → молчим, поиск не зовётся', async () => {
+    const findCompanyPayment = vi.fn(async () => ({ id: '1', title: 'x' }))
+    const notifyCompanyDeleted = vi.fn(async () => {})
+    const res = await handleDeletionJob(job({ eventCode: 'ONCRMCOMPANYDELETE', entityId: '7' }), deps({ loadSpConfig: async () => ({}), findCompanyPayment, notifyCompanyDeleted }))
+    expect(res.outcome).toBe('skipped-unlinked-company')
+    expect(findCompanyPayment).not.toHaveBeenCalled()
+    expect(notifyCompanyDeleted).not.toHaveBeenCalled()
+  })
+
+  it('company: сбой поиска в реестре пробрасывается (повтор джобы), сообщения нет', async () => {
+    const notifyCompanyDeleted = vi.fn(async () => {})
+    await expect(handleDeletionJob(job({ eventCode: 'ONCRMCOMPANYDELETE', entityId: '7' }), deps({
+      findCompanyPayment: async () => {
+        throw new Error('rest down')
+      },
+      notifyCompanyDeleted
+    }))).rejects.toThrow(/rest down/)
+    expect(notifyCompanyDeleted).not.toHaveBeenCalled()
   })
 
   it('our payment-carrier SP → notify (structure damage §5)', async () => {

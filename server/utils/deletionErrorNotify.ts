@@ -20,7 +20,7 @@ export async function notifyDeletionErrorViaRest(
   id: string,
   dialogId: string,
   call: RestCall,
-  opts: { freed?: number } = {},
+  opts: { freed?: number, payment?: { id: string, title: string } } = {},
   memberId?: string
 ): Promise<string | null> {
   const message = buildDeletionErrorMessage(kind, id, opts)
