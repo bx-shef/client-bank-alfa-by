@@ -8,8 +8,11 @@
 defineProps<{
   options: readonly { value: T, label: string, count?: number }[]
   modelValue: T
-  ariaLabel: string
+  groupLabel: string
 }>()
+// Контраст (PAGE_GUIDE §9), токены v2: --tai-text-2 на дорожке --tai-surface-2 — 8.77 (светлая) /
+// 9.3 (тёмная); выбранный --tai-text на --tai-surface — 16.4 / 14.6. Счётчик — тот же text-2: base-3
+// на дорожке был бы ниже порога.
 const emit = defineEmits<{ select: [value: T] }>()
 </script>
 
@@ -17,8 +20,8 @@ const emit = defineEmits<{ select: [value: T] }>()
   <div class="max-w-full overflow-x-auto scrollbar-transparent">
     <div
       role="group"
-      :aria-label="ariaLabel"
-      class="inline-flex flex-nowrap gap-0.5 rounded-lg bg-(--ui-color-design-tinted-na-bg) p-0.5"
+      :aria-label="groupLabel"
+      class="inline-flex flex-nowrap gap-0.5 rounded-lg bg-(--tai-surface-2) p-0.5"
     >
       <button
         v-for="o in options"
@@ -27,14 +30,13 @@ const emit = defineEmits<{ select: [value: T] }>()
         :aria-pressed="modelValue === o.value"
         class="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-3 text-sm sm:min-h-8 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--tai-focus,#4b3cd0)"
         :class="modelValue === o.value
-          ? 'bg-(--ui-color-bg-content-primary) font-semibold text-(--ui-color-base-1) shadow-sm'
-          : 'text-(--ui-color-base-2) hover:text-(--ui-color-base-1)'"
+          ? 'bg-(--tai-surface) font-semibold text-(--tai-text) shadow-sm'
+          : 'text-(--tai-text-2) hover:text-(--tai-text)'"
         @click="emit('select', o.value)"
       >
-        {{ o.label }}<span
-          v-if="o.count !== undefined"
-          class="font-normal text-(--ui-color-base-3)"
-        >{{ o.count }}</span>
+        {{ o.label }}<template v-if="o.count !== undefined">
+          {{ ' ' }}<span class="font-normal text-(--tai-text-2)">{{ o.count }}</span>
+        </template>
       </button>
     </div>
   </div>

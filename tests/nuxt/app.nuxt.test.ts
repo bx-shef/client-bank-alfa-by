@@ -16,9 +16,9 @@ describe('app statement page', () => {
   it('под `?preview=1` показывает демо-набор — вёрстку длинного списка есть на чём смотреть', async () => {
     const wrapper = await mountSuspended(AppPage, PREVIEW)
     const text = wrapper.text()
-    expect(text).toContain('Операции')
+    expect(wrapper.find('[data-testid="operations-heading"]').text()).toBe('Операции')
     // Счётчики сегментов считают демо-набор: он существует ради вёрстки (скриншоты, визуальные тесты).
-    expect(text).toMatch(/Все(?!0)\d+/)
+    expect(text).toMatch(/Все (?!0)\d+/)
   })
 
   it('БЕЗ `?preview=1` список пуст — в портале демо-платежей быть не должно', async () => {
@@ -99,17 +99,19 @@ describe('app: список по макету v2 (#805)', () => {
     expect(row.exists()).toBe(true)
     expect(row.text()).toContain('Альфа-Банк · …0001')
     expect(row.text()).toContain('Приорбанк · …0002')
-    const before = w.find('[data-testid="page-caption"]').text()
     const prior = row.findAll('button').find(b => b.text().includes('Приорбанк'))!
     await prior.trigger('click')
-    const after = w.find('[data-testid="page-caption"]').text()
-    expect(after).not.toBe(before)
-    expect(after).toMatch(/^1–\d+ из \d+$/)
+    // На втором счёте превью — каждая третья операция набора (26 → 8); остальные ушли.
+    expect(w.find('[data-testid="page-caption"]').text()).toBe('1–8 из 8')
+    expect(w.text()).toContain('Подоходный налог с заработной платы за май')
+    expect(w.text()).not.toContain('Взносы на государственное социальное страхование')
   })
 
   it('валюта в шапке колонки — при единой валюте, и тогда её нет в строках', async () => {
     const w = await mountSuspended(AppPage, PREVIEW)
     expect(w.find('[data-testid="amount-header"]').text()).toBe('Сумма, BYN')
+    // Код валюты в строках не повторяется.
+    expect(w.text()).not.toMatch(/\d,\d{2} BYN/)
     expect(w.text()).toContain('Контрагент и назначение')
   })
 

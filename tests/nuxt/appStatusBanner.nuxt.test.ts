@@ -124,8 +124,7 @@ describe('статус импорта на /app', () => {
   it('промо-карточки на рабочем экране нет, ссылка «Нужна доработка?» — в подвале', async () => {
     mockSetup({ connectedAccounts: 1 })
     const w = await mountApp()
-    // Фраза осталась ровно одна — подписью ссылки в подвале (#805), промо-карточки с ней нет.
-    expect(w.text().split('Нужна доработка под ваш процесс').length - 1).toBe(1)
+    expect(w.find('[data-testid="custom-dev-card"]').exists()).toBe(false)
     expect(w.find('[data-testid="footer-dev-link"]').exists()).toBe(true)
   })
 

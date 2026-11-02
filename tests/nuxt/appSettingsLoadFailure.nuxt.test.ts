@@ -37,16 +37,31 @@ vi.mock('~/composables/useB24', async () => {
   return { useB24: () => makeMockB24({ isInit: () => true, sliderMode: true }) }
 })
 
-async function mountApp() {
+/** Роль и «нечего подключать» — для пустого старта (#805): админу там вердикт строкой про чат. */
+function mockRole(isAdmin: boolean) {
+  vi.doMock('~/composables/useIsAdmin', () => ({
+    useIsAdmin: () => ({ inPortal: ref(true), isAdmin: ref(isAdmin), check: () => {} })
+  }))
+  vi.doMock('~/composables/useSetupStatus', () => ({
+    useSetupStatus: () => ({
+      status: ref({ connectedAccounts: 0, pendingAccounts: 0, pollEnabled: true, pollIntervalMin: 5, autoEraseDays: 5, lastRunMs: null }),
+      inFrame: ref(true), loading: ref(false), loaded: ref(true), error: ref(''), load: async () => {}
+    })
+  }))
+}
+
+async function mountApp(route = '/app') {
   mockSettings()
   const AppPage = (await import('~/pages/app.vue')).default
-  const wrapper = await mountSuspended(AppPage, { route: '/app' })
+  const wrapper = await mountSuspended(AppPage, { route })
   await flushPromises()
   return wrapper
 }
 
 afterEach(() => {
   vi.doUnmock('~/composables/useChatSettings')
+  vi.doUnmock('~/composables/useIsAdmin')
+  vi.doUnmock('~/composables/useSetupStatus')
   vi.resetModules()
   state.loadFailed = true
 })
@@ -57,6 +72,13 @@ describe('/app: настройки прочитать не удалось (#705)
     expect(wrapper.find('[data-testid="settings-load-failed"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('Приложение не настроено')
     expect(wrapper.text()).not.toContain('Администратор портала завершает настройку')
+    expect(wrapper.text()).not.toContain('Не выбран чат уведомлений')
+  })
+
+  it('провал чтения на пустом старте админа — строки про чат нет (#805)', async () => {
+    mockRole(true)
+    const wrapper = await mountApp('/app?preview=1&empty=1')
+    expect(wrapper.find('[data-testid="empty-chat-warning"]').exists()).toBe(false)
   })
 
   it('ГАРД: рабочий экран не прячется', async () => {
@@ -68,13 +90,20 @@ describe('/app: настройки прочитать не удалось (#705)
     expect(wrapper.text()).toMatch(/Контрагент и назначение|Операций пока нет/)
   })
 
-  it('прочитанные настройки ненастроенного портала по-прежнему дают вердикт', async () => {
-    // Иначе починка проглотила бы настоящий случай «чат не выбран».
+  // Прочитанные настройки ненастроенного портала по-прежнему дают вердикт — по роли (#805), ниже.
+  it('админ на пустом старте: вердикт — строка «Не выбран чат уведомлений», баннера нет (#805)', async () => {
     state.loadFailed = false
-    const wrapper = await mountApp()
-    expect(wrapper.find('[data-testid="settings-load-failed"]').exists()).toBe(false)
-    // Админу на пустом старте вердикт — строка «Не выбран чат уведомлений» над карточкой (#805),
-    // иначе — баннер «Приложение не настроено».
-    expect(wrapper.text()).toMatch(/Приложение не настроено|Не выбран чат уведомлений/)
+    mockRole(true)
+    const wrapper = await mountApp('/app?preview=1&empty=1')
+    expect(wrapper.find('[data-testid="empty-chat-warning"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Приложение не настроено')
+  })
+
+  it('не-админ: баннер «Приложение ещё настраивается», строки про чат нет', async () => {
+    state.loadFailed = false
+    mockRole(false)
+    const wrapper = await mountApp('/app?preview=1&empty=1')
+    expect(wrapper.text()).toContain('Приложение ещё настраивается')
+    expect(wrapper.find('[data-testid="empty-chat-warning"]').exists()).toBe(false)
   })
 })

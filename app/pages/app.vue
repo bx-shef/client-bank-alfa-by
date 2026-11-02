@@ -612,7 +612,10 @@ const items = computed<ShownOperation[]>(() => (previewMode.value ? (previewEmpt
 const accountOptions = computed(() => accountFilterOptions(items.value))
 const accountFilter = ref('')
 watch(accountOptions, (opts) => {
-  if (accountFilter.value && !opts.some(o => o.value === accountFilter.value)) accountFilter.value = ''
+  if (accountFilter.value && !opts.some(o => o.value === accountFilter.value)) {
+    accountFilter.value = ''
+    page.value = 1
+  }
 })
 function setAccount(a: string): void {
   accountFilter.value = a
@@ -745,7 +748,7 @@ const showSetupBanner = computed(() =>
   && !settingsFailed.value && !configured.value
   // Пустой старт админа (#805) сам говорит «Не выбран чат уведомлений» строкой над карточкой —
   // большой баннер «Приложение не настроено» спрятал бы оба его действия.
-  && !(isAdmin.value && showEmptyStart.value))
+  && !(canOpenSettings.value && showEmptyStart.value))
 
 // Карточка статуса и пустой старт (#795).
 // ⚠ Пустой старт — только когда ТОЧНО нечего показывать: прогонов не было, операций нет и
@@ -1131,7 +1134,10 @@ watch(() => items.value.length, async () => {
           <B24Card v-if="!showEmptyStart">
             <template #header>
               <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <h2 class="font-semibold">
+                <h2
+                  class="font-semibold"
+                  data-testid="operations-heading"
+                >
                   Операции
                 </h2>
                 <!-- ⚠ Подпись периода — не украшение: без неё список и сводка над ним не отвечают
@@ -1146,14 +1152,14 @@ watch(() => items.value.length, async () => {
               <SegmentedControl
                 :options="OPERATION_PERIOD_PRESETS"
                 :model-value="period"
-                aria-label="Период показа операций"
-                @select="setPeriod"
+                group-label="Период показа операций"
+                @select="(v: string) => setPeriod(v as OperationPeriodPreset)"
               />
               <SegmentedControl
                 :options="chips"
                 :model-value="filter"
-                aria-label="Направление операций"
-                @select="setFilter"
+                group-label="Направление операций"
+                @select="(v: string) => setFilter(v as Filter)"
               />
             </div>
             <!-- Реквизит (#805): только когда в загруженном списке больше одного нашего счёта. -->
@@ -1166,7 +1172,7 @@ watch(() => items.value.length, async () => {
               <SegmentedControl
                 :options="[{ value: '', label: 'Все' }, ...accountOptions.map(o => ({ value: o.value, label: o.label }))]"
                 :model-value="accountFilter"
-                aria-label="Наш счёт"
+                group-label="Наш счёт"
                 class="min-w-0"
                 @select="setAccount"
               />
