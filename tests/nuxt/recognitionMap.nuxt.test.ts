@@ -87,10 +87,25 @@ describe('RecognitionMap: маски таблицей (#798)', () => {
     const wrapper = await mountSuspended(RecognitionMap, { props: { modelValue: model({ matrices: [{ mask: 'СЧ-d+', kind: 'invoice-number' }] }) } })
     const table = wrapper.find('[data-testid="matrix-table"]')
     expect(table.exists()).toBe(true)
-    expect(table.find('caption').text()).toContain('Маски распознавания')
+    expect(table.find('caption').text()).toContain('Маски номеров')
     expect(table.findAll('[data-testid="matrix-row"]')).toHaveLength(1)
     const kind = table.find('[data-testid="matrix-kind"]').text()
     expect(kind).toContain(IDENTIFIER_KIND_LABELS['invoice-number'])
     expect(kind).not.toContain('invoice-number')
+  })
+})
+
+describe('RecognitionMap: колонка «поле» и «Дополнительно» (#811)', () => {
+  it('маска, которой не хватает поля, раскрывает «Дополнительно» и подсвечивает «не задано»', async () => {
+    const recognition = model({ matrices: [{ mask: 'Д-d+', kind: 'deal-field' }] })
+    const w = await mountSuspended(RecognitionMap, { props: { modelValue: recognition } })
+    expect(w.find('[data-testid="matrix-field"]').text()).toBe('не задано')
+    expect(w.find('[data-testid="recognition-advanced"]').attributes('open')).toBeDefined()
+  })
+  it('без нужды в полях «Дополнительно» свёрнуто, а поле — значением', async () => {
+    const recognition = model({ matrices: [{ mask: 'Д-d+', kind: 'deal-field' }], configFields: { 'deal-field': 'UF_CRM_NUM' } })
+    const w = await mountSuspended(RecognitionMap, { props: { modelValue: recognition } })
+    expect(w.find('[data-testid="matrix-field"]').text()).toBe('UF_CRM_NUM')
+    expect(w.find('[data-testid="recognition-advanced"]').attributes('open')).toBeUndefined()
   })
 })

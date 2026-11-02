@@ -90,3 +90,37 @@ export function missingPresets(existing: readonly MatchMatrix[]): MatchMatrix[] 
 export function blankMatrix(): MatchMatrix {
   return { mask: '', kind: 'invoice-number' }
 }
+
+/**
+ * Какие ключи «Настроенных полей» нужны виду номера (#811, колонка «поле» в таблице масок).
+ * Исчерпывающе по `IdentifierKind`: новый вид не соберётся, пока не решено, нужно ли ему поле.
+ * Источник смысла — `IDENTIFIER_ROUTES.needsConfiguredField` и чтение ключей в `intentResolver`.
+ */
+const KIND_CONFIG_KEYS: Record<IdentifierKind, readonly string[]> = {
+  'invoice-number': [],
+  'invoice-id': [],
+  'deal-id': [],
+  'deal-field': ['deal-field'],
+  'order-id': [],
+  'order-number': [],
+  'payment-id': [],
+  'payment-number': [],
+  'smart-id': ['smart-entity'],
+  'smart-field': ['smart-entity', 'smart-field'],
+  'document-number': []
+}
+
+/**
+ * Что показать в колонке «поле» строки маски: `null` — виду поле не нужно; иначе значения
+ * настроенных полей через « · » и признак, что чего-то не хватает (тогда маска не сработает).
+ */
+export function matrixFieldSummary(
+  kind: IdentifierKind,
+  configFields: Readonly<Record<string, string>>
+): { text: string, missing: boolean } | null {
+  const keys = KIND_CONFIG_KEYS[kind] ?? []
+  if (keys.length === 0) return null
+  const values = keys.map(k => (configFields[k] ?? '').trim())
+  const missing = values.some(v => v === '')
+  return { text: missing ? 'не задано' : values.join(' · '), missing }
+}

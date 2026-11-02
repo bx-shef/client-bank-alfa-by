@@ -138,8 +138,7 @@ function reset(): void {
   pending.value = null
   confirming.value = false
   confirmed.value = null
-  // Окно подтверждения относилось к прежнему отбору — закрываем и разоружаем.
-  eraseModal.value = false
+  // Подтверждение относилось к прежнему отбору — разоружаем: введённое слово стираем.
   eraseTyped.value = ''
 }
 
@@ -156,25 +155,21 @@ async function onCount(): Promise<void> {
   const snap = { period: period.value, accounts: [...picked.value], counterparty: [...counterpartyAccounts.value] }
   await count(snap.period, snap.accounts, snap.counterparty)
   if ((pending.value?.count ?? 0) > 0) {
+    eraseTyped.value = ''
     confirmed.value = snap
     confirming.value = true
   }
 }
 
-// Подтверждение вводом слова (#798): необратимое действие не должно срабатывать одним кликом
-// «по привычке». Кнопка в окне активна ТОЛЬКО на точном слове (без учёта регистра и краевых
+// Подтверждение вводом слова (#798, с #811 — прямо в опасной карточке): необратимое действие не
+// должно срабатывать одним кликом «по привычке». Кнопка активна ТОЛЬКО на точном слове (без учёта регистра и краевых
 // пробелов — их добавляет автодополнение мобильной клавиатуры).
 const ERASE_WORD = 'Удалить'
-const eraseModal = ref(false)
 const eraseTyped = ref('')
 const eraseWordOk = computed(() => eraseTyped.value.trim().toLowerCase() === ERASE_WORD.toLowerCase())
-function openEraseModal(): void {
-  eraseTyped.value = ''
-  eraseModal.value = true
-}
 async function onEraseConfirmed(): Promise<void> {
   if (!eraseWordOk.value || erasing.value) return
-  eraseModal.value = false
+  eraseTyped.value = ''
   await onErase()
 }
 
@@ -379,17 +374,77 @@ async function onErase(): Promise<void> {
           description="Дел под этот период слишком много, чтобы проверить все за раз. Если ждёте совпадений — сузьте период и повторите."
         />
 
+        <!-- Подтверждение ВНУТРИ опасной карточки (#811, макет v2): таблица «Период / Будет
+             удалено / Подтвердите», поле для слова и кнопка с числом. Прежнее всплывающее окно
+             (#798) снято — оно дублировало ту же карточку вторым слоем. ⚠ Защита НЕ ослаблена:
+             (1) таблица появляется только после «Посчитать» с ненулевым числом; (2) кнопка
+             активна только на ТОЧНОМ слове; (3) любое изменение отбора (`reset`) прячет таблицу и
+             стирает введённое слово; (4) стирается СНИМОК посчитанного отбора.
+             ⚠ Считаем и называем ТОЛЬКО дела: элементы смарт-процесса «Платежи» не удаляются, и
+             число на кнопке не имеет права их подразумевать (вопрос владельцу — в #811). -->
         <div
           v-if="confirming && pending && confirmed && confirmed.period"
-          class="space-y-2 rounded-md border border-(--ui-color-design-tinted-alert-stroke) p-3"
+          class="space-y-3"
+          data-testid="erase-confirm"
         >
-          <div class="text-sm font-medium">
-            Под удаление попадёт дел: {{ pending.count }}{{ pending.capped ? ' и более' : '' }}
-          </div>
-          <!-- ⚠ Подпись строится из СНИМКА отбора (`confirmed`), а не из живых полей: иначе правка
-               поля после подсчёта показала бы старое число рядом с новой подписью. -->
-          <p class="text-xs text-(--ui-color-base-3)">
-            {{ periodLabel(confirmed.period) }}, {{ formatScope(confirmed.accounts, confirmed.counterparty) }}.
+          <table class="block w-full text-sm sm:table">
+            <caption class="sr-only">
+              Что будет удалено
+            </caption>
+            <thead class="hidden sm:table-header-group">
+              <tr class="text-left text-xs text-(--tai-text-2)">
+                <th
+                  scope="col"
+                  class="py-2 pe-3 font-medium"
+                >
+                  Период
+                </th>
+                <th
+                  scope="col"
+                  class="py-2 pe-3 font-medium"
+                >
+                  Будет удалено
+                </th>
+                <th
+                  scope="col"
+                  class="py-2 font-medium"
+                >
+                  Подтвердите
+                </th>
+              </tr>
+            </thead>
+            <tbody class="block sm:table-row-group">
+              <tr class="flex flex-col gap-3 border-t border-(--tai-border) py-2 sm:table-row">
+                <td class="sm:py-2 sm:pe-3 sm:align-top">
+                  <span class="block text-xs text-(--tai-text-2) sm:hidden">Период</span>
+                  <!-- Подпись строится из СНИМКА отбора (`confirmed`), а не из живых полей. -->
+                  {{ periodLabel(confirmed.period) }}
+                  <span class="block text-xs text-(--tai-text-2)">
+                    {{ formatScope(confirmed.accounts, confirmed.counterparty) }}
+                  </span>
+                </td>
+                <td class="sm:py-2 sm:pe-3 sm:align-top">
+                  <span class="block text-xs text-(--tai-text-2) sm:hidden">Будет удалено</span>
+                  <strong>Под удаление попадёт дел: {{ pending.count }}{{ pending.capped ? ' и более' : '' }}</strong>
+                  <span class="block text-xs text-(--tai-text-2)">
+                    Только дела. Элементы «Платежи» остаются.
+                  </span>
+                </td>
+                <td class="sm:py-2 sm:align-top">
+                  <B24FormField :label="`Введите «${ERASE_WORD}»`">
+                    <B24Input
+                      v-model="eraseTyped"
+                      autocomplete="off"
+                      class="w-full sm:w-40"
+                      data-testid="erase-confirm-input"
+                      @keydown.enter.prevent="onEraseConfirmed"
+                    />
+                  </B24FormField>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="text-xs text-(--tai-text-2)">
             <template v-if="confirmedIsIntersection">
               Удалятся только дела, совпавшие И с нашим счётом, И со счётом плательщика.
             </template>
@@ -401,67 +456,23 @@ async function onErase(): Promise<void> {
           </p>
           <div class="flex flex-wrap gap-2">
             <B24Button
-              label="Да, стереть"
+              :label="`Удалить ${pending.count} ${pluralRu(pending.count, ['дело', 'дела', 'дел'])}`"
               color="air-primary-alert"
               class="min-h-11 sm:min-h-0"
               :loading="erasing"
-              :disabled="erasing"
-              data-testid="erase-open-confirm"
-              @click="openEraseModal"
+              :disabled="!eraseWordOk || erasing"
+              data-testid="erase-confirm-run"
+              @click="onEraseConfirmed"
             />
             <B24Button
               label="Отмена"
               color="air-tertiary-no-accent"
               class="min-h-11 sm:min-h-0"
+              data-testid="erase-confirm-cancel"
               @click="reset"
             />
           </div>
         </div>
-
-        <!-- Окно подтверждения вводом слова (#798). Фокус в окне держит и возвращает на кнопку сам
-             `B24Modal`. -->
-        <B24Modal
-          v-model:open="eraseModal"
-          title="Удалить дела без возможности восстановления?"
-          data-testid="erase-modal"
-        >
-          <template #body>
-            <div class="space-y-3 text-sm">
-              <p v-if="pending">
-                Будет удалено дел: <strong>{{ pending.count }}{{ pending.capped ? ' и более' : '' }}</strong>.
-                Восстановить их нельзя.
-              </p>
-              <B24FormField :label="`Введите «${ERASE_WORD}», чтобы подтвердить`">
-                <B24Input
-                  v-model="eraseTyped"
-                  autocomplete="off"
-                  class="w-full"
-                  data-testid="erase-confirm-input"
-                  @keydown.enter.prevent="onEraseConfirmed"
-                />
-              </B24FormField>
-            </div>
-          </template>
-          <template #footer>
-            <div class="flex w-full justify-end gap-2">
-              <B24Button
-                label="Отмена"
-                color="air-tertiary-no-accent"
-                class="min-h-11 sm:min-h-0"
-                data-testid="erase-confirm-cancel"
-                @click="eraseModal = false"
-              />
-              <B24Button
-                label="Удалить навсегда"
-                color="air-primary-alert"
-                class="min-h-11 sm:min-h-0"
-                :disabled="!eraseWordOk || erasing"
-                data-testid="erase-confirm-run"
-                @click="onEraseConfirmed"
-              />
-            </div>
-          </template>
-        </B24Modal>
 
         <B24Alert
           v-if="result"
