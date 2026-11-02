@@ -16,9 +16,9 @@ describe('app statement page', () => {
   it('под `?preview=1` показывает демо-набор — вёрстку длинного списка есть на чём смотреть', async () => {
     const wrapper = await mountSuspended(AppPage, PREVIEW)
     const text = wrapper.text()
-    expect(text).toContain('Последние операции')
-    // Счётчики чипов считают демо-набор: он существует ради вёрстки (скриншоты, визуальные тесты).
-    expect(text).toMatch(/Все \((?!0\))\d+\)/)
+    expect(wrapper.find('[data-testid="operations-heading"]').text()).toBe('Операции')
+    // Счётчики сегментов считают демо-набор: он существует ради вёрстки (скриншоты, визуальные тесты).
+    expect(text).toMatch(/Все (?!0)\d+/)
   })
 
   it('БЕЗ `?preview=1` список пуст — в портале демо-платежей быть не должно', async () => {
@@ -88,5 +88,43 @@ describe('app: период показа (#42)', () => {
   it('сводка над списком тоже названа периодом', async () => {
     const wrapper = await mountSuspended(AppPage, PREVIEW)
     expect(wrapper.text()).toContain('Сводка по операциям с 26 мая 2026 по 24 июня 2026')
+  })
+})
+
+// ── Остаток макета /app (#805) ──────────────────────────────────────────────────────────────────
+describe('app: список по макету v2 (#805)', () => {
+  it('фильтр «Реквизит» из счетов загруженного списка отбирает строки и сбрасывает страницу', async () => {
+    const w = await mountSuspended(AppPage, PREVIEW)
+    const row = w.find('[data-testid="account-filter"]')
+    expect(row.exists()).toBe(true)
+    expect(row.text()).toContain('Альфа-Банк · …0001')
+    expect(row.text()).toContain('Приорбанк · …0002')
+    const prior = row.findAll('button').find(b => b.text().includes('Приорбанк'))!
+    await prior.trigger('click')
+    // На втором счёте превью — каждая третья операция набора (26 → 8); остальные ушли.
+    expect(w.find('[data-testid="page-caption"]').text()).toBe('1–8 из 8')
+    expect(w.text()).toContain('Подоходный налог с заработной платы за май')
+    expect(w.text()).not.toContain('Взносы на государственное социальное страхование')
+  })
+
+  it('валюта в шапке колонки — при единой валюте, и тогда её нет в строках', async () => {
+    const w = await mountSuspended(AppPage, PREVIEW)
+    expect(w.find('[data-testid="amount-header"]').text()).toBe('Сумма, BYN')
+    // Код валюты в строках не повторяется.
+    expect(w.text()).not.toMatch(/\d,\d{2} BYN/)
+    expect(w.text()).toContain('Контрагент и назначение')
+  })
+
+  it('подвал по макету: имя приложения и «Справка», ссылка на сборку на месте', async () => {
+    const w = await mountSuspended(AppPage, PREVIEW)
+    expect(w.find('[data-testid="footer-app-name"]').text()).toContain('приложение для Битрикс24')
+    expect(w.find('[data-testid="footer-help"]').exists()).toBe(true)
+    expect(w.find('[data-testid="build-sha"]').exists()).toBe(true)
+  })
+
+  it('пустой старт вне портала: строка «Не выбран чат уведомлений» с кнопкой', async () => {
+    const w = await mountSuspended(AppPage, { route: '/app?preview=1&empty=1' })
+    expect(w.find('[data-testid="empty-start"]').exists()).toBe(true)
+    expect(w.find('[data-testid="empty-chat-warning"]').text()).toContain('Выбрать чат')
   })
 })

@@ -29,6 +29,7 @@ const SITE_URL = 'https://offer.bx-shef.by/'
 
 <template>
   <B24Card
+    data-testid="custom-dev-card"
     variant="filled-copilot"
     :b24ui="{
       root: 'relative overflow-hidden edge-dark rounded-2xl bg-[radial-gradient(110.42%_110.42%_at_-10.42%_31.25%,var(--ui-color-copilot-bg-content-3)_0%,var(--ui-color-copilot-bg-content-2)_58.65%,var(--ui-color-copilot-bg-content-1)_100%)]',

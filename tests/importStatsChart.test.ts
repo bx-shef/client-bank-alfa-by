@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BAR_GRID_LEFT, buildBarOption, type ChartColors } from '~/utils/importStatsChart'
+import { BAR_GRID_LEFT, buildBarOption, compactAxisLabel, type ChartColors } from '~/utils/importStatsChart'
 import type { DayBucket } from '~/utils/importStats'
 
 // Косметика графика (#419). Проверяем ровно то, что ломается незаметно и не видно на скриншоте
@@ -49,8 +49,8 @@ describe('buildBarOption', () => {
     expect(o.tooltip.valueFormatter(-980.5)).toBe('980.50')
     // На оси знак обязателен: без него шкала выглядит как «2000 / 0 / 2000» — два одинаковых
     // деления по разные стороны нуля, и понять, где расход, невозможно.
-    expect(o.yAxis.axisLabel.formatter(-980.5)).toBe('-980.50')
-    expect(o.yAxis.axisLabel.formatter(1200)).toBe('1200.00')
+    expect(o.yAxis.axisLabel.formatter(-980.5)).toBe('−980,5')
+    expect(o.yAxis.axisLabel.formatter(1200)).toBe('+1,2 тыс.')
   })
 
   it('нулевая линия нарисована явно — по ней и читается «выше приход, ниже расход»', () => {
@@ -109,5 +109,20 @@ describe('buildBarOption', () => {
     const o = option({ buckets: [] })
     expect(o.xAxis.data).toEqual([])
     expect(o.series.every(s => s.data.length === 0)).toBe(true)
+  })
+})
+
+describe('compactAxisLabel (#805)', () => {
+  it('сжимает тысячи и миллионы, сохраняя знак', () => {
+    expect(compactAxisLabel(0)).toBe('0')
+    expect(compactAxisLabel(40000)).toBe('+40 тыс.')
+    expect(compactAxisLabel(-20000)).toBe('−20 тыс.')
+    expect(compactAxisLabel(1_500_000)).toBe('+1,5 млн')
+    expect(compactAxisLabel(20)).toBe('+20')
+    expect(compactAxisLabel(Number.NaN)).toBe('0')
+  })
+  it('подсказка остаётся полной суммой', () => {
+    const o = buildBarOption({ buckets: [], colors: { income: '', expense: '', axis: '', split: '', label: '' }, animate: false, money: (n: number) => n.toFixed(2) })
+    expect(o.tooltip.valueFormatter(-40000)).toBe('40000.00')
   })
 })

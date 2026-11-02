@@ -30,6 +30,7 @@ function element(over: Record<string, unknown> = {}): Record<string, unknown> {
     [uf(PAYMENT_SP_FIELDS.counterpartyUnp.postfix)]: '191',
     [uf(PAYMENT_SP_FIELDS.purpose.postfix)]: 'оплата по счёту',
     [uf(PAYMENT_SP_FIELDS.ownAccount.postfix)]: 'BY01ALFA',
+    [uf(PAYMENT_SP_FIELDS.bank.postfix)]: 'Альфа-Банк',
     [uf(PAYMENT_SP_FIELDS.marker.postfix)]: 'BY01ALFA|D42',
     ...over
   }
@@ -47,6 +48,7 @@ describe('paymentElementToStatementItem', () => {
       currency: 'BYN',
       purpose: 'оплата по счёту',
       acceptDate: '2026-08-21',
+      ownBank: 'Альфа-Банк',
       counterparty: { name: 'ООО Ромашка', unp: '191', account: 'BY99PAYER0001' }
     })
   })

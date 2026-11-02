@@ -13,10 +13,11 @@ import { APP_SLIDER_WIDTH, helpSliderPlace } from '~/config/b24'
 // во ВЛОЖЕННОМ слайдере (справку зовут из уже открытого). Без него кнопка молча ничего не делала бы
 // — ровно тот отказ, который снаружи неотличим от поломки.
 const props = withDefaults(defineProps<{
-  /** Якорь раздела справки (`FaqEntry.id`). */
-  anchor: string
+  /** Якорь раздела справки (`FaqEntry.id`). Пусто — справка с начала (ссылка «Справка» в подвале
+   *  /app, #805): неизвестный якорь `sliderRouteForPlace` и так ведёт на `/help`. */
+  anchor?: string
   label?: string
-}>(), { label: 'Что это значит?' })
+}>(), { anchor: '', label: 'Что это значит?' })
 
 const { openAppSlider } = useB24()
 
@@ -25,7 +26,7 @@ async function open(): Promise<void> {
     width: APP_SLIDER_WIDTH,
     title: 'Справка'
   })
-  if (!opened) await navigateTo({ path: '/help', hash: `#${props.anchor}` })
+  if (!opened) await navigateTo(props.anchor ? { path: '/help', hash: `#${props.anchor}` } : '/help')
 }
 </script>
 

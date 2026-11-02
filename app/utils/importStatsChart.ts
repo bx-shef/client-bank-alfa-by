@@ -30,6 +30,28 @@ export interface BarOptionInput {
  *  доля ширины. Налезание подписей чинил не отступ, а отказ от `axisLabel.inside`. */
 export const BAR_GRID_LEFT = 8
 
+function trimNum(n: number): string {
+  // Один знак после запятой, и тот — только если он не ноль: «1,5 млн», но «40 тыс.».
+  const r = Math.round(n * 10) / 10
+  return Number.isInteger(r) ? String(r) : String(r).replace('.', ',')
+}
+
+/**
+ * Компактная подпись оси значений (#805): «+40 тыс.», «−20 тыс.», «0», «+1,5 млн».
+ * ⚠ Знак обязателен: без него шкала читается как «20 / 0 / 20» — два одинаковых деления по разные
+ * стороны от нуля, и где расход, не понять. Минус — типографский «−», плюс — явный.
+ * ⚠ Только ОСЬ: подсказка по-прежнему показывает полную сумму (`money`), деления это ориентир, а не
+ * число, которое переписывают в отчёт.
+ */
+export function compactAxisLabel(v: number): string {
+  if (!Number.isFinite(v) || v === 0) return '0'
+  const sign = v > 0 ? '+' : '−'
+  const a = Math.abs(v)
+  if (a >= 1_000_000) return `${sign}${trimNum(a / 1_000_000)} млн`
+  if (a >= 1000) return `${sign}${trimNum(a / 1000)} тыс.`
+  return `${sign}${trimNum(a)}`
+}
+
 /**
  * Опции ECharts для столбчатого графика.
  *
@@ -43,9 +65,6 @@ export function buildBarOption(input: BarOptionInput) {
   /** Для ПОДСКАЗКИ: ряд уже подписан «Расходы», и знак там дал бы «−980» при названии «Расходы» —
    *  двойное отрицание. На ОСИ так делать нельзя (см. ниже). */
   const abs = (v: number) => money(Math.abs(v))
-  /** Для ОСИ: знак обязателен. Без него шкала выглядит как «2000 / 0 / 2000» — два одинаковых
-   *  деления по разные стороны от нуля, и понять, где расход, невозможно. */
-  const signed = (v: number) => money(v)
 
   return {
     animation: animate,
@@ -65,7 +84,7 @@ export function buildBarOption(input: BarOptionInput) {
     yAxis: {
       type: 'value' as const,
       // Без `inside: true` — подписи слева от графика, а не поверх столбцов.
-      axisLabel: { color: c.axis, formatter: signed },
+      axisLabel: { color: c.axis, formatter: compactAxisLabel },
       splitLine: { lineStyle: { color: c.split } }
     },
     series: [

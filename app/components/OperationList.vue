@@ -22,6 +22,9 @@ const props = defineProps<{
    *  «не работает». Вызывающий, у которого есть период, обязан сказать про период. */
   emptyTitle?: string
   emptyHint?: string
+  /** Валюта уже названа в шапке колонки («Сумма, BYN», #805) — в строках её не повторяем.
+   *  Вызывающий обязан ставить флаг ТОЛЬКО когда валюта у всех строк одна. */
+  currencyInHeader?: boolean
 }>()
 
 const money = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -89,7 +92,7 @@ function toRow(item: ShownOperation) {
     // `tinted-*-content` на светлом фоне плитки даёт 2.44:1 при пороге 3:1 для иконки-носителя.
       ? 'bg-(--ui-color-design-tinted-success-bg) text-(--ui-color-green-95) dark:text-(--ui-color-accent-main-success)'
       : 'bg-(--ui-color-design-tinted-alert-bg) text-(--ui-color-red-80) dark:text-(--ui-color-red-50)',
-    amount: `${credit ? '+' : '−'}${money.format(item.amount)} ${item.currency}`,
+    amount: `${credit ? '+' : '−'}${money.format(item.amount)}${props.currencyInHeader ? '' : ` ${item.currency}`}`,
     // ⚠ Имя контрагента есть НЕ ВО ВСЕХ форматах: у звёздочного (#700) его нет вовсе, и без
     // фолбэка главная строка операции была бы пустой у КАЖДОГО платежа такой выписки — экран
     // читался бы как «приложение не дотянуло данные». Падаем на счёт (по нему приложение и ищет

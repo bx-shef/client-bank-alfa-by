@@ -124,7 +124,7 @@ describe('статус импорта на /app', () => {
   it('промо-карточки на рабочем экране нет, ссылка «Нужна доработка?» — в подвале', async () => {
     mockSetup({ connectedAccounts: 1 })
     const w = await mountApp()
-    expect(w.text()).not.toContain('Нужна доработка под ваш процесс')
+    expect(w.find('[data-testid="custom-dev-card"]').exists()).toBe(false)
     expect(w.find('[data-testid="footer-dev-link"]').exists()).toBe(true)
   })
 
