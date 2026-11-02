@@ -502,7 +502,7 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
 - `app/components/StatementUpload.vue` + `app/pages/import.vue` (роут `/import`, layout `portal`,
   в `nitro.prerender.routes`) — **UI ручной загрузки выписки (P4, слайс 1)**: drag-drop/`<input>`
   мульти-файл, парсинг **в браузере** (детерминированный, без backend/AI) через `importUpload` →
-  статус по каждому файлу (разобрано N / ошибка) + объединённый предпросмотр через `OperationList`.
+  статус по каждому файлу (разобрано N / ошибка) + объединённый предпросмотр таблицей `ImportPreviewTable` (#807).
   Ссылка «Загрузить выписку» — в шапке `/app`. **Слайс 2 (запись в CRM) — сделан:** кнопка «Записать в
   CRM» шлёт **сам файл** на `POST /api/import` (`useImport`, фрейм-токен) → очередь `file-parse`→`crm-sync`;
   сервер — единственный авторитет разбора (парсит в воркере), браузерный разбор = только предпросмотр.
@@ -517,6 +517,7 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
   операции, уходит файл целиком). Шаг «Запись» загорается только на успешной отправке; ошибку
   разбора называет строка файла (общего алерта нет). Тесты — `tests/nuxt/statementUpload.nuxt.test.ts`
   (текущий шаг, счёт чипов и строк списка, полный итог на кнопке при фильтре).
+  **#807:** ✕ у файла убирает его из выборки (`removeFile`, результаты и файлы удаляются индекс-в-индекс); плитки итогов по валютам вместо `ImportStatsChart`; предпросмотр — `ImportPreviewTable` (колонка «Наш счёт», 20 на страницу, на узком экране карточкой); в итоге неопознанных называет `summaryMessage` (только ЧИСЛО): списка плательщиков и ссылок на дела нет, `import_batch` по `PRIVACY.md` хранит лишь счётчики.
 - **Вторичные экраны открываются НАСТОЯЩИМ слайдером портала** (`slider.openSliderAppPage({ place })`,
   паттерн официального `b24-ai-starter`, вживую отработан в соседнем `ai-price-import`): шестерёнка на
   `/app` открывает `/settings`, кнопка «Загрузить выписку» — `/import`. Портал переоткрывает
@@ -731,7 +732,7 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
   `decodeAndParse` — windows-1251 декод → `normalizeManualStatement`, `processUploadBatch` — усечение
   по `MAX_UPLOAD_FILES` + изоляция разбора каждого файла + `defer`-yield, `dedupItems` по `account|docId`).
   Компонент: дропзона, список результатов по файлам (успех — бейдж «разобрано: N», ошибка — переносимый
-  текст), сводка, предпросмотр `OperationList`, `role=status aria-live`, кнопка **«Записать в CRM»**
+  текст), сводка, предпросмотр `ImportPreviewTable`, `role=status aria-live`, кнопка **«Записать в CRM»**
   (`useImport` → `POST /api/import`, слайс 2 выше). Тесты — `tests/importUpload.test.ts` (реальные
   фикстуры) + `tests/nuxt/statementUpload.nuxt.test.ts` (рендер/проводка).
 - `app/pages/help.vue` + чистый `app/utils/faq.ts` — **справка приложения (#576 п.1–2)**. Один
@@ -1367,9 +1368,8 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
     Legend+Canvas, client-only, как `QueueMonitor`); оси/пончик перекрашиваются под light/dark по классу `.dark`;
     `prefers-reduced-motion` глушит count-up и анимацию ECharts. Приход/расход **всегда подписаны** (↑/↓ + текст) —
     зелёный/красный в CVD-floor-band, легально только с этой вторичной кодировкой (dataviz). Селектор валют при
-    мультивалютности. Переиспользуемый (пропс `items: StatementItem[]`): встроен и в `StatementUpload.vue`
-    (ручной импорт `/import`, над предпросмотром), и на `/app` (in-portal, над «Последними операциями») — оба пути
-    #62. Визуально проверен (свет/тёмная).
+    мультивалютности. Переиспользуемый (пропс `items: StatementItem[]`): стоит на `/app` (in-portal, над «Последними
+    операциями»); с `/import` снят в #807 — там плитки итогов. Визуально проверен (свет/тёмная).
   - `app/types/b24Events.ts` + `app/utils/b24Events.ts` — события Б24 (`ONAPPINSTALL`/
     `ONAPPUNINSTALL`): разбор wire-формата (`parseBracketForm`, PHP-скобки), вердикт
     подлинности `application_token` (`appTokenVerdict`, fail-closed, constant-time),

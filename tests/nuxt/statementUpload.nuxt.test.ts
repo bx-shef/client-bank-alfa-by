@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import StatementUpload from '~/components/StatementUpload.vue'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import OperationList from '~/components/OperationList.vue'
+import ImportPreviewTable from '~/components/ImportPreviewTable.vue'
 import { decodeAndParse } from '~/utils/importUpload'
 import { splitByDirection } from '~/utils/statement'
 
@@ -163,7 +163,7 @@ describe('StatementUpload', () => {
     const chip = (label: string) => wrapper.findAll('button').find(b => b.text().startsWith(label))!
     expect(chip('Приходы').text()).toBe(`Приходы (${credits.length})`)
     expect(chip('Расходы').text()).toBe(`Расходы (${debits.length})`)
-    const rows = () => (wrapper.findComponent(OperationList).props('items') as unknown[]).length
+    const rows = () => (wrapper.findComponent(ImportPreviewTable).props('items') as unknown[]).length
 
     await chip('Приходы').trigger('click')
     expect(rows()).toBe(credits.length)
@@ -186,5 +186,67 @@ describe('StatementUpload', () => {
     sessionStorage.removeItem('cba.import.batches')
     const wrapper = await mountSuspended(StatementUpload)
     expect(wrapper.findAllComponents({ name: 'FeedbackWidget' })).toHaveLength(0)
+  })
+
+  it('плитки итогов вместо графика, ✕ убирает файл из выборки (#807)', async () => {
+    const bytes = readFileSync(fixture('paritet/settlement-rub.txt'))
+    const wrapper = await mountSuspended(StatementUpload)
+    await drop(wrapper, 'paritet.txt', bytes)
+    expect(wrapper.find('[data-testid="import-tiles"]').exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'ImportStatsChart' }).exists(), 'график живёт на /app').toBe(false)
+    const rowCount = wrapper.findAll('[data-testid="preview-row"]').length
+    expect(rowCount).toBeGreaterThan(0)
+    expect(rowCount).toBeLessThanOrEqual(20)
+    await wrapper.find('[data-testid="remove-file"]').trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="file-list"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="write-crm"]').exists()).toBe(false)
+  })
+
+  it('✕ во втором файле: в CRM уходит только оставшийся; ✕ гаснет на отправке и после успеха (#807)', async () => {
+    const wrapper = await mountSuspended(StatementUpload)
+    const files = [
+      new File([new Uint8Array(readFileSync(fixture('paritet/settlement-rub.txt')))], 'a.txt', { type: 'text/plain' }),
+      new File([new Uint8Array(readFileSync(fixture('client-bank/demo-type4-alfa.txt')))], 'b.txt', { type: 'text/plain' })
+    ]
+    await wrapper.find('[data-testid="dropzone"]').trigger('drop', { dataTransfer: { files } })
+    for (let i = 0; i < 8; i++) await new Promise(r => setTimeout(r))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('[data-testid="remove-file"]')).toHaveLength(2)
+    await wrapper.findAll('[data-testid="remove-file"]')[0]!.trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="file-list"]').text()).toContain('b.txt')
+    expect(wrapper.find('[data-testid="file-list"]').text()).not.toContain('a.txt')
+
+    let release!: () => void
+    submitFiles.mockImplementationOnce(() => new Promise((res) => {
+      release = () => res({ ok: true, message: 'ok', batchIds: [] })
+    }))
+    submitFiles.mockClear()
+    await wrapper.find('[data-testid="write-crm"]').trigger('click')
+    await wrapper.vm.$nextTick()
+    const sent = (submitFiles.mock.calls[0] as unknown as [File[]])[0]
+    expect(sent.map(f => f.name)).toEqual(['b.txt'])
+    expect(wrapper.find('[data-testid="remove-file"]').attributes('disabled'), 'на отправке').toBeDefined()
+    release()
+    for (let i = 0; i < 3; i++) await new Promise(r => setTimeout(r))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="remove-file"]').attributes('disabled'), 'после успеха').toBeDefined()
+  })
+
+  it('пагинация предпросмотра: >20 строк — вторая страница, фильтр сбрасывает на первую (#807)', async () => {
+    const items = Array.from({ length: 25 }, (_, n) => ({
+      account: 'BY00TEST', docId: String(n), direction: n % 2 ? 'debit' : 'credit', amount: n + 1,
+      currency: 'BYN', purpose: `p${n}`, counterparty: { name: `C${n}`, account: '' }, acceptDate: '2026-01-01'
+    }))
+    const wrapper = await mountSuspended(ImportPreviewTable, { props: { items } as never })
+    expect(wrapper.findAll('[data-testid="preview-row"]')).toHaveLength(20)
+    expect(wrapper.find('[data-testid="preview-range"]').text()).toBe('1–20 из 25')
+    const next = wrapper.findAll('button').find(b => b.text() === '2')!
+    await next.trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('[data-testid="preview-row"]')).toHaveLength(5)
+    await wrapper.setProps({ items: items.slice(0, 22) } as never)
+    expect(wrapper.find('[data-testid="preview-range"]').text()).toBe('1–20 из 22')
   })
 })

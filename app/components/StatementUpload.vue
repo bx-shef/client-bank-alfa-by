@@ -24,6 +24,7 @@ import { useLocalMode } from '~/composables/useLocalMode'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { pluralRu } from '~/utils/importStatus'
 import { batchStateLabel, summaryMessage } from '~/utils/importBatchView'
+import { computeImportStats } from '~/utils/importStats'
 
 // Локальный режим форка (#39): скрывает попап «оцените приложение» (наш листинг Маркета).
 const localMode = useLocalMode()
@@ -46,6 +47,9 @@ const ratingTrigger = ref(false)
 // widget so an employee can attach the statement to a 👎 issue for reproduction (#198). Recomputed
 // on each batch; empty when nothing parsed. Decode matches the parser (кодировка определяется).
 const feedbackFileName = ref('')
+// Индекс файла, из которого взято вложение к отзыву: при удалении файла переходим к следующему
+// разобранному (#807), а не теряем вложение и не держим текст удалённого.
+const feedbackIndex = ref(-1)
 const feedbackFileText = ref('')
 // Monotonic token so a superseded batch's async decode can't clobber a newer batch's state.
 let procSeq = 0
@@ -90,6 +94,14 @@ const emptyReason = computed(() => {
 })
 const errCount = computed(() => results.value.filter(r => !r.ok).length)
 const totals = computed(() => splitByDirection(allItems.value))
+// Плитки итогов (#807) вместо графика: сумма — ПО ВАЛЮТАМ, а не одна на всё (рубли и доллары не
+// складываются). График остался на /app, где смотрят динамику по дням.
+const money = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const byCurrency = computed(() => computeImportStats(allItems.value).byCurrency)
+const incomeLine = computed(() => byCurrency.value.filter(c => c.incomeCount)
+  .map(c => `${money.format(c.income)} ${c.currency}`).join(' · ') || '0')
+const expenseLine = computed(() => byCurrency.value.filter(c => c.expenseCount)
+  .map(c => `−${money.format(c.expense)} ${c.currency}`).join(' · ') || '0')
 
 // Шаги «Файлы → Проверка → Запись» (#796) — ВЫВОДЯТСЯ из состояния, а не хранятся: второй источник
 // правды о том, где человек, разошёлся бы с тем, что он видит на экране.
@@ -147,7 +159,16 @@ async function processFiles(files: File[]) {
   truncated.value = out.truncated
   // Cache the first OK file's decoded text for the (opt-in) feedback attach (#198). Cap to
   // MAX_FILE_EMBED so only what could ever be embedded travels over the wire (not the full ≤2 МБ).
-  const firstOk = batchFiles.value.find((_, i) => out.results[i]?.ok)
+  await pickFeedbackFile(seq)
+  if (seq !== procSeq) return
+  busy.value = false
+}
+
+/** Вложение к отзыву — первый разобранный файл выборки (декод как у разбора). */
+async function pickFeedbackFile(seq: number) {
+  const idx = results.value.findIndex(r => r.ok)
+  feedbackIndex.value = idx
+  const firstOk = idx >= 0 ? batchFiles.value[idx] : undefined
   if (firstOk) {
     feedbackFileName.value = firstOk.name
     try {
@@ -161,7 +182,6 @@ async function processFiles(files: File[]) {
     feedbackFileName.value = ''
     feedbackFileText.value = ''
   }
-  busy.value = false
 }
 
 async function writeToCrm() {
@@ -182,6 +202,20 @@ function onDrop(e: DragEvent) {
 function onInput(e: Event) {
   processFiles(Array.from((e.target as HTMLInputElement).files ?? []))
 }
+/** Убрать один файл из выборки (#807): результаты и сырые файлы держатся индекс-в-индекс,
+ *  поэтому удаляются вместе; предпросмотр пересчитывается сам (dedupItems по оставшимся). */
+function removeFile(index: number) {
+  // ⚠ Во время разбора, отправки и после успешной записи ✕ недоступен: иначе удалённый файл
+  // молча отменял бы разбор, а после записи снова взводил бы кнопку при отслеживании ДРУГОГО набора.
+  if (busy.value || submitting.value || submitResult.value?.ok) return
+  const seq = ++procSeq
+  results.value = results.value.filter((_, i) => i !== index)
+  batchFiles.value = batchFiles.value.filter((_, i) => i !== index)
+  submitResult.value = null
+  if (!results.value.length) return clearAll()
+  if (index === feedbackIndex.value) void pickFeedbackFile(seq)
+  else if (index < feedbackIndex.value) feedbackIndex.value--
+}
 function clearAll() {
   results.value = []
   batchFiles.value = []
@@ -190,6 +224,7 @@ function clearAll() {
   previewFilter.value = 'all'
   feedbackFileName.value = ''
   feedbackFileText.value = ''
+  feedbackIndex.value = -1
   if (fileInput.value) fileInput.value.value = ''
 }
 </script>
@@ -337,6 +372,16 @@ function clearAll() {
             size="sm"
             class="mt-0.5 shrink-0"
           />
+          <B24Button
+            label="✕"
+            color="air-tertiary-no-accent"
+            size="sm"
+            :aria-label="`Удалить файл ${r.name}`"
+            :disabled="busy || submitting || !!submitResult?.ok"
+            class="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-0 sm:min-w-0"
+            data-testid="remove-file"
+            @click="removeFile(i)"
+          />
         </li>
       </ul>
 
@@ -391,8 +436,45 @@ function clearAll() {
           приходов: {{ totals.credits.length }} · расходов: {{ totals.debits.length }}
         </p>
 
-        <!-- Lively result summary (#62): count-up tiles + ECharts by-day / share charts. -->
-        <ImportStatsChart :items="allItems" />
+        <!-- Плитки итогов (#807). Цвет сумм — text-grade токены (PAGE_GUIDE §9), не заливки. -->
+        <div
+          class="grid gap-3 sm:grid-cols-3"
+          data-testid="import-tiles"
+        >
+          <div class="rounded-xl border border-(--ui-color-base-4) p-4">
+            <p class="text-sm text-(--ui-color-base-3)">
+              Операций к записи
+            </p>
+            <p class="text-2xl font-semibold tabular-nums">
+              {{ allItems.length }}
+            </p>
+            <p class="text-xs text-(--ui-color-base-3)">
+              из {{ okCount }} {{ pluralRu(okCount, ['файла', 'файлов', 'файлов']) }}
+            </p>
+          </div>
+          <div class="rounded-xl border border-(--ui-color-base-4) p-4">
+            <p class="text-sm text-(--ui-color-base-3)">
+              Приходы
+            </p>
+            <p class="break-words text-2xl font-semibold tabular-nums text-(--ui-color-green-95) dark:text-(--ui-color-accent-main-success)">
+              {{ incomeLine }}
+            </p>
+            <p class="text-xs text-(--ui-color-base-3)">
+              {{ totals.credits.length }} шт.
+            </p>
+          </div>
+          <div class="rounded-xl border border-(--ui-color-base-4) p-4">
+            <p class="text-sm text-(--ui-color-base-3)">
+              Расходы
+            </p>
+            <p class="break-words text-2xl font-semibold tabular-nums text-(--ui-color-red-80) dark:text-(--ui-color-red-50)">
+              {{ expenseLine }}
+            </p>
+            <p class="text-xs text-(--ui-color-base-3)">
+              {{ totals.debits.length }} шт.
+            </p>
+          </div>
+        </div>
 
         <B24Card>
           <template #header>
@@ -416,7 +498,7 @@ function clearAll() {
               @click="previewFilter = c.value"
             />
           </div>
-          <OperationList :items="previewItems" />
+          <ImportPreviewTable :items="previewItems" />
         </B24Card>
 
         <!-- Панель записи (#796) прилипает при прокрутке страницы, где это возможно: в портале
@@ -442,6 +524,11 @@ function clearAll() {
             Операции разобраны в браузере; файлы уйдут в портал, запись в CRM пойдёт в фоне.
           </span>
         </div>
+        <!-- Запас под липкой панелью (#807): последнюю строку предпросмотра панель не накрывает. -->
+        <div
+          class="h-4"
+          aria-hidden="true"
+        />
         <div class="flex flex-col gap-3">
           <B24Alert
             v-if="submitResult"
