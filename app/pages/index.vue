@@ -3,17 +3,19 @@ import ArrowRightLIcon from '@bitrix24/b24icons-vue/outline/ArrowRightLIcon'
 import {
   LANDING_TITLE,
   LANDING_META_DESCRIPTION,
-  LANDING_DESCRIPTION,
-  LANDING_HERO_NOTE,
+  LANDING_HERO,
+  LANDING_FLOW,
   LANDING_PAIN_RESULT,
   LANDING_STEPS,
   LANDING_FEATURES,
+  LANDING_SECURITY,
+  LANDING_CASE,
+  LANDING_PRICING,
   LANDING_INTEGRATORS,
   LANDING_DEMO,
   LANDING_BANK_CONNECT,
   LANDING_FORMATS,
-  LANDING_MARKET_URL,
-  LANDING_MARKET_PROMO
+  LANDING_MARKET_URL
 } from '~/utils/landing'
 import { B24_BOOKING_URL } from '~/utils/booking'
 import { useLocalMode } from '~/composables/useLocalMode'
@@ -31,158 +33,146 @@ usePublicPageSeo({
   softwareApplication: true
 })
 
-useCardGlow()
 const { reachGoal } = useMetrikaGoal()
-// Локальный режим форка (#39): скрывает нашу карточку Маркета на лендинге.
+// Локальный режим форка (#39): листинг Маркета — НАШ; на клоне кнопки Маркета скрыты, и главной
+// становится заявка.
 const localMode = useLocalMode()
 
-const steps = LANDING_STEPS
-const features = LANDING_FEATURES
-// Банки и форматы — «tech-строка» под hero (как «Работает с моделями» на Lp).
-const formats = LANDING_FORMATS
-
-// Bank online-connection info cards (demo section). Accent → literal Tailwind class
-// strings (kept literal so the content scanner picks them up); one per BankConnect.
-const bankConnect = LANDING_BANK_CONNECT
-const BANK_ACCENT: Record<'cyan' | 'green', { card: string, pill: string, name: string }> = {
-  cyan: {
-    card: 'border-[rgb(var(--color-accent-primary-ch)/0.35)] bg-gradient-to-br from-[rgb(var(--color-accent-primary-ch)/0.16)] to-transparent',
-    pill: 'text-[rgb(var(--color-accent-primary-ch))] bg-[rgb(var(--color-accent-primary-ch)/0.14)] border border-[rgb(var(--color-accent-primary-ch)/0.35)]',
-    name: 'text-[rgb(var(--color-accent-primary-ch))]'
-  },
-  green: {
-    card: 'border-[rgb(var(--color-accent-success-ch)/0.35)] bg-gradient-to-br from-[rgb(var(--color-accent-success-ch)/0.16)] to-transparent',
-    pill: 'text-[rgb(var(--color-accent-success-ch))] bg-[rgb(var(--color-accent-success-ch)/0.14)] border border-[rgb(var(--color-accent-success-ch)/0.35)]',
-    name: 'text-[rgb(var(--color-accent-success-ch))]'
-  }
-}
+// Вид v2 (#801): общие классы карточек и подписей — одной строкой, чтобы секции не разъехались.
+const CARD = 'rounded-2xl border border-(--tai-border) bg-(--tai-surface) p-6'
+const EYEBROW = 'text-xs font-semibold uppercase tracking-[0.12em] text-(--tai-accent) mb-2'
+const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
 </script>
 
 <template>
   <div>
-    <!-- HERO -->
+    <!-- HERO (вид v2, #801): заголовок с перелив-акцентом, ОДНА главная кнопка — установка из
+         Маркета; демо и заявка — второстепенные. Справа — схема пути платежа (синтетика). -->
     <section
       id="hero"
-      class="hero-fade-in relative overflow-hidden px-[22px] lg:px-8 pt-[80px] sm:pt-[120px] pb-[64px] sm:pb-[96px]"
+      class="hero-fade-in px-[22px] lg:px-8 pt-[56px] sm:pt-[88px] pb-[48px] sm:pb-[72px]"
     >
-      <HeroGraph />
-      <div class="relative z-10 max-w-[1080px] mx-auto">
-        <div class="flex flex-col lg:flex-row lg:items-center gap-10 lg:gap-12">
-          <!-- Фото — первое на мобильном, правая колонка на desktop -->
-          <div class="shrink-0 flex justify-start lg:justify-end order-first lg:order-last">
-            <img
-              src="/igor.jpg"
-              alt="Игорь Шевчик"
-              width="240"
-              height="240"
-              class="size-44 sm:size-52 lg:size-60 rounded-full object-cover border-2 border-[rgb(var(--color-accent-primary-ch)/0.45)] shadow-[0_0_64px_rgba(0,212,255,0.20)]"
-              loading="eager"
-            >
-          </div>
-
-          <!-- Текст -->
-          <div class="flex flex-col items-start gap-5 flex-1 lg:max-w-[620px]">
+      <div class="max-w-[1080px] mx-auto flex flex-col lg:flex-row lg:items-center gap-10 lg:gap-12">
+        <div class="flex flex-col items-start gap-5 flex-1 lg:max-w-[580px]">
+          <div class="flex flex-wrap items-center gap-3">
+            <span :class="EYEBROW">{{ LANDING_HERO.eyebrow }}</span>
             <PartnerBadge />
-
-            <h1 class="text-4xl sm:text-6xl lg:text-7xl font-bold leading-[1.05] tracking-tight text-white">
-              Импорт выписки клиент-банка в <span class="text-[rgb(var(--color-accent-primary-ch))]">Bitrix24</span>
-            </h1>
-
-            <p class="text-lg sm:text-xl max-w-[560px] text-white/70 leading-relaxed">
-              {{ LANDING_DESCRIPTION }}
-            </p>
-
-            <div class="flex flex-wrap items-center gap-3">
-              <B24Button
-                label="Оставить заявку на установку"
-                href="#brief"
-                :external="true"
-                :no-rel="true"
-                color="air-primary"
-                size="xl"
-                @click="reachGoal('cta_hero')"
-              >
-                <template #trailing>
-                  <ArrowRightLIcon class="size-5" />
-                </template>
-              </B24Button>
-              <B24Button
-                label="Попробовать демо"
-                href="#demo"
-                :external="true"
-                :no-rel="true"
-                color="air-secondary-no-accent"
-                size="xl"
-                @click="reachGoal('demo_open')"
-              />
-              <B24Button
-                label="Назначить созвон"
-                :to="B24_BOOKING_URL"
-                target="_blank"
-                rel="noopener noreferrer"
-                color="air-tertiary-no-accent"
-                size="xl"
-                @click="reachGoal('booking_click')"
-              />
-              <!-- Кнопка Маркета — НАШ промо-канал (дубль `AppInBitrixCard`); в локальном режиме форка скрыта (#39). -->
-              <B24Button
-                v-if="!localMode"
-                label="Открыть в Маркете Bitrix24"
-                :to="LANDING_MARKET_URL"
-                target="_blank"
-                rel="noopener noreferrer"
-                color="air-tertiary-no-accent"
-                size="xl"
-                @click="reachGoal('market_click')"
-              />
-            </div>
-
-            <p class="text-sm text-white/50">
-              {{ LANDING_HERO_NOTE }}
-            </p>
           </div>
+
+          <h1 class="text-4xl sm:text-5xl font-bold leading-[1.08] tracking-tight text-(--tai-text)">
+            {{ LANDING_HERO.titleLead }}
+            <span
+              class="bg-clip-text text-transparent"
+              style="background-image: var(--tai-iris-text)"
+            >{{ LANDING_HERO.titleAccent }}</span>
+          </h1>
+
+          <p class="text-lg max-w-[540px] text-(--tai-text-2) leading-relaxed">
+            {{ LANDING_HERO.lead }}
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <B24Button
+              v-if="!localMode"
+              :label="LANDING_HERO.installCta"
+              :to="LANDING_MARKET_URL"
+              target="_blank"
+              rel="noopener noreferrer"
+              color="air-primary"
+              size="lg"
+              @click="reachGoal('market_click')"
+            />
+            <B24Button
+              v-else
+              label="Оставить заявку"
+              href="#brief"
+              :external="true"
+              :no-rel="true"
+              color="air-primary"
+              size="lg"
+              @click="reachGoal('cta_hero')"
+            />
+            <B24Button
+              :label="LANDING_HERO.demoCta"
+              href="#demo"
+              :external="true"
+              :no-rel="true"
+              color="air-tertiary-accent"
+              size="lg"
+              @click="reachGoal('demo_open')"
+            />
+          </div>
+
+          <p class="text-sm text-(--tai-text-3)">
+            {{ LANDING_HERO.otherBanks }}
+          </p>
         </div>
 
-        <!-- Банки/форматы -->
-        <div class="mt-12 sm:mt-16 flex flex-col items-start gap-3">
-          <div class="text-xs uppercase tracking-[0.18em] text-white/40 font-mono">
-            Банки и форматы
-          </div>
-          <div class="flex flex-wrap items-center justify-start gap-x-6 sm:gap-x-8 gap-y-2 text-white/60">
-            <template
-              v-for="(f, i) in formats"
-              :key="f"
-            >
-              <span class="font-mono text-sm tracking-tight">{{ f }}</span>
+        <ol
+          class="flex-1 flex flex-col gap-2 lg:max-w-[440px] w-full"
+          aria-label="Путь платежа: выписка, карточка компании, чат"
+        >
+          <template
+            v-for="(f, i) in LANDING_FLOW"
+            :key="f.title"
+          >
+            <li :class="[CARD, 'p-4 flex items-start gap-3 shadow-sm']">
               <span
-                v-if="i < formats.length - 1"
-                class="size-1 rounded-full bg-white/20"
-              />
-            </template>
-          </div>
-        </div>
+                aria-hidden="true"
+                class="size-8 shrink-0 rounded-lg bg-(--tai-accent-soft) text-(--tai-accent) flex items-center justify-center text-sm font-bold"
+              >{{ i + 1 }}</span>
+              <div class="flex-1 min-w-0">
+                <div class="text-sm font-semibold text-(--tai-text)">
+                  {{ f.title }}
+                </div>
+                <div class="text-xs text-(--tai-text-3)">
+                  {{ f.text }}
+                </div>
+              </div>
+              <span
+                v-if="f.badge"
+                class="shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold bg-(--tai-success-bg) text-(--tai-success)"
+              >{{ f.badge }}</span>
+            </li>
+            <li
+              v-if="i < LANDING_FLOW.length - 1"
+              aria-hidden="true"
+              class="text-center text-(--tai-text-3) text-xs leading-none"
+            >
+              ↓
+            </li>
+          </template>
+        </ol>
+      </div>
+
+      <!-- Банки и форматы — текстом, без логотипов (решение владельца, #802). -->
+      <div class="max-w-[1080px] mx-auto mt-10 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-(--tai-text-3)">
+        <span class="font-semibold text-(--tai-text-2)">Банки и форматы:</span>
+        <span
+          v-for="f in LANDING_FORMATS"
+          :key="f"
+        >{{ f }}</span>
       </div>
     </section>
 
-    <!-- БОЛЬ → РЕЗУЛЬТАТ -->
-    <section class="px-[22px] lg:px-8 py-[56px] sm:py-[72px]">
-      <div class="max-w-[1080px] mx-auto grid gap-5 md:grid-cols-2">
-        <div class="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
-          <div class="text-xs uppercase tracking-[0.14em] font-mono text-white/45 mb-3">
+    <!-- БЫЛО → СТАЛО (на месте цифр макета: «0 мин» и др. помечены «сверить» и не публикуются). -->
+    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
+      <div class="max-w-[1080px] mx-auto grid gap-4 md:grid-cols-2">
+        <div :class="CARD">
+          <div :class="EYEBROW">
             Было
           </div>
-          <p class="text-base sm:text-lg text-white/80 leading-relaxed">
+          <p class="text-base text-(--tai-text-2) leading-relaxed">
             {{ LANDING_PAIN_RESULT.before }}
           </p>
         </div>
         <div
-          data-glow-card
-          class="rounded-2xl border border-[rgb(var(--color-accent-success-ch)/0.3)] bg-[rgb(var(--color-accent-success-ch)/0.05)] p-7"
+          :class="CARD"
         >
-          <div class="text-xs uppercase tracking-[0.14em] font-mono text-[rgb(var(--color-accent-success-ch))] mb-3">
+          <div class="text-xs font-semibold uppercase tracking-[0.12em] text-(--tai-success) mb-2">
             Стало
           </div>
-          <p class="text-base sm:text-lg text-white/90 leading-relaxed">
+          <p class="text-base text-(--tai-text) leading-relaxed">
             {{ LANDING_PAIN_RESULT.after }}
           </p>
         </div>
@@ -190,31 +180,28 @@ const BANK_ACCENT: Record<'cyan' | 'green', { card: string, pill: string, name: 
     </section>
 
     <!-- КАК ЭТО РАБОТАЕТ -->
-    <section class="px-[22px] lg:px-8 py-[56px] sm:py-[72px]">
+    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
       <div class="max-w-[1080px] mx-auto">
-        <div class="max-w-[720px] mb-12 sm:mb-14">
-          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-4">
-            Как это работает
-          </h2>
-          <p class="text-lg text-white/65">
-            Три шага — от выписки банка до платежа в вашей CRM.
-          </p>
+        <div :class="EYEBROW">
+          Как это работает
         </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <h2 :class="[H2, 'mb-8']">
+          Три шага — от выписки до платежа в CRM
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div
-            v-for="s in steps"
+            v-for="(s, i) in LANDING_STEPS"
             :key="s.step"
-            data-glow-card
-            class="rounded-2xl border border-white/10 bg-white/[0.03] p-6 hover:border-white/25 transition-colors"
+            :class="CARD"
           >
-            <div class="text-3xl font-bold font-mono text-[rgb(var(--color-accent-primary-ch))] mb-3 leading-none">
-              {{ s.step }}
-            </div>
-            <div class="font-bold text-lg text-white mb-2">
+            <span
+              aria-hidden="true"
+              class="mb-3 size-7 rounded-full bg-(--tai-accent) text-(--tai-text-inverse) flex items-center justify-center text-sm font-bold"
+            >{{ i + 1 }}</span>
+            <div class="font-semibold text-(--tai-text) mb-1">
               {{ s.title }}
             </div>
-            <div class="text-sm text-white/60 leading-relaxed">
+            <div class="text-sm text-(--tai-text-3) leading-relaxed">
               {{ s.text }}
             </div>
           </div>
@@ -222,59 +209,50 @@ const BANK_ACCENT: Record<'cyan' | 'green', { card: string, pill: string, name: 
       </div>
     </section>
 
-    <!-- ДЕМО: попробуйте на своей выписке -->
+    <!-- ДЕМО -->
     <section
       id="demo"
-      class="px-[22px] lg:px-8 py-[56px] sm:py-[72px]"
+      class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]"
     >
       <div class="max-w-[1080px] mx-auto">
-        <div class="max-w-[720px] mb-12 sm:mb-14">
-          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-4">
-            {{ LANDING_DEMO.title }}
-          </h2>
-          <p class="text-lg text-white/65">
-            {{ LANDING_DEMO.subtitle }}
-          </p>
+        <div :class="EYEBROW">
+          Демо
         </div>
-        <!-- Онлайн-подключение к банкам — яркие инфо-блоки (вместо интерактивных песочниц). -->
+        <h2 :class="[H2, 'mb-3']">
+          {{ LANDING_DEMO.title }}
+        </h2>
+        <p class="text-base text-(--tai-text-2) max-w-[720px] mb-6">
+          {{ LANDING_DEMO.subtitle }}
+        </p>
+        <!-- Онлайн-подключение к банкам — названия текстом, без логотипов (#802). -->
         <div class="grid gap-4 sm:grid-cols-2 mb-6">
           <div
-            v-for="bank in bankConnect"
+            v-for="bank in LANDING_BANK_CONNECT"
             :key="bank.name"
-            data-glow-card
             data-testid="bank-connect"
-            class="relative overflow-hidden rounded-2xl border p-6 sm:p-7 transition-colors"
-            :class="BANK_ACCENT[bank.accent].card"
+            :class="CARD"
           >
-            <span
-              class="inline-block rounded-full px-3 py-1 text-xs font-mono font-medium mb-4"
-              :class="BANK_ACCENT[bank.accent].pill"
-            >{{ bank.tag }}</span>
-            <h3
-              class="text-2xl sm:text-3xl font-bold leading-tight mb-2"
-              :class="BANK_ACCENT[bank.accent].name"
-            >
+            <span class="inline-block rounded-full px-3 py-1 text-xs font-medium mb-3 bg-(--tai-accent-soft) text-(--tai-accent-on-soft)">{{ bank.tag }}</span>
+            <h3 class="text-lg font-semibold text-(--tai-text) mb-1">
               {{ bank.name }}
             </h3>
-            <p class="text-sm sm:text-base text-white/70 leading-relaxed">
+            <p class="text-sm text-(--tai-text-3) leading-relaxed">
               {{ bank.text }}
             </p>
           </div>
         </div>
 
         <LandingDemo />
-        <p class="mt-4 text-sm text-white/45">
+        <p class="mt-4 text-sm text-(--tai-text-3)">
           {{ LANDING_DEMO.note }}
         </p>
 
-        <!-- Посыл про кастом-доработку под клиента — НАШ cross-sell (дубль `CustomDevCard`), в
-             локальном режиме форка скрыт (#39). -->
+        <!-- Посыл про доработку — НАШ cross-sell, в локальном режиме скрыт (#39). -->
         <div
           v-if="!localMode"
-          data-glow-card
-          class="mt-6 rounded-2xl border border-[rgb(var(--color-accent-primary-ch)/0.25)] bg-[rgb(var(--color-accent-primary-ch)/0.05)] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6"
+          :class="[CARD, 'mt-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6']"
         >
-          <p class="text-base sm:text-lg text-white/85 leading-relaxed flex-1">
+          <p class="text-base text-(--tai-text-2) leading-relaxed flex-1">
             {{ LANDING_DEMO.customDev }}
           </p>
           <B24Button
@@ -282,7 +260,7 @@ const BANK_ACCENT: Record<'cyan' | 'green', { card: string, pill: string, name: 
             href="#brief"
             :external="true"
             :no-rel="true"
-            color="air-primary"
+            color="air-secondary-accent"
             size="lg"
             class="shrink-0"
             @click="reachGoal('demo_custom_dev')"
@@ -291,30 +269,52 @@ const BANK_ACCENT: Record<'cyan' | 'green', { card: string, pill: string, name: 
       </div>
     </section>
 
-    <!-- ПОЧЕМУ МЫ -->
-    <section class="px-[22px] lg:px-8 py-[56px] sm:py-[72px]">
+    <!-- БЕЗОПАСНОСТЬ -->
+    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
       <div class="max-w-[1080px] mx-auto">
-        <div class="max-w-[720px] mb-12 sm:mb-14">
-          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-4">
-            Почему мы
-          </h2>
-          <p class="text-lg text-white/65">
-            Приложение закрывает импорт. Установку в ваш контур и настройку под процессы берём на себя.
-          </p>
+        <div :class="EYEBROW">
+          Безопасность и данные
         </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <h2 :class="[H2, 'mb-8']">
+          Выписка — под вашим контролем
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div
-            v-for="feature in features"
+            v-for="item in LANDING_SECURITY"
+            :key="item.title"
+            :class="CARD"
+          >
+            <h3 class="font-semibold text-(--tai-text) mb-1">
+              {{ item.title }}
+            </h3>
+            <p class="text-sm text-(--tai-text-3) leading-relaxed">
+              {{ item.description }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ПОЧЕМУ МЫ -->
+    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
+      <div class="max-w-[1080px] mx-auto">
+        <div :class="EYEBROW">
+          Почему мы
+        </div>
+        <h2 :class="[H2, 'mb-8']">
+          Импорт приложением, внедрение — под ваши процессы
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div
+            v-for="feature in LANDING_FEATURES"
             :key="feature.title"
             data-testid="feature-card"
-            data-glow-card
-            class="rounded-2xl border border-white/10 bg-white/[0.03] p-6 hover:border-white/25 transition-colors"
+            :class="CARD"
           >
-            <h3 class="text-xl font-bold text-white leading-tight mb-2">
+            <h3 class="font-semibold text-(--tai-text) leading-tight mb-2">
               {{ feature.title }}
             </h3>
-            <p class="text-sm sm:text-base text-white/65 leading-relaxed">
+            <p class="text-sm text-(--tai-text-3) leading-relaxed">
               {{ feature.description }}
             </p>
           </div>
@@ -322,68 +322,135 @@ const BANK_ACCENT: Record<'cyan' | 'green', { card: string, pill: string, name: 
       </div>
     </section>
 
-    <!-- ПРИЛОЖЕНИЕ В МАРКЕТЕ — точка входа self-install: ссылка на
-         листинг Маркета + мобильный QR. Вторичный путь: CTA намеренно ослаблен до
-         `air-secondary-no-accent`, чтобы не конкурировать по весу с платным
-         primary «Оставить заявку» (стратегия «платный-first»; так же ослаблена
-         дублирующая ссылка на Маркет в hero). Тексты — LANDING_MARKET_PROMO
-         (docs/POSITIONING.md). -->
-    <!-- Карточка «Приложение для Bitrix24» — НАШ листинг Маркета; в локальном режиме форка скрыта (#39). -->
-    <section
-      v-if="!localMode"
-      class="px-[22px] lg:px-8 pt-[8px] pb-[56px] sm:pb-[72px]"
-    >
-      <div class="max-w-[600px] mx-auto">
-        <AppInBitrixCard
-          :eyebrow="LANDING_MARKET_PROMO.eyebrow"
-          :title="LANDING_MARKET_PROMO.title"
-          :text="LANDING_MARKET_PROMO.text"
-          :cta-label="LANDING_MARKET_PROMO.cta"
-          :url="LANDING_MARKET_URL"
-          cta-color="air-secondary-no-accent"
-          click-goal="market_card_click"
-        />
-      </div>
-    </section>
-
-    <!-- ИНТЕГРАТОРАМ -->
-    <section class="px-[22px] lg:px-8 py-[56px] sm:py-[72px]">
-      <div class="max-w-[1080px] mx-auto">
-        <div class="rounded-3xl border border-white/10 bg-gradient-to-br from-[rgb(var(--color-accent-partner-ch)/0.15)] to-[rgb(var(--color-accent-special-ch)/0.08)] p-8 sm:p-10">
-          <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-white mb-4">
-            Интеграторам Bitrix24
+    <!-- КЕЙС — блок оставлен под реальные данные; цифр нет намеренно (#802). -->
+    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
+      <div :class="[CARD, 'max-w-[1080px] mx-auto p-7 sm:p-8 flex flex-col md:flex-row md:items-center gap-6']">
+        <div class="flex-1">
+          <div :class="EYEBROW">
+            {{ LANDING_CASE.eyebrow }}
+          </div>
+          <h2 :class="[H2, 'mb-3']">
+            {{ LANDING_CASE.title }}
           </h2>
-          <p class="text-base sm:text-lg text-white/75 max-w-3xl leading-relaxed mb-6">
-            {{ LANDING_INTEGRATORS }}
+          <p class="text-base text-(--tai-text-2) leading-relaxed">
+            {{ LANDING_CASE.text }}
           </p>
-          <B24Button
-            label="Условия для партнёров"
-            to="/partners"
-            color="air-secondary-no-accent"
-            size="lg"
-            @click="reachGoal('partners_open')"
-          >
-            <template #trailing>
-              <ArrowRightLIcon class="size-5" />
-            </template>
-          </B24Button>
+        </div>
+        <div class="md:w-[340px] rounded-xl border border-(--tai-border) bg-(--tai-surface-2) p-4">
+          <div class="text-sm font-semibold text-(--tai-text)">
+            {{ LANDING_CASE.chatTitle }}
+          </div>
+          <div class="text-xs text-(--tai-text-3)">
+            {{ LANDING_CASE.chatText }}
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ФОРМА -->
+    <!-- ЦЕНЫ: приложение (подписка Маркета) и внедрение. Сумм нет — тариф в карточке Маркета. -->
+    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
+      <div class="max-w-[1080px] mx-auto">
+        <div :class="EYEBROW">
+          Цены
+        </div>
+        <h2 :class="[H2, 'mb-8']">
+          {{ LANDING_PRICING.title }}
+        </h2>
+        <div class="grid gap-4 md:grid-cols-2">
+          <!-- Карточка листинга Маркета — НАШ промо-канал, в локальном режиме скрыта (#39). -->
+          <div
+            v-if="!localMode"
+            data-testid="pricing-app"
+            :class="[CARD, 'flex flex-col items-start gap-3']"
+          >
+            <span class="rounded-full px-3 py-1 text-xs font-medium bg-(--tai-accent-soft) text-(--tai-accent-on-soft)">{{ LANDING_PRICING.app.tag }}</span>
+            <h3 class="text-xl font-semibold text-(--tai-text)">
+              {{ LANDING_PRICING.app.title }}
+            </h3>
+            <p class="text-sm text-(--tai-text-3)">
+              {{ LANDING_PRICING.app.text }}
+            </p>
+            <B24Button
+              :label="LANDING_HERO.installCta"
+              :to="LANDING_MARKET_URL"
+              target="_blank"
+              rel="noopener noreferrer"
+              color="air-primary"
+              @click="reachGoal('market_card_click')"
+            />
+          </div>
+          <div :class="[CARD, 'flex flex-col items-start gap-3']">
+            <span class="rounded-full px-3 py-1 text-xs font-medium bg-(--tai-surface-2) text-(--tai-text-2)">{{ LANDING_PRICING.service.tag }}</span>
+            <h3 class="text-xl font-semibold text-(--tai-text)">
+              {{ LANDING_PRICING.service.title }}
+            </h3>
+            <p class="text-sm text-(--tai-text-3)">
+              {{ LANDING_PRICING.service.text }}
+            </p>
+            <B24Button
+              :label="LANDING_PRICING.service.cta"
+              href="#brief"
+              :external="true"
+              :no-rel="true"
+              color="air-secondary-accent"
+              @click="reachGoal('pricing_brief_click')"
+            />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ИНТЕГРАТОРАМ -->
+    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
+      <div :class="[CARD, 'max-w-[1080px] mx-auto p-7 sm:p-8']">
+        <h2 :class="[H2, 'mb-3']">
+          Интеграторам Bitrix24
+        </h2>
+        <p class="text-base text-(--tai-text-2) max-w-3xl leading-relaxed mb-5">
+          {{ LANDING_INTEGRATORS }}
+        </p>
+        <B24Button
+          label="Условия для партнёров"
+          to="/partners"
+          color="air-secondary-accent"
+          @click="reachGoal('partners_open')"
+        >
+          <template #trailing>
+            <ArrowRightLIcon class="size-5" />
+          </template>
+        </B24Button>
+      </div>
+    </section>
+
+    <!-- ФОРМА ЗАЯВКИ -->
     <section
       id="brief"
-      class="px-[22px] lg:px-8 py-[56px] sm:py-[80px]"
+      class="px-[22px] lg:px-8 py-[40px] sm:py-[64px]"
     >
-      <div class="max-w-[900px] mx-auto">
-        <div class="rounded-3xl border border-white/10 bg-gradient-to-br from-[rgb(var(--color-accent-partner-ch)/0.15)] to-[rgb(var(--color-accent-special-ch)/0.08)] py-8 sm:p-12">
-          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-3 px-8 sm:px-0">
-            Оставить заявку на установку
+      <div :class="[CARD, 'max-w-[1080px] mx-auto p-0 sm:p-0 grid gap-6 md:grid-cols-2 overflow-hidden']">
+        <div class="p-7 sm:p-10 flex flex-col justify-center gap-3">
+          <h2 :class="H2">
+            Нужна доработка или внедрение?
           </h2>
-          <p class="text-lg text-white/70 mb-8 px-8 sm:px-0">
-            Ответим в течение рабочего дня.
+          <p class="text-base text-(--tai-text-2)">
+            Ответим в течение рабочего дня. Интеграторам —
+            <NuxtLink
+              to="/partners"
+              class="text-(--tai-accent) underline decoration-(--tai-link-line) underline-offset-2"
+            >условия партнёрства</NuxtLink>.
           </p>
+          <div>
+            <B24Button
+              label="Назначить созвон"
+              :to="B24_BOOKING_URL"
+              target="_blank"
+              rel="noopener noreferrer"
+              color="air-tertiary-accent"
+              @click="reachGoal('booking_click')"
+            />
+          </div>
+        </div>
+        <div class="p-4 sm:p-6 bg-(--tai-surface-2)">
           <BriefForm />
         </div>
       </div>

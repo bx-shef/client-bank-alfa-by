@@ -43,13 +43,13 @@ const model = PARTNERS_MODEL
         :photo="false"
       />
       <div class="relative z-10 max-w-[1080px] mx-auto flex flex-col items-start gap-5">
-        <div class="text-xs uppercase tracking-[0.18em] text-white/40 font-mono">
+        <div class="text-xs uppercase tracking-[0.18em] text-(--tai-text-3) font-mono">
           Партнёрам
         </div>
-        <h1 class="text-4xl sm:text-6xl lg:text-7xl font-bold leading-[1.05] tracking-tight text-white">
-          Интеграторам <span class="text-[rgb(var(--color-accent-primary-ch))]">Bitrix24</span>
+        <h1 class="text-4xl sm:text-6xl lg:text-7xl font-bold leading-[1.05] tracking-tight text-(--tai-text)">
+          Интеграторам <span class="text-(--tai-accent)">Bitrix24</span>
         </h1>
-        <p class="text-lg sm:text-xl max-w-[640px] text-white/70 leading-relaxed">
+        <p class="text-lg sm:text-xl max-w-[640px] text-(--tai-text-2) leading-relaxed">
           {{ PARTNERS_DESCRIPTION }}
         </p>
 
@@ -78,7 +78,7 @@ const model = PARTNERS_MODEL
           />
         </div>
 
-        <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-white/60">
+        <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-(--tai-text-2)">
           <template
             v-for="(m, i) in model"
             :key="m"
@@ -86,7 +86,7 @@ const model = PARTNERS_MODEL
             <span class="font-mono text-sm tracking-tight">{{ m }}</span>
             <span
               v-if="i < model.length - 1"
-              class="size-1 rounded-full bg-white/20"
+              class="size-1 rounded-full bg-(--tai-border-strong)"
             />
           </template>
         </div>
@@ -97,18 +97,18 @@ const model = PARTNERS_MODEL
     <section class="px-[22px] lg:px-8 py-[56px] sm:py-[72px]">
       <div class="max-w-[1080px] mx-auto">
         <div class="max-w-[720px] mb-10 sm:mb-12">
-          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-4">
+          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-(--tai-text) mb-4">
             Что можно продать клиенту
           </h2>
-          <p class="text-lg text-white/65">
+          <p class="text-lg text-(--tai-text-2)">
             Партнёр продаёт весь пакет от своего имени; платную часть выполняем мы.
           </p>
         </div>
 
-        <div class="overflow-x-auto rounded-2xl border border-white/10">
+        <div class="overflow-x-auto rounded-2xl border border-(--tai-border)">
           <table class="w-full text-left border-collapse">
             <thead>
-              <tr class="text-xs uppercase tracking-[0.1em] font-mono text-white/45">
+              <tr class="text-xs uppercase tracking-[0.1em] font-mono text-(--tai-text-3)">
                 <th class="p-4 font-medium">
                   Уровень
                 </th>
@@ -124,20 +124,20 @@ const model = PARTNERS_MODEL
               <tr
                 v-for="row in ladder"
                 :key="row.level"
-                class="border-t border-white/10 align-top"
+                class="border-t border-(--tai-border) align-top"
               >
-                <td class="p-4 font-bold text-white whitespace-nowrap">
+                <td class="p-4 font-bold text-(--tai-text) whitespace-nowrap">
                   {{ row.level }}
                 </td>
-                <td class="p-4 text-sm text-white/70">
+                <td class="p-4 text-sm text-(--tai-text-2)">
                   {{ row.client }}
                 </td>
                 <td class="p-4 whitespace-nowrap">
                   <span
                     class="inline-block text-xs font-bold px-2.5 py-1 rounded-md"
                     :class="row.paid === 'market'
-                      ? 'bg-white/10 text-white/60'
-                      : 'bg-[rgb(var(--color-accent-partner-ch)/0.25)] text-white/90'"
+                      ? 'bg-(--tai-surface-2) text-(--tai-text-2)'
+                      : 'bg-(--tai-accent-soft) text-(--tai-text)'"
                   >{{ row.who }}</span>
                 </td>
               </tr>
@@ -151,10 +151,10 @@ const model = PARTNERS_MODEL
     <section class="px-[22px] lg:px-8 py-[56px] sm:py-[72px]">
       <div class="max-w-[1080px] mx-auto">
         <div class="max-w-[720px] mb-10 sm:mb-12">
-          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-4">
+          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-(--tai-text) mb-4">
             Кто что делает
           </h2>
-          <p class="text-lg text-white/65">
+          <p class="text-lg text-(--tai-text-2)">
             Всё глубже базовой настройки Marketplace-версии — на нас.
           </p>
         </div>
@@ -162,40 +162,40 @@ const model = PARTNERS_MODEL
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div
             data-glow-card
-            class="rounded-2xl border border-white/10 bg-white/[0.03] p-6"
+            class="rounded-2xl border border-(--tai-border) bg-(--tai-surface) p-6"
           >
-            <h3 class="text-xl font-bold text-white mb-3">
+            <h3 class="text-xl font-bold text-(--tai-text) mb-3">
               Партнёр — сам
             </h3>
             <ul class="flex flex-col gap-2">
               <li
                 v-for="item in PARTNERS_SPLIT.partner"
                 :key="item"
-                class="text-sm sm:text-base text-white/65 leading-relaxed pl-4 relative"
+                class="text-sm sm:text-base text-(--tai-text-2) leading-relaxed pl-4 relative"
               >
                 <span
                   aria-hidden="true"
-                  class="absolute left-0 text-white/30"
+                  class="absolute left-0 text-(--tai-text-3)"
                 >·</span>{{ item }}
               </li>
             </ul>
           </div>
           <div
             data-glow-card
-            class="rounded-2xl border border-[rgb(var(--color-accent-partner-ch)/0.3)] bg-[rgb(var(--color-accent-partner-ch)/0.06)] p-6"
+            class="rounded-2xl border border-(--tai-border-mine) bg-(--tai-accent-soft) p-6"
           >
-            <h3 class="text-xl font-bold text-white mb-3">
+            <h3 class="text-xl font-bold text-(--tai-text) mb-3">
               Мы — субподряд
             </h3>
             <ul class="flex flex-col gap-2">
               <li
                 v-for="item in PARTNERS_SPLIT.us"
                 :key="item"
-                class="text-sm sm:text-base text-white/75 leading-relaxed pl-4 relative"
+                class="text-sm sm:text-base text-(--tai-text-2) leading-relaxed pl-4 relative"
               >
                 <span
                   aria-hidden="true"
-                  class="absolute left-0 text-[rgb(var(--color-accent-partner-ch))]"
+                  class="absolute left-0 text-(--tai-accent)"
                 >·</span>{{ item }}
               </li>
             </ul>
@@ -203,11 +203,11 @@ const model = PARTNERS_MODEL
         </div>
 
         <!-- Границы обещаний -->
-        <div class="mt-5 rounded-2xl border-l-2 border-[rgb(var(--color-accent-warning-ch))] bg-[rgb(var(--color-accent-warning-ch)/0.06)] p-6">
-          <div class="text-xs uppercase tracking-[0.14em] font-mono text-[rgb(var(--color-accent-warning-ch))] mb-2">
+        <div class="mt-5 rounded-2xl border-l-2 border-(--tai-warning-icon) bg-(--tai-warning-bg) p-6">
+          <div class="text-xs uppercase tracking-[0.14em] font-mono text-(--tai-warning) mb-2">
             Границы обещаний
           </div>
-          <p class="text-base text-white/80 leading-relaxed">
+          <p class="text-base text-(--tai-text) leading-relaxed">
             {{ PARTNERS_LIMITS }}
           </p>
         </div>
@@ -218,23 +218,23 @@ const model = PARTNERS_MODEL
     <section class="px-[22px] lg:px-8 py-[56px] sm:py-[72px]">
       <div class="max-w-[1080px] mx-auto">
         <div class="max-w-[720px] mb-10 sm:mb-12">
-          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-4">
+          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-(--tai-text) mb-4">
             Что нужно, чтобы передать проект
           </h2>
-          <p class="text-lg text-white/65">
+          <p class="text-lg text-(--tai-text-2)">
             Короткий бриф на клиента — и мы подхватываем платную часть.
           </p>
         </div>
-        <div class="rounded-2xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">
+        <div class="rounded-2xl border border-(--tai-border) bg-(--tai-surface) p-6 sm:p-8">
           <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
             <li
               v-for="item in PARTNERS_BRIEF"
               :key="item"
-              class="text-sm sm:text-base text-white/70 leading-relaxed pl-4 relative"
+              class="text-sm sm:text-base text-(--tai-text-2) leading-relaxed pl-4 relative"
             >
               <span
                 aria-hidden="true"
-                class="absolute left-0 text-[rgb(var(--color-accent-primary-ch))]"
+                class="absolute left-0 text-(--tai-accent)"
               >·</span>{{ item }}
             </li>
           </ul>
@@ -248,11 +248,11 @@ const model = PARTNERS_MODEL
       class="px-[22px] lg:px-8 py-[56px] sm:py-[80px]"
     >
       <div class="max-w-[900px] mx-auto">
-        <div class="rounded-3xl border border-white/10 bg-gradient-to-br from-[rgb(var(--color-accent-partner-ch)/0.15)] to-[rgb(var(--color-accent-special-ch)/0.08)] py-8 sm:p-12">
-          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-3 px-8 sm:px-0">
+        <div class="rounded-3xl border border-(--tai-border) bg-(--tai-surface) py-8 sm:p-12">
+          <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-(--tai-text) mb-3 px-8 sm:px-0">
             Обсудить сотрудничество
           </h2>
-          <p class="text-lg text-white/70 mb-8 px-8 sm:px-0">
+          <p class="text-lg text-(--tai-text-2) mb-8 px-8 sm:px-0">
             Оставьте заявку — расскажем про условия субподряда и ответим в течение рабочего дня.
           </p>
           <BriefForm />

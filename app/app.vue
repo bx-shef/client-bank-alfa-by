@@ -28,11 +28,11 @@ useHead({
       key: 'theme-init',
       tagPosition: 'head',
       tagPriority: 'critical',
-      // The public landing (layout `landing`) forces dark via htmlAttrs
-      // `data-force-dark`; honor it here so this early script doesn't repaint it
-      // to the OS theme on first paint. In-portal pages don't set the flag and
-      // keep their light/dark-auto behavior.
-      innerHTML: `(function(){try{var el=document.documentElement,c=el.classList;if(el.getAttribute("data-force-dark")==="true"){c.add("dark");c.remove("light");return;}var s=localStorage.getItem("${COLOR_MODE_STORAGE_KEY}")||"auto";if(s==="auto"){s=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}var d=s!=="light";c.toggle("dark",d);c.toggle("light",!d);}catch(e){}})();`
+      // Публичный лендинг (layout `landing`) с #801 форсирует СВЕТЛУЮ тему палитры v2 через
+      // htmlAttrs `data-force-light`; скрипт уважает флаг, чтобы не перекрасить первый кадр в тему ОС.
+      // `data-force-dark` оставлен для совместимости (сейчас его не ставит никто). In-portal
+      // страницы флагов не ставят и живут в light/dark-auto.
+      innerHTML: `(function(){try{var el=document.documentElement,c=el.classList;if(el.getAttribute("data-force-dark")==="true"){c.add("dark");c.remove("light");return;}if(el.getAttribute("data-force-light")==="true"){c.add("light");c.remove("dark");return;}var s=localStorage.getItem("${COLOR_MODE_STORAGE_KEY}")||"auto";if(s==="auto"){s=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}var d=s!=="light";c.toggle("dark",d);c.toggle("light",!d);}catch(e){}})();`
     }
   ]
 })

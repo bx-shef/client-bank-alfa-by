@@ -75,32 +75,18 @@
   }
 
   /**
-   * Тёмная брендовая оболочка ТОЛЬКО для публичного лендинга (layout `landing`).
-   * Фон — два слоя радиального сияния поверх глубокого синего (#030022), как на
-   * offer.bx-shef.by. Ключуется на `html[data-force-dark]` (флаг форс-дарка
-   * запечён в SSR-HTML лендинга layout-ом), поэтому брендовый фон присутствует
-   * уже в первом кадре SSR (без сдвига после гидрации) и не трогает body
-   * in-portal страниц (у них флага нет). `.landing-shell` также несёт `dark`,
-   * чтобы b24ui-хром (Header/Footer/кнопки) внутри читал тёмные air-токены.
+   * Оболочка публичного лендинга (layout `landing`). С #801 лендинг на палитре приложения v2
+   * «Ледяной неон» (светлая): токены и фон даёт `.iris-shell` на <body> (iris.css), тема
+   * форсируется светлой флагом `html[data-force-light]` (его уважает theme-init в app.vue),
+   * поэтому фон верный уже в первом кадре SSR. Прежняя тёмная оболочка offer.bx-shef.by снята.
    */
-  html[data-force-dark] {
-    --air-theme-bg-color: rgb(var(--color-bg-body-primary-ch));
-  }
-  html[data-force-dark] body {
-    background-color: rgb(var(--color-bg-body-primary-ch));
-    background-image:
-      radial-gradient(900px circle at 50% -10%, rgba(0, 212, 255, 0.10), transparent 60%),
-      radial-gradient(700px circle at 90% 30%, rgba(188, 74, 255, 0.06), transparent 65%);
-    background-attachment: fixed;
-    color: rgb(var(--color-base-0-ch) / 0.92);
-  }
   .landing-shell {
     min-height: 100vh;
   }
 
   /* Якоря не уходят под фиксированный B24Header */
-  html[data-force-dark] section[id],
-  html[data-force-dark] div[id] {
+  html[data-force-light] section[id],
+  html[data-force-light] div[id] {
     scroll-margin-top: 96px;
   }
 
@@ -135,10 +121,9 @@
     z-index: 2;
     background: radial-gradient(
       300px circle at var(--glow-x, -200px) var(--glow-y, -200px),
-      rgba(0, 212, 255, 0.14),
+      rgba(75, 60, 208, 0.07),
       transparent 70%
     );
-    mix-blend-mode: plus-lighter;
     opacity: 0;
     transition: opacity 0.3s ease;
   }

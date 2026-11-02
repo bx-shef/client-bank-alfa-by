@@ -147,11 +147,13 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
 - **Как создавать новые страницы в нужном виде** (лендинг vs in-portal, темы, анимация, форма, a11y,
   процесс) — [`docs/PAGE_GUIDE.md`](docs/PAGE_GUIDE.md). Родственный дизайн-гайд основного сайта — в репо
   `bx-shef/Lp` (`docs/LANDING_GUIDE.md`).
-- `app/pages/index.vue` — публичный лендинг (маркетинговый, по issue #110): hero+CTA (фото+граф+
-  `PartnerBadge`), боль→результат, «Как это работает» (3 шага), **демо `#demo` (`LandingDemo`)**,
-  «Почему мы» (6 карточек, glow), блок интеграторам, форма заявки (`BriefForm`), `MobileBriefCta`.
-  Тексты — из `app/utils/landing.ts`. CTA скроллит к `#brief`, вторичная кнопка hero — к `#demo`; цели
-  Метрики через `useMetrikaGoal`; glow за курсором — `useCardGlow`.
+- `app/pages/index.vue` — публичный лендинг (маркетинговый, по issue #110; вид v2 — #801): hero со
+  схемой пути платежа и ОДНОЙ главной кнопкой «Установить из Маркета» (`LANDING_HERO`; заявка `#brief`
+  — второстепенная, в локальном режиме главной становится она), боль→результат, «Как это работает» (3 шага), **демо `#demo` (`LandingDemo`)**,
+  безопасность, «Почему мы» (6 карточек), кейс (заглушка без цифр), цены (без сумм), блок интеграторам,
+  форма заявки (`BriefForm`), `MobileBriefCta`. Тексты — из `app/utils/landing.ts`. Вторичная кнопка
+  hero — к `#demo`; цели Метрики через `useMetrikaGoal` (у кнопок Маркета свои: `market_click` hero,
+  `market_header_click` шапка, `market_card_click` цены; `pricing_brief_click`). Glow `useCardGlow` — только на `/partners`.
 - `app/pages/partners.vue` — **публичная страница «Интеграторам»** (layout `landing`, в
   `nitro.prerender.routes`): условия субподряда для интеграторов Bitrix24 — модель работы, лестница
   вознаграждения, деление зон ответственности. Тексты и данные — в чистом `app/utils/partners.ts`
@@ -200,10 +202,10 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
   «Закрытый блокер». Осталось владельческое: промышленные ключи и включение крипто-шлюза.
   В демо — **скачиваемые примеры выписок** (`LANDING_DEMO_SAMPLES`, файлы `public/samples/*.txt`,
   синтетика): чип загружает пример в один клик (`loadSample`: fetch→File→`runFiles`) + ссылка «скачать».
-  Интерактивные контролы — **b24ui** (`B24Button`: «Выбрать файл»/«Сбросить»/чипы примеров, air-цвета
-  под тёмную оболочку, как в hero и `StatementUpload`); скрытый нативный `<input type=file>` триггерится
-  кнопкой (тот же паттерн, что на `/import`). Результаты (список операций/сводка) — свой тёмный рендер
-  (не тащим b24ui-`OperationList`, чтобы не смешивать light/dark-токены с брендовой оболочкой). Подводка/
+  Интерактивные контролы — **b24ui** (`B24Button`: «Выбрать файл»/«Сбросить»/чипы примеров, air-цвета,
+  как в hero и `StatementUpload`); скрытый нативный `<input type=file>` триггерится
+  кнопкой (тот же паттерн, что на `/import`). Результаты (список операций/сводка) — свой рендер на токенах
+  v2 `--tai-*` (#801; b24ui-`OperationList` не тащим). Подводка/
   тексты ошибок — `LANDING_DEMO` в
   `landing.ts`, интерактивные подписи (кнопки, метки сводки, `KIND_LABEL`) пока в компоненте (черновик,
   дошлифуется). Гонку источников снимает токен `runSeq` (медленный разбор не затирает позже выбранный
@@ -211,7 +213,10 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
   `tests/demoExtract.test.ts` (ядро на реальных нормализаторах) +
   `tests/nuxt/landingDemo.nuxt.test.ts` (рендер/проводка). **Follow-up:** маскировка блока результатов в
   вебвизоре Метрики (приватность реальных выписок) — см. `DEMO_LANDING.md`.
-- **Визуальная оболочка лендинга портирована с `offer.bx-shef.by` (репо `bx-shef/Lp`)** —
+- ⚠ **С #801 лендинг на палитре приложения v2 «Ледяной неон» (светлая)**: layout `landing` ставит
+  `iris-shell` на `<body>` и `data-force-light` (его уважает `theme-init`), тёмная тема ниже — ИСТОРИЯ;
+  `HeroGraph` и фото с главной сняты (компоненты остались).
+- **Визуальная оболочка лендинга (до #801) портирована с `offer.bx-shef.by` (репо `bx-shef/Lp`)** —
   тёмная брендовая тема (vibecode-палитра, #030022 + радиальное сияние, self-hosted шрифты Rubik/
   Roboto Mono). Живёт в отдельном **layout `landing`** (`app/layouts/landing.vue`: `B24Header` с
   `AppLogo`+навигацией, `B24Footer` с `SiteFooter`+GitHub, `BusinessCardModal`), который вешается
@@ -1031,10 +1036,8 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
   - `app/components/AppInBitrixCard.vue` — карточка «Приложение для Bitrix24» (cyan, light/dark-auto):
     ссылка на листинг Маркета + мобильный `HoldRevealQr` (QR листинга). Контент — **через пропсы**
     (`eyebrow`/`title`/`text`/`ctaLabel`/`url` + опц. цели/подписи QR; `clickGoal` по умолчанию
-    `market_click`). На лендинге (`app/pages/index.vue`, после «Почему мы») тексты — из
-    `LANDING_MARKET_PROMO`, url — `LANDING_MARKET_URL` (`shef.bankimport`), своя цель клика
-    `market_card_click` (чтобы не сливаться с целью кнопки hero). Лендинг standalone → карточку в
-    iframe не прячем (в отличие от `currency-converter`, где `/` dual-mode).
+    `market_click`). ⚠ На лендинге с #801 НЕ используется (Маркет там — главная кнопка hero и карточка
+    цен), тексты `LANDING_MARKET_PROMO` удалены; компонент оставлен для экосистемы.
 - **Права сотрудников ВНУТРИ портала клиента** (#531) — [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md).
   Коротко: ролей ровно две — администратор портала (`profile.ADMIN`) и все остальные; отделов и
   пер-пользовательских ограничений в модели нет. ⚠ **Загрузить выписку и тем самым создать дела в

@@ -2,13 +2,10 @@
  * and index.vue (visible hero), so the title/description can't drift apart.
  * Content follows issue #110 (marketing brief) verbatim. */
 export const LANDING_TITLE = 'Импорт выписки клиент-банка в Bitrix24'
-export const LANDING_DESCRIPTION
-  = 'Выписка белорусских банков (Альфа-Банк Беларусь, Приорбанк) — онлайн из любой страны или файлом — превращается в рабочий процесс в вашем Bitrix24: контрагент, оплата, стадии, уведомления. Настраиваем под ваши регламенты и внедряем в ваш контур: ваш git, ваш сервер.'
-
 /**
  * Описание ДЛЯ ВЫДАЧИ — короткое (#425).
  *
- * Отдельно от `LANDING_DESCRIPTION` намеренно: на странице под hero нужен развёрнутый абзац, а в
+ * Короткое намеренно: на странице под hero свой абзац (`LANDING_HERO.lead`), а в
  * `<meta name="description">` практический предел ~150–160 символов, и всё сверх обрезается на
  * полуслове. Раньше в мету уходил тот же 265-символьный текст — в выдаче он выглядел оборванным.
  * Длину стережёт тест.
@@ -16,8 +13,50 @@ export const LANDING_DESCRIPTION
 export const LANDING_META_DESCRIPTION
   = 'Выписка Альфа-Банка Беларуси и Приорбанка в Bitrix24: контрагент, оплата, стадии и уведомления — онлайн или файлом.'
 
-/** Small print under the hero CTA. */
-export const LANDING_HERO_NOTE = 'Приложение для Bitrix24 — ставится в портал в пару кликов.'
+/** Hero лендинга v2 (#801, макет docs/design/v2/bankimport-landing.html). Заголовок разбит на две
+ *  части: вторая рисуется перелив-текстом. `LANDING_TITLE` остаётся заголовком для выдачи (SEO). */
+export const LANDING_HERO = {
+  eyebrow: 'Импорт выписки клиент-банка в Битрикс24',
+  titleLead: 'Оплаты из Альфа-Банка и Приорбанка',
+  titleAccent: 'сами появляются в CRM',
+  lead: 'Платёж находит компанию по реквизитам в CRM, менеджер получает сообщение в чат. Бухгалтеру не нужно ничего переносить руками.',
+  installCta: 'Установить из Маркета',
+  demoCta: 'Попробовать на своей выписке',
+  otherBanks: 'Другие банки и 1С — через файл выписки.'
+} as const
+
+/** Иллюстрация пути платежа в hero: выписка → карточка компании → чат. ⚠ Данные СИНТЕТИЧЕСКИЕ
+ *  (компания и сумма выдуманы) — это схема, а не выписка клиента. */
+export const LANDING_FLOW: readonly { title: string, text: string, badge?: string }[] = [
+  { title: 'Альфа-Банк · поступление', text: 'ООО «Бизнес-Центр» · Оплата по счёту СЧ-1002', badge: '+18 450,00 BYN' },
+  { title: 'Карточка компании', text: 'Дело «Приход 18 450,00 BYN» · счёт отмечается при включённом авто-проведении', badge: 'записано' },
+  { title: 'Чат «Оплаты»', text: 'Поступила оплата 18 450,00 BYN от ООО «Бизнес-Центр»' }
+]
+
+/** «Выписка — под вашим контролем» (макет, блок безопасности). Только проверяемые утверждения. */
+export const LANDING_SECURITY: readonly LandingFeature[] = [
+  { title: 'Только чтение', description: 'Приложение читает выписку и не создаёт платежей в банке.' },
+  { title: 'Ключ у владельца счёта', description: 'Доступ к банку подтверждает владелец счёта. Администратор портала ключ банка не видит.' },
+  { title: 'Отключение — в настройках', description: 'Доступ к счёту отключается в настройках приложения.' },
+  { title: 'Демо без сервера', description: 'Файл в демо разбирается прямо в браузере и никуда не отправляется.' }
+]
+
+/** Блок кейса (макет «Дистрибьютор»). ⚠ Цифр и результатов здесь НЕТ намеренно: в макете они
+ *  помечены «сверить», реальный кейс владелец добавит позже. Пока — честная заглушка. */
+export const LANDING_CASE = {
+  eyebrow: 'На практике',
+  title: 'Дистрибьютор, два счёта в двух банках',
+  text: 'Подробный разбор внедрения с цифрами готовим вместе с клиентом и опубликуем здесь. Хотите такой же результат у себя — оставьте заявку.',
+  chatTitle: 'Чат «Оплаты»',
+  chatText: 'Сообщение о каждом поступлении — в рабочем чате портала.'
+} as const
+
+/** «Приложение и внедрение» (макет, цены). Сумм нет: тариф — в карточке Маркета. */
+export const LANDING_PRICING = {
+  title: 'Приложение и внедрение',
+  app: { tag: 'Приложение', title: 'По подписке Маркета Битрикс24', text: 'Тариф — в карточке приложения в Маркете.' },
+  service: { tag: 'Отдельная услуга', title: 'Внедрение и доработка', text: 'Настройка под ваши процессы, другие банки, свой сервер — по заявке.', cta: 'Оставить заявку' }
+} as const
 
 /** Bitrix24 Market listing code (slug) — the single source of truth reused by the
  *  landing promo URL and the in-portal «оцените приложение» modal (marketDetailPath). */
@@ -25,16 +64,6 @@ export const LANDING_MARKET_CODE = 'shef.bankimport'
 
 /** Marketplace listing (import-only hook). */
 export const LANDING_MARKET_URL = `https://www.bitrix24.ru/apps/app/${LANDING_MARKET_CODE}/`
-
-/** Copy for the «Приложение для Bitrix24» promo card (→ <AppInBitrixCard>). Agreed
- * with the owner and mirrored in docs/POSITIONING.md. The card links to the free
- * Marketplace listing (LANDING_MARKET_URL) and carries a mobile QR of it. */
-export const LANDING_MARKET_PROMO = {
-  eyebrow: 'Приложение для Bitrix24',
-  title: 'Импорт выписки прямо в Bitrix24',
-  text: 'Выписка из клиент-банка попадает в CRM автоматически: контрагент, оплата, стадии сделки, уведомления — не выходя из портала.',
-  cta: 'Открыть в Маркете Bitrix24'
-} as const
 
 /** Browser-tab title for an in-portal page: "<section> — <app name>". Keeps the
  * brand suffix in one place so per-page `useHead` titles can't drift. */
