@@ -17,6 +17,8 @@ import { pageTitle } from '~/utils/landing'
 import { emptyImportSummary, pluralRu } from '~/utils/importStatus'
 import type { ImportRunSummary } from '~/types/importStatus'
 import { useLogger } from '~/utils/logger'
+import type { ShownOperation } from '~/utils/recentOperations'
+import { accountFilterOptions, pageRangeCaption, sharedCurrency } from '~/utils/appOperationsView'
 import { isPreviewQuery } from '~/utils/inPortalGate'
 import {
   OPERATION_PERIOD_PRESETS, DEFAULT_OPERATION_PERIOD, operationPeriodRange, operationPeriodCaption,
@@ -500,6 +502,12 @@ const PREVIEW_ITEMS: StatementItem[] = [
   }
 ]
 
+/** Превью раскладывает демо-набор на ДВА синтетических счёта, чтобы фильтр «Реквизит» (#805) было
+ *  на чём смотреть; банк — подпись, как её пишет реестр. */
+const PREVIEW_SECOND_ACCOUNT = 'BY20DEMO30120000000000000002'
+const PREVIEW_SHOWN: ShownOperation[] = PREVIEW_ITEMS.map((it, i) =>
+  i % 3 === 2 ? { ...it, account: PREVIEW_SECOND_ACCOUNT, ownBank: 'Приорбанк' } : { ...it, ownBank: 'Альфа-Банк' })
+
 const route = useRoute()
 // «Последние операции» (#5/#36): в портале — реальный фид из реестра «Платежи» (`useRecentOperations`),
 // под `?preview=1` — синтетический демо-набор для скриншотов и визуальных тестов. Раньше в портале
@@ -597,25 +605,42 @@ const totalLabel = computed(() =>
 // `?preview=1&empty=1` — пустой старт без портала (#795): иначе увидеть его глазами и в тестах негде,
 // превью всегда несёт синтетический набор операций.
 const previewEmpty = computed(() => previewMode.value && route.query.empty === '1')
-const items = computed<StatementItem[]>(() => (previewMode.value ? (previewEmpty.value ? [] : PREVIEW_ITEMS) : recentOps.value))
-const byDirection = computed(() => splitByDirection(items.value))
+const items = computed<ShownOperation[]>(() => (previewMode.value ? (previewEmpty.value ? [] : PREVIEW_SHOWN) : recentOps.value))
+
+/** Фильтр по НАШЕМУ реквизиту (#805) — поверх уже загруженного списка, без запроса. При обрезке
+ *  страницей реестра он отбирает только из загруженного, и об этом говорит та же подпись обрезки. */
+const accountOptions = computed(() => accountFilterOptions(items.value))
+const accountFilter = ref('')
+watch(accountOptions, (opts) => {
+  if (accountFilter.value && !opts.some(o => o.value === accountFilter.value)) accountFilter.value = ''
+})
+function setAccount(a: string): void {
+  accountFilter.value = a
+  page.value = 1
+}
+const byAccount = computed(() =>
+  accountFilter.value ? items.value.filter(i => i.account.trim() === accountFilter.value) : items.value)
+const byDirection = computed(() => splitByDirection(byAccount.value))
 
 // Filter chips (labels keep the "(N)" counts). Default "all" shows everything.
 type Filter = 'all' | OperationDirection
 const filter = ref<Filter>('all')
 const chips = computed(() => [
-  { value: 'all' as Filter, label: `Все (${items.value.length})` },
-  { value: 'credit' as Filter, label: `Приходы (${byDirection.value.credits.length})` },
-  { value: 'debit' as Filter, label: `Расходы (${byDirection.value.debits.length})` }
+  { value: 'all' as Filter, label: 'Все', count: byAccount.value.length },
+  { value: 'credit' as Filter, label: 'Приходы', count: byDirection.value.credits.length },
+  { value: 'debit' as Filter, label: 'Расходы', count: byDirection.value.debits.length }
 ])
 const shown = computed(() =>
-  filter.value === 'all' ? items.value : items.value.filter(i => i.direction === filter.value)
+  filter.value === 'all' ? byAccount.value : byAccount.value.filter(i => i.direction === filter.value)
 )
+/** «Сумма, BYN» — только если валюта одна у всех показанных строк (иначе она остаётся в строках). */
+const headerCurrency = computed(() => sharedCurrency(shown.value))
 
 // Pagination (renders only when it overflows a page).
 const perPage = 10
 const page = ref(1)
 const paged = computed(() => shown.value.slice((page.value - 1) * perPage, page.value * perPage))
+const pageCaption = computed(() => pageRangeCaption(page.value, perPage, shown.value.length))
 function setFilter(f: Filter) {
   filter.value = f
   page.value = 1
@@ -711,9 +736,16 @@ const settingsReady = computed(() => !isLauncher.value && (!inPortal.value || ch
 // статуса. Тот же принцип уже записан для полосы статуса при 403 от `/api/setup-status`:
 // «нам не дали посмотреть» и «настраивать нечего» — разные вещи.
 const settingsFailed = computed(() => inPortal.value && chatSettings.loadFailed.value)
+/** Чат прочитан и не выбран. Только по УСПЕШНО прочитанным настройкам: при сбое чтения (#705)
+ *  «не выбран» было бы утверждением о том, чего мы не видели. Вне портала (превью) — по дефолтам. */
+const chatMissing = computed(() => !configured.value
+  && (inPortal.value ? chatSettings.loaded.value && !settingsFailed.value : previewMode.value))
 const showSetupBanner = computed(() =>
   !isLauncher.value && inPortal.value && chatSettings.loaded.value
-  && !settingsFailed.value && !configured.value)
+  && !settingsFailed.value && !configured.value
+  // Пустой старт админа (#805) сам говорит «Не выбран чат уведомлений» строкой над карточкой —
+  // большой баннер «Приложение не настроено» спрятал бы оба его действия.
+  && !(isAdmin.value && showEmptyStart.value))
 
 // Карточка статуса и пустой старт (#795).
 // ⚠ Пустой старт — только когда ТОЧНО нечего показывать: прогонов не было, операций нет и
@@ -886,36 +918,27 @@ watch(() => items.value.length, async () => {
         v-if="!isBitrixMobile && !isLauncher"
         #header
       >
+        <!-- ⚠ На узком экране (#805) шапка ПЕРЕНОСИТСЯ: полный заголовок «Банковские выписки» —
+             первой строкой, кнопки под ним, и «Загрузить выписку» сохраняет подпись. Прежде
+             заголовок урезали до «Выписки», а подпись кнопки прятали: в одну строку на 375 px не
+             помещалось ни то, ни другое. -->
         <B24DashboardNavbar
           :toggle="false"
           title="Банковские выписки"
+          :b24ui="{ root: 'max-sm:h-auto max-sm:flex-wrap max-sm:py-3 max-sm:gap-y-3', left: 'max-sm:w-full', title: 'max-sm:text-[22px]' }"
         >
-          <!-- Короткий заголовок на узком экране: полный не помещался рядом с кнопками даже после
-               того, как у них убрали подписи, — срезалась последняя буква, и это читается как
-               поломка. Обрезка средствами CSS (`truncate`) дала бы то же самое, только многоточием;
-               здесь мы выбираем, ЧТО показать, а не чем закончить. -->
-          <template #title>
-            <span class="sm:hidden">Выписки</span>
-            <span class="hidden sm:inline">Банковские выписки</span>
-          </template>
-
           <template #right>
-            <!-- ⚠ Подписи кнопок скрыты ниже `sm` — иначе они выдавливают заголовок: на 375 px
-                 «Банковские выписки» ужималось до «Бан!». Скрывать шапку целиком тут нельзя:
-                 `isBitrixMobile` — это мобильное ПРИЛОЖЕНИЕ по UA, а узкий БРАУЗЕР им не является,
-                 и он остался бы с тем же обрезанным заголовком. Подпись уезжает слотом, а не
-                 пропом `label`: проп рисует её сам, обернуть его нечем. Иконка остаётся всегда,
-                 `aria-label` даёт имя кнопке для скринридера. -->
+            <!-- Подпись у «Загрузить выписку» есть всегда (#805); у «Настроек» ниже `sm` — только
+                 иконка с `aria-label`. -->
             <B24Button
               :icon="UploadFileIcon"
               color="air-primary"
               size="sm"
               aria-label="Загрузить выписку"
-              class="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
+              label="Загрузить выписку"
+              class="min-h-11 sm:min-h-0"
               @click="openImport"
-            >
-              <span class="hidden sm:inline">Загрузить выписку</span>
-            </B24Button>
+            />
 
             <B24Button
               v-if="canOpenSettings"
@@ -1059,6 +1082,15 @@ watch(() => items.value.length, async () => {
           <!-- Пустой старт (#795): импорта не было и подключать нечего (или не-админу не видно) —
                вместо «Ещё не запускалась» два действия. «Подключить банк» — только админу:
                не-админа настройки встретили бы отказом. -->
+          <B24Alert
+            v-if="showEmptyStart && chatMissing && canOpenSettings"
+            color="air-primary-warning"
+            title="Не выбран чат уведомлений"
+            description="Без него приложение не может сообщить об оплате."
+            :actions="[{ label: 'Выбрать чат', color: 'air-secondary-no-accent', size: 'sm', onClick: () => { void openSettings() } }]"
+            orientation="horizontal"
+            data-testid="empty-chat-warning"
+          />
           <B24Card
             v-if="showEmptyStart"
             data-testid="empty-start"
@@ -1100,7 +1132,7 @@ watch(() => items.value.length, async () => {
             <template #header>
               <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <h2 class="font-semibold">
-                  Последние операции
+                  Операции
                 </h2>
                 <!-- ⚠ Подпись периода — не украшение: без неё список и сводка над ним не отвечают
                      на первый вопрос бухгалтера «а это за какой срок?». -->
@@ -1108,22 +1140,35 @@ watch(() => items.value.length, async () => {
               </div>
             </template>
 
-            <!-- Период показа (#42). Отбор идёт по ДАТЕ ОПЕРАЦИИ, а не по времени записи. -->
+            <!-- Период показа (#42) и направление — сегментами в одну строку (#805). Отбор периода
+                 идёт по ДАТЕ ОПЕРАЦИИ, а не по времени записи. -->
+            <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+              <SegmentedControl
+                :options="OPERATION_PERIOD_PRESETS"
+                :model-value="period"
+                aria-label="Период показа операций"
+                @select="setPeriod"
+              />
+              <SegmentedControl
+                :options="chips"
+                :model-value="filter"
+                aria-label="Направление операций"
+                @select="setFilter"
+              />
+            </div>
+            <!-- Реквизит (#805): только когда в загруженном списке больше одного нашего счёта. -->
             <div
-              role="group"
-              aria-label="Период показа операций"
-              class="flex flex-wrap items-center gap-2"
+              v-if="accountOptions.length"
+              class="mt-3 flex items-center gap-2"
+              data-testid="account-filter"
             >
-              <span class="text-xs text-(--ui-color-base-3)">Период:</span>
-              <B24Button
-                v-for="p in OPERATION_PERIOD_PRESETS"
-                :key="p.value"
-                :label="p.label"
-                :color="period === p.value ? 'air-primary' : 'air-tertiary-no-accent'"
-                :aria-pressed="period === p.value"
-                size="sm"
-                class="min-h-11 sm:min-h-0"
-                @click="setPeriod(p.value)"
+              <span class="shrink-0 text-xs text-(--ui-color-base-3)">Реквизит:</span>
+              <SegmentedControl
+                :options="[{ value: '', label: 'Все' }, ...accountOptions.map(o => ({ value: o.value, label: o.label }))]"
+                :model-value="accountFilter"
+                aria-label="Наш счёт"
+                class="min-w-0"
+                @select="setAccount"
               />
             </div>
             <B24FormField
@@ -1162,33 +1207,14 @@ watch(() => items.value.length, async () => {
                 v-else-if="recentTruncated"
                 class="mt-3 text-xs text-(--ui-color-base-3)"
               >
-                В периоде {{ totalLabel }} — загружены последние {{ recentOps.length }}. Более короткий срок покажет остальные; весь реестр целиком — в смарт-процессе «Платежи».
+                В периоде {{ totalLabel }} — загружены последние {{ recentOps.length }}. Более короткий срок покажет остальные; весь реестр целиком — в смарт-процессе «Платежи».{{ accountOptions.length ? ' Фильтр по реквизиту отбирает только из загруженных.' : '' }}
               </p>
-            </div>
-
-            <!-- Filter chips -->
-            <div
-              role="group"
-              aria-label="Направление операций"
-              class="mt-4 flex flex-wrap items-center gap-2"
-            >
-              <span class="text-xs text-(--ui-color-base-3)">Показывать:</span>
-              <B24Button
-                v-for="c in chips"
-                :key="c.value"
-                :label="c.label"
-                :color="filter === c.value ? 'air-primary' : 'air-tertiary-no-accent'"
-                :aria-pressed="filter === c.value"
-                size="sm"
-                class="min-h-11 sm:min-h-0"
-                @click="setFilter(c.value)"
-              />
             </div>
 
             <!-- Column header -->
             <div class="mt-4 flex items-center justify-between border-b border-(--ui-color-design-tinted-na-stroke) pb-2 text-xs text-(--ui-color-base-3)">
-              <span>Операция</span>
-              <span>Сумма</span>
+              <span>Контрагент и назначение</span>
+              <span data-testid="amount-header">{{ headerCurrency ? `Сумма, ${headerCurrency}` : 'Сумма' }}</span>
             </div>
 
             <!-- `reserve-rows` держит высоту страницы: последняя страница короче, и без резерва
@@ -1198,26 +1224,39 @@ watch(() => items.value.length, async () => {
                  выбранный срок. Пока грузим — молчим о причинах вовсе. -->
             <OperationList
               :items="paged"
+              :currency-in-header="headerCurrency !== ''"
               :reserve-rows="shown.length > perPage ? perPage : 0"
               :empty-title="recentLoading ? 'Загружаем…' : (status.state === 'never' ? '' : 'За выбранный период операций нет')"
               :empty-hint="recentLoading ? 'Спрашиваем портал за выбранный период.' : (status.state === 'never' ? '' : `Показано ${periodCaption}. Выберите срок длиннее, если ждёте более ранние операции.`)"
             />
 
-            <!-- Pagination shows only when operations overflow a page (real data). -->
-            <B24Pagination
-              v-if="shown.length > perPage"
-              v-model:page="page"
-              :total="shown.length"
-              :items-per-page="perPage"
-              :b24ui="{ item: 'min-h-11 sm:min-h-0', first: 'min-h-11 sm:min-h-0', prev: 'min-h-11 sm:min-h-0', next: 'min-h-11 sm:min-h-0', last: 'min-h-11 sm:min-h-0' }"
-              class="mt-4 justify-center"
-            />
+            <!-- Пагинация с подписью «1–10 из N» (#805). N — загруженное: при обрезке страницей
+                 реестра выше уже сказано, что в периоде больше. -->
+            <div
+              v-if="shown.length"
+              class="mt-4 flex flex-wrap items-center justify-between gap-2"
+            >
+              <span
+                class="text-xs text-(--ui-color-base-3)"
+                data-testid="page-caption"
+              >{{ pageCaption }}</span>
+              <B24Pagination
+                v-if="shown.length > perPage"
+                v-model:page="page"
+                :total="shown.length"
+                :items-per-page="perPage"
+                :b24ui="{ item: 'min-h-11 sm:min-h-0', first: 'min-h-11 sm:min-h-0', prev: 'min-h-11 sm:min-h-0', next: 'min-h-11 sm:min-h-0', last: 'min-h-11 sm:min-h-0' }"
+              />
+            </div>
           </B24Card>
         </template>
       </template>
 
       <template #footer>
-        <BuildFooter dev-link />
+        <BuildFooter
+          app
+          dev-link
+        />
       </template>
     </B24DashboardPanel>
   </InPortalGate>

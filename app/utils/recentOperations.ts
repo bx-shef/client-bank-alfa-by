@@ -79,7 +79,13 @@ export type CrmLanding
 
 /** Операция витрины: строка выписки плюс то, что приложение с ней сделало. Поле необязательное —
  *  у предпросмотра разбора (`/import`) его нет, и строка там рисуется как раньше. */
-export type ShownOperation = StatementItem & { crm?: CrmLanding }
+export type ShownOperation = StatementItem & {
+  crm?: CrmLanding
+  /** НАШ банк операции — подпись из колонки реестра «Банк» (её пишет `paymentRegistryWrite` через
+   *  `BANK_LABELS`). Пусто у элементов до #575 и у предпросмотра: тогда фильтр реквизита честно
+   *  называет только счёт (#805). */
+  ownBank?: string
+}
 
 /** Компания-плательщик элемента реестра. Имя добирается отдельным запросом (`buildCompanyTitlesCall`),
  *  поэтому здесь оно пустое. ⚠ Портал отдаёт «нет компании» нулём, а не пустотой. */
@@ -171,6 +177,7 @@ export function paymentElementToStatementItem(item: Record<string, unknown>, pay
     currency: str(PAYMENT_SP_FIELDS.currency.postfix),
     purpose: str(PAYMENT_SP_FIELDS.purpose.postfix),
     acceptDate,
+    ownBank: str(PAYMENT_SP_FIELDS.bank.postfix).trim(),
     counterparty: {
       name: str(PAYMENT_SP_FIELDS.counterparty.postfix),
       unp: str(PAYMENT_SP_FIELDS.counterpartyUnp.postfix),
