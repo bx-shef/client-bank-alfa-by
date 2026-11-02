@@ -302,7 +302,7 @@ function rowMenu(a: ConnectedBankAccount) {
     // подключения, ставшего нерабочим (пауза не останавливает старение токена, а без опроса его
     // никто не продлевает попутно), её место занимает «Переподключить». Тогда снять паузу было
     // нечем вовсе: в строке «Переподключить», в меню пункт «Пауза» скрыт как уже нажатый.
-    ...(!pending && a.pollPaused
+    ...(!pending && a.pollPaused && showsHint(a)
       ? [{
           label: 'Возобновить опрос',
           testid: `resume-menu-${a.id}`,
@@ -548,6 +548,7 @@ defineExpose({ reload: load })
                    не читать, а «подключён N назад» строчкой ниже и так всё говорит. -->
               <B24Badge
                 v-if="healthBadge(a)"
+                data-testid="health-badge"
                 :color="healthBadge(a)!.color"
                 size="xs"
                 :label="healthBadge(a)!.label"

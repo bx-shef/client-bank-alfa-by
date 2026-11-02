@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useSetupStatus } from '~/composables/useSetupStatus'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { buildReadiness, isFullyReady } from '~/utils/setupReadiness'
@@ -139,19 +140,17 @@ onBeforeUnmount(() => {
           data-testid="readiness-count"
         >{{ progress.label }}</span>
       </div>
-      <!-- Полоса прогресса (#809). Число рядом несёт тот же смысл текстом — цвет не единственный носитель. -->
+      <!-- Полоса прогресса (#809) — декоративная: то же «N из M» уже стоит текстом рядом, и озвучивать
+           его второй раз незачем. Цвета — токены v2: заливка `--tai-accent` против дорожки
+           `--tai-accent-soft` дают ≈7:1 в обеих темах (порог для нетекстовых элементов 3:1). -->
       <div
         v-if="listShown"
-        class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-(--ui-color-base-7)"
-        role="progressbar"
-        :aria-valuenow="progress.done"
-        aria-valuemin="0"
-        :aria-valuemax="progress.total"
-        :aria-label="`Настроено ${progress.label}`"
+        class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-(--tai-accent-soft)"
+        aria-hidden="true"
         data-testid="readiness-progress"
       >
         <div
-          class="h-full rounded-full bg-(--ui-color-accent-main-primary)"
+          class="h-full rounded-full bg-(--tai-accent)"
           :style="{ width: `${progress.percent}%` }"
         />
       </div>
@@ -198,6 +197,14 @@ onBeforeUnmount(() => {
     />
 
     <template v-else>
+      <!-- ⚠ Синтетика обязана быть ПОМЕЧЕНА: без пометки «5 из 7» читается как состояние портала. -->
+      <p
+        v-if="showPreview"
+        class="mb-3 rounded-md border border-(--ui-color-design-tinted-na-stroke) px-3 py-2 text-xs text-(--ui-color-base-3)"
+        data-testid="readiness-preview-example"
+      >
+        Пример: так выглядит готовность внутри портала Bitrix24. Данные вымышленные.
+      </p>
       <ul class="space-y-3">
         <li
           v-for="i in items"

@@ -181,25 +181,22 @@ describe('ConnectedBankAccounts — состояние подключения (#
 
   it('в полосе обновления — «скоро обновим»', async () => {
     listReply.value = [row({ connectedAt: Date.now() - 9 * HOUR })]
-    expect((await mountReady()).text()).toContain('скоро обновим')
+    expect((await mountReady()).find('[data-testid="health-badge"]').text()).toBe('скоро обновим')
   })
 
   it('старше срока жизни — «подключение истекло»', async () => {
     listReply.value = [row({ connectedAt: Date.now() - 11 * HOUR })]
-    expect((await mountReady()).text()).toContain('истекло')
+    expect((await mountReady()).find('[data-testid="health-badge"]').text()).toBe('истекло')
   })
 
-  it('без refresh-токена — «нужно переподключить», даже если подключение свежее', async () => {
+  it('без refresh-токена — «нет продления», даже если подключение свежее', async () => {
     listReply.value = [row({ hasRefresh: false })]
-    expect((await mountReady()).text()).toContain('переподключить')
+    expect((await mountReady()).find('[data-testid="health-badge"]').text()).toBe('нет продления')
   })
 
   it('исправное подключение бейджа НЕ получает — иначе значки перестают читать', async () => {
     listReply.value = [row({})]
-    const t = (await mountReady()).text()
-    expect(t).not.toContain('скоро обновим')
-    expect(t).not.toContain('истекло')
-    expect(t).not.toContain('переподключить')
+    expect((await mountReady()).find('[data-testid="health-badge"]').exists()).toBe(false)
   })
 
   it('подсказка доезжает до разметки — бейдж без объяснения бесполезен', async () => {
@@ -372,10 +369,19 @@ describe('#576 пауза автоопроса', () => {
     expect(w.find('[data-testid="reconnect-7"]').exists()).toBe(true)
     const resume = w.find('[data-testid="resume-menu-7"]')
     expect(resume.exists()).toBe(true)
+    // Ровно одно «Возобновить» на строке — без дубля в строке и меню.
+    expect(w.findAll('button').filter(b => b.text().includes('Возобновить')).length).toBe(1)
     await resume.trigger('click')
     await flushPromises()
     const call = fetchMock.mock.calls.find(c => c[0] === '/api/bank/pause')
     expect((call?.[1] as { body: { paused: boolean } }).body.paused).toBe(false)
+  })
+
+  it('приостановленное РАБОЧЕЕ — «Возобновить» в строке, в меню дубля нет (#809)', async () => {
+    listReply.value = [row({ pollPaused: true })]
+    const w = await mountReady()
+    expect(w.find('[data-testid="resume-menu-7"]').exists()).toBe(false)
+    expect(w.findAll('button').filter(b => b.text().includes('Возобновить')).length).toBe(1)
   })
 
   it('поиск сужает список и показывает счётчик «N из M» (#809)', async () => {
