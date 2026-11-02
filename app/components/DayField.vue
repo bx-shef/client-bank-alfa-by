@@ -66,6 +66,8 @@ const minValue = computed(() => toCalendar(props.min))
 </script>
 
 <template>
+  <!-- ⚠ На телефоне поле, кнопка календаря и «Очистить» — не ниже 44 px (#811): общий компонент
+       забора за день и очистки, палец по 32-пиксельной цели промахивается. С `sm` — прежний размер. -->
   <div class="flex items-center gap-2">
     <B24InputDate
       ref="inputDate"
@@ -74,6 +76,7 @@ const minValue = computed(() => toCalendar(props.min))
       :min-value="minValue"
       size="sm"
       locale="ru"
+      :b24ui="{ base: 'min-h-11 sm:min-h-0' }"
       data-testid="day-input"
     >
       <template #trailing>
@@ -89,7 +92,7 @@ const minValue = computed(() => toCalendar(props.min))
             size="sm"
             :icon="CalendarIcon"
             aria-label="Выбрать дату в календаре"
-            class="px-0"
+            class="min-h-11 min-w-11 justify-center px-0 sm:min-h-0 sm:min-w-0"
             data-testid="day-calendar-open"
           />
 
@@ -118,6 +121,7 @@ const minValue = computed(() => toCalendar(props.min))
       v-if="clearable && model"
       size="xs"
       color="air-tertiary-no-accent"
+      class="min-h-11 sm:min-h-0"
       data-testid="day-clear"
       @click="model = ''"
     >

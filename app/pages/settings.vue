@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { NavigationMenuItem } from '@bitrix24/b24ui-nuxt'
 import { useB24 } from '~/composables/useB24'
 import { useIsAdmin } from '~/composables/useIsAdmin'
@@ -80,6 +80,23 @@ const navItems = computed<NavigationMenuItem[]>(() =>
     }
   }))
 )
+// Меню разделов на широком экране — карточками со значками (#811, макет v2).
+const NAV_CARD_UI = {
+  list: 'space-y-1.5',
+  linkLabel: 'whitespace-normal text-start leading-tight',
+  link: 'rounded-lg border border-(--tai-border) bg-(--tai-surface) px-3 py-2.5 data-[active]:border-(--tai-accent) data-[active]:bg-(--tai-accent-soft)'
+}
+
+// Активная вкладка мобильной полосы прокручивается в видимую область: раздел из адреса
+// (`?section=cleanup`) иначе оставался бы за правым краем, и человек не видел бы, где он.
+const tabsEl = ref<HTMLElement | null>(null)
+watch(section, async () => {
+  await nextTick()
+  try {
+    tabsEl.value?.querySelector<HTMLElement>('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  } catch { /* старые движки без опций — не страшно */ }
+}, { immediate: true })
+
 const currentSection = computed(() => SETTINGS_SECTIONS.find(s => s.id === section.value))
 
 // Экран настроек, открываемый слайдером портала.
@@ -186,6 +203,7 @@ async function close(): Promise<void> {
             :items="navItems"
             orientation="vertical"
             popover
+            :b24ui="NAV_CARD_UI"
             data-testid="settings-nav"
           />
         </template>
@@ -211,24 +229,47 @@ async function close(): Promise<void> {
         :b24ui="{ root: 'min-h-0', body: 'min-h-0 px-4 pb-4' }"
       >
         <template #header>
-          <!-- ⚠ Тумблер меню ОБЯЗАТЕЛЕН: ниже `lg` список разделов живёт только в оверлее, а
-               открыть его больше нечем — гамбургер рендерится именно навбаром. С `:toggle="false"`
-               на узком экране (а слайдер портала бывает и 640 px) разделы становились недостижимы
-               навсегда. Найдено ревью до выката. -->
+          <!-- Мобильная навигация (#811): горизонтальная полоса вкладок НАД заголовком вместо
+               гамбургера. ⚠ Тумблер навбара снят только потому, что его место заняла полоса: ниже
+               `lg` сайдбар не виден, и без полосы разделы были бы недостижимы (находка ревью #530).
+               Полоса прокручивается вбок, активная вкладка помечена `aria-current`. -->
+          <nav
+            ref="tabsEl"
+            class="lg:hidden overflow-x-auto border-b border-(--tai-border) px-4 pt-2"
+            aria-label="Разделы настроек"
+            data-testid="settings-tabs"
+          >
+            <ul class="flex gap-1 whitespace-nowrap">
+              <li
+                v-for="s in SETTINGS_SECTIONS"
+                :key="s.id"
+              >
+                <button
+                  type="button"
+                  class="inline-flex min-h-11 items-center gap-1.5 rounded-t-md border-b-2 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--tai-focus)"
+                  :class="section === s.id
+                    ? 'border-(--tai-accent) font-semibold text-(--tai-text)'
+                    : 'border-transparent text-(--tai-text-2)'"
+                  :aria-current="section === s.id ? 'page' : undefined"
+                  @click="section = s.id"
+                >
+                  <component
+                    :is="SECTION_ICONS[s.id]"
+                    class="size-5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {{ s.label }}
+                </button>
+              </li>
+            </ul>
+          </nav>
+          <!-- Строки-подзаголовка под названием раздела больше нет (#811, по макету v2): что делает
+               раздел, говорит его собственное содержимое. -->
           <B24DashboardNavbar
             :b24ui="{ root: 'ps-4' }"
+            :toggle="false"
             :title="currentSection?.label || 'Важные параметры'"
           />
-          <!-- ⚠ `accent="default"`, а не `less`: замерено — `less` на 11 px даёт 3.07:1 в
-                 светлой теме при пороге 4.5 (docs/PAGE_GUIDE.md §9), то есть самым нечитаемым на
-                 экране оказывалось единственное объяснение, что этот раздел делает. -->
-          <ProseP
-            accent="default"
-            class="mb-6 shrink-0 flex items-center justify-between pe-4 lg:ps-4 lg:pe-4 gap-1.5 ps-4"
-            data-testid="section-hint"
-          >
-            {{ currentSection?.hint }}
-          </ProseP>
         </template>
 
         <template #body>

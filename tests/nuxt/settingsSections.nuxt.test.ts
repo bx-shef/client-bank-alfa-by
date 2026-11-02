@@ -76,16 +76,19 @@ describe('разделы настроек — проводка (#530)', () => {
       .toEqual(['auto', 'bank', 'chats', 'cleanup', 'distribution', 'exclusions', 'recognition'])
   })
 
-  it.each(SETTINGS_SECTIONS.map(s => [s.label, s.id, s.hint] as const))(
+  it.each(SETTINGS_SECTIONS.map(s => [s.label, s.id] as const))(
     'раздел «%s»: своё содержимое, свой заголовок, экран готовности',
-    async (label, id, hint) => {
+    async (label, id) => {
       const wrapper = await mountReady()
       await openSection(wrapper, label)
 
       // Содержимое — иначе раздел можно опустошить, и никто не заметит.
       expect(wrapper.find(ANCHOR[id]).exists(), `раздел «${label}» пуст`).toBe(true)
-      // Подсказка привязана к АКТИВНОМУ разделу, а не к первому в списке.
-      expect(wrapper.find('[data-testid="section-hint"]').text()).toBe(hint)
+      // Строки-подзаголовка нет (#811, макет v2), а мобильная полоса вкладок подсвечивает тот же раздел.
+      expect(wrapper.find('[data-testid="section-hint"]').exists()).toBe(false)
+      const tab = wrapper.find('[data-testid="settings-tabs"]').findAll('[aria-current]')
+      expect(tab).toHaveLength(1)
+      expect(tab[0]!.text().trim()).toBe(label)
       // ⚠ Требование issue дословно: готовность остаётся на КАЖДОМ экране.
       expect(wrapper.find('[data-testid="setup-readiness"]').exists(), 'пропала готовность').toBe(true)
       // Предпросмотр чата — только там, где он про эти правила.
@@ -137,6 +140,14 @@ describe('разделы настроек — проводка (#530)', () => {
     await addRule(wrapper, 'exclude-counterparty', 'BY11')
     await addRule(wrapper, 'exclude-counterparty', 'BY22')
     expect(useChatSettings().settings.chat.rules.excludeCounterpartyAccounts).toEqual(['BY11', 'BY22'])
+  })
+
+  it('счёт в чипе — группами по четыре, а в настройках — как ввели (#811)', async () => {
+    const wrapper = await mountReady()
+    await openSection(wrapper, 'Исключения')
+    await addRule(wrapper, 'exclude-counterparty', 'BY04ALFA30120000000000000000')
+    expect(useChatSettings().settings.chat.rules.excludeCounterpartyAccounts).toEqual(['BY04ALFA30120000000000000000'])
+    expect(wrapper.find('[data-testid="exclude-counterparty-chip"]').text()).toContain('BY04 ALFA 3012 0000')
   })
 
   it('«Отмена»/перечитывание: чипы — серверные, несохранённый черновик в поле стёрт', async () => {
@@ -193,6 +204,18 @@ describe('разделы настроек — проводка (#530)', () => {
     await goto.trigger('click')
     await nextTick()
     expect(wrapper.find('[data-testid="section-title"]').text()).toBe('Уведомления в чат')
+  })
+})
+
+describe('мобильная полоса вкладок (#811)', () => {
+  it('клик по вкладке открывает раздел', async () => {
+    const wrapper = await mountReady()
+    const tab = wrapper.find('[data-testid="settings-tabs"]').findAll('button').find(b => b.text().trim() === 'Очистка')
+    await tab!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find(ANCHOR.cleanup).exists()).toBe(true)
+    const active = wrapper.find('[data-testid="settings-nav"]').findAll('[aria-current]')
+    expect(active[0]!.text().trim()).toBe('Очистка')
   })
 })
 

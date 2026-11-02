@@ -24,8 +24,6 @@ export type SettingsSectionId = typeof SETTINGS_SECTION_IDS[number]
 export interface SettingsSection {
   id: SettingsSectionId
   label: string
-  /** Короткая подпись под заголовком раздела — чтобы «что это» читалось без открытия. */
-  hint: string
 }
 
 /**
@@ -36,16 +34,16 @@ export interface SettingsSection {
  * Дальше — то, что настраивают в первый день (чат), потом более редкое.
  */
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
-  { id: 'bank', label: 'Подключение банка', hint: 'Онлайн-импорт из Альфы и Приорбанка' },
-  { id: 'chats', label: 'Уведомления в чат', hint: 'Куда и о чём писать' },
-  { id: 'distribution', label: 'Смарт-процессы', hint: 'Служебные СП и журнал распределения' },
-  { id: 'exclusions', label: 'Исключения', hint: 'Что не переносить в CRM' },
-  { id: 'auto', label: 'Авто-проведение', hint: 'Приложение само проводит оплаты' },
-  { id: 'recognition', label: 'Карта распознавания', hint: 'Как искать номера в назначении' },
+  { id: 'bank', label: 'Подключение банка' },
+  { id: 'chats', label: 'Уведомления в чат' },
+  { id: 'distribution', label: 'Смарт-процессы' },
+  { id: 'exclusions', label: 'Исключения' },
+  { id: 'auto', label: 'Авто-проведение' },
+  { id: 'recognition', label: 'Карта распознавания' },
   // ⚠ ПОСЛЕДНИМ намеренно, и это не «менее важно». Раздел удаляет записи из CRM НЕОБРАТИМО, а
   // порядок здесь — порядок знакомства: человек, впервые открывший настройки, должен дойти до
   // разрушающего действия последним, а не наткнуться на него по дороге к чату.
-  { id: 'cleanup', label: 'Очистка', hint: 'Стереть дела, созданные приложением' }
+  { id: 'cleanup', label: 'Очистка' }
 ]
 
 /** С какого раздела открывается экран без явного указания. */

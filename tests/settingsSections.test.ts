@@ -19,11 +19,10 @@ describe('разделы настроек (#530)', () => {
     expect(new Set(SETTINGS_SECTION_IDS).size).toBe(SETTINGS_SECTION_IDS.length)
   })
 
-  it('у каждого раздела есть название и подсказка', () => {
-    // Подсказка — не украшение: по одному названию «Смарт-процессы» не понять, надо ли туда идти.
+  it('у каждого раздела есть название', () => {
+    // Подсказки под названием больше нет (#811, макет v2): что делает раздел, говорит его содержимое.
     for (const s of SETTINGS_SECTIONS) {
       expect(s.label.length, `${s.id}: пустое название`).toBeGreaterThan(2)
-      expect(s.hint.length, `${s.id}: пустая подсказка`).toBeGreaterThan(5)
     }
   })
 

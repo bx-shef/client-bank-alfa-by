@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { recognizeByMatrices } from '~/utils/purposeMatch'
 import type { IdentifierKind } from '~/utils/purposeMatch'
-import { ALPHABET_ITEMS, CONFIG_FIELD_ROWS, IDENTIFIER_KIND_ITEMS, IDENTIFIER_KIND_LABELS, blankMatrix, MATRIX_PRESETS, missingPresets } from '~/utils/recognitionKinds'
+import { ALPHABET_ITEMS, CONFIG_FIELD_ROWS, IDENTIFIER_KIND_ITEMS, IDENTIFIER_KIND_LABELS, blankMatrix, MATRIX_PRESETS, matrixFieldSummary, missingPresets } from '~/utils/recognitionKinds'
 
 // Every IdentifierKind must have a label/option (compile-time via Record; this test guards
 // the value data + option order + config-field keys the «карта сопоставления» editor renders.
@@ -93,5 +93,20 @@ describe('MATRIX_PRESETS / missingPresets', () => {
     const [row] = missingPresets([])
     row!.mask = 'изменено'
     expect(MATRIX_PRESETS[0]!.mask).not.toBe('изменено')
+  })
+})
+
+describe('matrixFieldSummary (#811)', () => {
+  it('виду без поля колонка пуста', () => {
+    expect(matrixFieldSummary('invoice-number', { 'deal-field': 'UF_X' })).toBeNull()
+  })
+  it('незаданное поле — «не задано» и признак нехватки', () => {
+    expect(matrixFieldSummary('deal-field', {})).toEqual({ text: 'не задано', missing: true })
+    expect(matrixFieldSummary('smart-field', { 'smart-entity': '1044' })).toEqual({ text: 'не задано', missing: true })
+  })
+  it('заданные поля — значениями', () => {
+    expect(matrixFieldSummary('smart-field', { 'smart-entity': '1044', 'smart-field': 'UF_CRM_5_NUM' }))
+      .toEqual({ text: '1044 · UF_CRM_5_NUM', missing: false })
+    expect(matrixFieldSummary('smart-id', { 'smart-entity': ' 1044 ' })).toEqual({ text: '1044', missing: false })
   })
 })
