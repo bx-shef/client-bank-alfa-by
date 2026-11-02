@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import StatementUpload from '~/components/StatementUpload.vue'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import OperationList from '~/components/OperationList.vue'
+import ImportPreviewTable from '~/components/ImportPreviewTable.vue'
 import { decodeAndParse } from '~/utils/importUpload'
 import { splitByDirection } from '~/utils/statement'
 
@@ -163,7 +163,7 @@ describe('StatementUpload', () => {
     const chip = (label: string) => wrapper.findAll('button').find(b => b.text().startsWith(label))!
     expect(chip('Приходы').text()).toBe(`Приходы (${credits.length})`)
     expect(chip('Расходы').text()).toBe(`Расходы (${debits.length})`)
-    const rows = () => (wrapper.findComponent(OperationList).props('items') as unknown[]).length
+    const rows = () => (wrapper.findComponent(ImportPreviewTable).props('items') as unknown[]).length
 
     await chip('Приходы').trigger('click')
     expect(rows()).toBe(credits.length)
@@ -186,5 +186,18 @@ describe('StatementUpload', () => {
     sessionStorage.removeItem('cba.import.batches')
     const wrapper = await mountSuspended(StatementUpload)
     expect(wrapper.findAllComponents({ name: 'FeedbackWidget' })).toHaveLength(0)
+  })
+
+  it('плитки итогов вместо графика, ✕ убирает файл из выборки (#807)', async () => {
+    const bytes = readFileSync(fixture('paritet/settlement-rub.txt'))
+    const wrapper = await mountSuspended(StatementUpload)
+    await drop(wrapper, 'paritet.txt', bytes)
+    expect(wrapper.find('[data-testid="import-tiles"]').exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'ImportStatsChart' }).exists(), 'график живёт на /app').toBe(false)
+    expect(wrapper.findAll('[data-testid="preview-row"]').length).toBeLessThanOrEqual(20)
+    await wrapper.find('[data-testid="remove-file"]').trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="file-list"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="write-crm"]').exists()).toBe(false)
   })
 })
