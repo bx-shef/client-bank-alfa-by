@@ -32,6 +32,7 @@ import { handleTriggerFireJob, type TriggerFireJobDeps } from '../utils/triggerF
 import { handleDeletionJob, type DeletionReconcileDeps } from '../utils/deletionReconcile'
 import { hasTriggerLedgerFact, reconcileTargetDeletion, writeLedgerAllocation, writeTriggerLedgerFact } from '../utils/distributionLedgerWrite'
 import { notifyDeletionErrorViaRest } from '../utils/deletionErrorNotify'
+import { findPaymentForCompany, type LinkedPayment } from '../utils/companyPaymentLookup'
 import type { DeletionErrorKind } from '../../app/utils/deletionErrorMessage'
 import { livePortalSdkCall } from '../utils/liveDeps'
 import { distributionSpRef, paymentSpRef } from '../../app/config/distributionSp'
@@ -1221,7 +1222,7 @@ async function fileProgramFeedback(
 /** Best-effort §9.2 error-chat notice for a deletion (company / carrier). Loads the portal's error
  *  chat from settings; no error chat configured → skip. Swallows failures (a chat error must never
  *  fail the reconcile job). PII-free: only the entity kind + id reach the message. */
-async function notifyDeletionError(job: DeletionJob, kind: DeletionErrorKind, freed?: number): Promise<void> {
+async function notifyDeletionError(job: DeletionJob, kind: DeletionErrorKind, freed?: number, payment?: LinkedPayment): Promise<void> {
   try {
     const call = await livePortalSdkCall(job.memberId)
     if (!call) return
@@ -1230,7 +1231,7 @@ async function notifyDeletionError(job: DeletionJob, kind: DeletionErrorKind, fr
       deletionLog.info(`${kind} #${logSafe(job.entityId)} (portal=${portalHash(job.memberId)}) — no error chat, skip`)
       return
     }
-    await notifyDeletionErrorViaRest(kind, job.entityId, dialogId, call, freed !== undefined ? { freed } : {}, job.memberId)
+    await notifyDeletionErrorViaRest(kind, job.entityId, dialogId, call, { ...(freed !== undefined ? { freed } : {}), ...(payment ? { payment } : {}) }, job.memberId)
   } catch (e) {
     deletionLog.warning(`error-chat notify failed: ${kind}, portal=${portalHash(job.memberId)}: ${(e as Error)?.message}`)
   }
@@ -1269,7 +1270,20 @@ export function liveDeletionDeps(): DeletionReconcileDeps {
     },
     // LIVE: a deleted company / damaged carrier posts a §9.2 notice to the portal's error chat
     // (best-effort — a chat failure never fails the job; no error chat configured → skip).
-    notifyCompanyDeleted: job => notifyDeletionError(job, 'company'),
+    // #817: связь доказывается элементом реестра «Платежи»; реестр не настроен ⇒ молчим.
+    // Ошибка вызова пробрасывается — повтор джобы, как у ветки сделок/счетов.
+    findCompanyPayment: async (job, cfg) => {
+      if (!cfg.paymentSpEtid) {
+        deletionLog.info(`company #${logSafe(job.entityId)} (portal=${portalHash(job.memberId)}) — payment SP not configured, linkage unprovable, skip`)
+        return null
+      }
+      const call = await livePortalSdkCall(job.memberId)
+      if (!call) return null
+      const found = await findPaymentForCompany(cfg.paymentSpEtid, job.entityId, call)
+      if (!found) deletionLog.info(`company #${logSafe(job.entityId)} (portal=${portalHash(job.memberId)}) — not referenced by payment registry, skip`)
+      return found
+    },
+    notifyCompanyDeleted: (job, payment) => notifyDeletionError(job, 'company', undefined, payment),
     notifyCarrierDamaged: job => notifyDeletionError(job, 'payment-carrier'),
     // A hard-deleted dist row carries no parent link → can't target a recompute; manual «пересчитать» covers it.
     recomputeParent: async (job) => {

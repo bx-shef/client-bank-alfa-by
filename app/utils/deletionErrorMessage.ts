@@ -32,17 +32,26 @@ const KIND_RU: Record<DeletionErrorKind, string> = {
  *   Удалён элемент-носитель платежа #100 — проверьте и при необходимости переобработайте операцию.
  *
  *   [b]⚠️ Удалена компания[/b]                        (company)
- *   Удалена компания #7, связанная с платежом — потерян ответственный; переназначьте вручную.
+ *   Удалена компания #7, связанная с платежом «Приход 450,00 BYN от ИП Иванов» (#45) — потерян ответственный; переназначьте вручную.
+ *
+ * ⚠ Компании (#817): `opts.payment` — элемент реестра, доказавший связь. Без него сообщения НЕТ
+ * (`null`): утверждать «связанная с платежом» без доказательства — та самая ложь, ради которой
+ * #817. Заголовок элемента — текст плательщика, поэтому через `neutralizeBb`.
  */
-export function buildDeletionErrorMessage(kind: DeletionErrorKind, id: string, opts: { freed?: number } = {}): string | null {
+export function buildDeletionErrorMessage(kind: DeletionErrorKind, id: string, opts: { freed?: number, payment?: { id: string, title: string } } = {}): string | null {
   const safeId = neutralizeBb(String(id))
   const label = KIND_RU[kind]
   if (!label) return null
 
   if (kind === 'company') {
+    const p = opts.payment
+    if (!p || !String(p.id)) return null
+    const pid = neutralizeBb(String(p.id))
+    const title = neutralizeBb(String(p.title ?? '').trim())
+    const named = title ? `«${title}» (#${pid})` : `#${pid}`
     return [
       '[b]⚠️ Удалена компания[/b]',
-      `Удалена компания #${safeId}, связанная с платежом — потерян ответственный; переназначьте вручную.`
+      `Удалена компания #${safeId}, связанная с платежом ${named} — потерян ответственный; переназначьте вручную.`
     ].join('\n')
   }
 
