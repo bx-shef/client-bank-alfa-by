@@ -456,7 +456,9 @@ async function onErase(): Promise<void> {
           </p>
           <div class="flex flex-wrap gap-2">
             <B24Button
-              :label="`Удалить ${pending.count} ${pluralRu(pending.count, ['дело', 'дела', 'дел'])}`"
+              :label="pending.capped
+                ? `Удалить ${pending.count} и более дел`
+                : `Удалить ${pending.count} ${pluralRu(pending.count, ['дело', 'дела', 'дел'])}`"
               color="air-primary-alert"
               class="min-h-11 sm:min-h-0"
               :loading="erasing"
@@ -474,6 +476,13 @@ async function onErase(): Promise<void> {
           </div>
         </div>
 
+        <!-- Ошибка стирания — СРАЗУ под карточкой подтверждения, а не в конце раздела (ревью #820):
+             человек смотрит туда, где только что нажал. -->
+        <B24Alert
+          v-if="error"
+          color="air-primary-alert"
+          :description="error"
+        />
         <B24Alert
           v-if="result"
           :color="result.remaining > 0 ? 'air-primary-warning' : 'air-primary-success'"
@@ -481,12 +490,6 @@ async function onErase(): Promise<void> {
           :description="result.remaining > 0
             ? `Под тот же отбор попадает ещё ${result.remaining} — нажмите «Посчитать» и повторите.`
             : 'Под этот отбор больше ничего не осталось.'"
-        />
-
-        <B24Alert
-          v-if="error"
-          color="air-primary-alert"
-          :description="error"
         />
       </section>
     </template>

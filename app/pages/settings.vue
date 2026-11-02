@@ -95,7 +95,7 @@ watch(section, async () => {
   try {
     tabsEl.value?.querySelector<HTMLElement>('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   } catch { /* старые движки без опций — не страшно */ }
-})
+}, { immediate: true })
 
 const currentSection = computed(() => SETTINGS_SECTIONS.find(s => s.id === section.value))
 
@@ -246,7 +246,7 @@ async function close(): Promise<void> {
               >
                 <button
                   type="button"
-                  class="inline-flex min-h-11 items-center gap-1.5 border-b-2 px-3 text-sm"
+                  class="inline-flex min-h-11 items-center gap-1.5 rounded-t-md border-b-2 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--tai-focus)"
                   :class="section === s.id
                     ? 'border-(--tai-accent) font-semibold text-(--tai-text)'
                     : 'border-transparent text-(--tai-text-2)'"

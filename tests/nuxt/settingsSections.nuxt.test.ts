@@ -76,16 +76,15 @@ describe('разделы настроек — проводка (#530)', () => {
       .toEqual(['auto', 'bank', 'chats', 'cleanup', 'distribution', 'exclusions', 'recognition'])
   })
 
-  it.each(SETTINGS_SECTIONS.map(s => [s.label, s.id, s.hint] as const))(
+  it.each(SETTINGS_SECTIONS.map(s => [s.label, s.id] as const))(
     'раздел «%s»: своё содержимое, свой заголовок, экран готовности',
-    async (label, id, hint) => {
+    async (label, id) => {
       const wrapper = await mountReady()
       await openSection(wrapper, label)
 
       // Содержимое — иначе раздел можно опустошить, и никто не заметит.
       expect(wrapper.find(ANCHOR[id]).exists(), `раздел «${label}» пуст`).toBe(true)
       // Строки-подзаголовка нет (#811, макет v2), а мобильная полоса вкладок подсвечивает тот же раздел.
-      void hint
       expect(wrapper.find('[data-testid="section-hint"]').exists()).toBe(false)
       const tab = wrapper.find('[data-testid="settings-tabs"]').findAll('[aria-current]')
       expect(tab).toHaveLength(1)

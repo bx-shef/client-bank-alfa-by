@@ -237,6 +237,29 @@ describe('«Очистка»: подтверждение разоружаетс�
     expect(w.find('[data-testid="erase-confirm-run"]').attributes('disabled')).toBeDefined()
   })
 
+  it('потолок обхода: кнопка говорит «и более», как строка над ней (ревью #820)', async () => {
+    counted.value = { count: 500, capped: true }
+    const w = await mountReady()
+    await btn(w, 'Посчитать')!.trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="erase-confirm-run"]').text()).toBe('Удалить 500 и более дел')
+  })
+
+  it('смена отбора после подсчёта прячет таблицу и стирает введённое слово (ревью #820)', async () => {
+    const w = await mountReady()
+    await btn(w, 'Посчитать')!.trigger('click')
+    await flushPromises()
+    await w.find('input[data-testid="erase-confirm-input"]').setValue('Удалить')
+    await btn(w, 'BY01ALFA')!.trigger('click')
+    await nextTick()
+    expect(w.find('[data-testid="erase-confirm"]').exists()).toBe(false)
+    await btn(w, 'Посчитать')!.trigger('click')
+    await flushPromises()
+    expect((w.find('input[data-testid="erase-confirm-input"]').element as HTMLInputElement).value).toBe('')
+    expect(w.find('[data-testid="erase-confirm-run"]').attributes('disabled')).toBeDefined()
+    expect(fetchMock.mock.calls.some(c => c[0] === '/api/activities/erase')).toBe(false)
+  })
+
   it('смена отбора прячет подтверждение', async () => {
     const w = await mountReady()
     await btn(w, 'Посчитать')!.trigger('click')
