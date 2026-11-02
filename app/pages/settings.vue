@@ -12,6 +12,25 @@ import {
   SETTINGS_SECTIONS
 } from '~/utils/settingsSections'
 import type { SettingsSectionId } from '~/utils/settingsSections'
+import LinkIcon from '@bitrix24/b24icons-vue/outline/LinkIcon'
+import ChatsIcon from '@bitrix24/b24icons-vue/outline/ChatsIcon'
+import SmartProcessIcon from '@bitrix24/b24icons-vue/outline/SmartProcessIcon'
+import FilterIcon from '@bitrix24/b24icons-vue/outline/FilterIcon'
+import RobotIcon from '@bitrix24/b24icons-vue/outline/RobotIcon'
+import SearchIcon from '@bitrix24/b24icons-vue/outline/SearchIcon'
+import TrashcanIcon from '@bitrix24/b24icons-vue/outline/TrashcanIcon'
+
+// Значки пунктов меню разделов (#809, по макету v2). Таблица здесь, а не в `settingsSections.ts`:
+// тот модуль чистый и без Vue. `Record` по идентификатору — новый раздел без значка не соберётся.
+const SECTION_ICONS: Record<SettingsSectionId, typeof LinkIcon> = {
+  bank: LinkIcon,
+  chats: ChatsIcon,
+  distribution: SmartProcessIcon,
+  exclusions: FilterIcon,
+  auto: RobotIcon,
+  recognition: SearchIcon,
+  cleanup: TrashcanIcon
+}
 
 const log = useLogger('settings')
 
@@ -46,6 +65,7 @@ const navItems = computed<NavigationMenuItem[]>(() =>
   SETTINGS_SECTIONS.map(s => ({
     label: s.label,
     value: s.id,
+    icon: SECTION_ICONS[s.id],
     active: section.value === s.id,
     // ⚠ `preventDefault` здесь НЕ нужен и раньше стоял зря: в `select` приходит не клик, а
     // синтетическое событие reka, и отмена его подавляет лишь закрытие раскрытого подменю —

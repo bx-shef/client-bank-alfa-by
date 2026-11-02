@@ -148,6 +148,9 @@ describe('BankConnectCard admin gate', () => {
     expect(wrapper.find('[data-testid="admin-gate"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="bank-connect"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="preview-note"]').exists()).toBe(true)
+    // ⚠ Пометка ВИДИМАЯ (#809): у «Опросить сейчас» в шапке своя пометка только для скринридера,
+    // и видимой на весь раздел остаётся эта — без класса `sr-only`.
+    expect(wrapper.find('[data-testid="preview-note"]').classes()).not.toContain('sr-only')
   })
 })
 
