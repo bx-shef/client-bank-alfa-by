@@ -9,6 +9,8 @@ import CheckIcon from '@bitrix24/b24icons-vue/main/CheckIcon'
 import Cross30Icon from '@bitrix24/b24icons-vue/actions/Cross30Icon'
 import { SETTINGS_SECTIONS, sectionForReadiness, type SettingsSectionId } from '~/utils/settingsSections'
 import AlertIcon from '@bitrix24/b24icons-vue/outline/AlertIcon'
+import { isPreviewQuery } from '~/utils/inPortalGate'
+import { PREVIEW_READINESS, readinessProgress } from '~/utils/readinessPreview'
 
 // ⚠ Карточка не переключает раздел САМА: она живёт и на экране настроек, и (в будущем) где угодно
 // ещё, а знание «какой раздел сейчас открыт» принадлежит форме. Поэтому — событие наружу.
@@ -37,7 +39,12 @@ const chatSettings = useChatSettings()
 /** Мы внутри портала? Вне его серверных фактов нет вовсе. */
 const inFrame = computed(() => setup.inFrame.value)
 
-const items = computed(() => buildReadiness({
+// Превью (#809): вне портала под `?preview=1` — синтетический чек-лист, чтобы вид из макета v2
+// (счётчик «N из M» + полоса) был виден на снимках. Флаг — из роутера (#555).
+const route = useRoute()
+const showPreview = computed(() => !inFrame.value && isPreviewQuery(route.query.preview))
+
+const builtItems = computed(() => buildReadiness({
   settings: chatSettings.settings,
   connectedAccounts: setup.status.value.connectedAccounts,
   pendingAccounts: setup.status.value.pendingAccounts,
@@ -55,6 +62,11 @@ const items = computed(() => buildReadiness({
   // забытая проводка, что уже случилась с `unhealthyAccounts`/`pausedAccounts` (см. выше).
   spFieldNames: setup.status.value.spFieldNames
 }))
+const items = computed(() => (showPreview.value ? [...PREVIEW_READINESS] : builtItems.value))
+const progress = computed(() => readinessProgress(items.value))
+/** Показываем ли чек-лист (а с ним счётчик и полосу): только когда данные настоящие или это превью. */
+const listShown = computed(() => showPreview.value
+  || (inFrame.value && setup.loaded.value && !(setup.error.value && !setup.loadedOk.value)))
 
 const ready = computed(() => isFullyReady(items.value))
 /** Подпись карточки. В computed, а не тернарником в шаблоне: три состояния в одну строку атрибута
@@ -121,18 +133,39 @@ onBeforeUnmount(() => {
         <!-- ⚠ Экран готовности перечисляет, ЧТО не настроено, но не отвечает «а что делать, если
              всё зелёное, а платежей нет». Ссылка ведёт ровно в этот раздел справки. -->
         <HelpLink anchor="not-working" />
+        <span
+          v-if="listShown"
+          class="ms-auto text-sm text-(--ui-color-base-3)"
+          data-testid="readiness-count"
+        >{{ progress.label }}</span>
+      </div>
+      <!-- Полоса прогресса (#809). Число рядом несёт тот же смысл текстом — цвет не единственный носитель. -->
+      <div
+        v-if="listShown"
+        class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-(--ui-color-base-7)"
+        role="progressbar"
+        :aria-valuenow="progress.done"
+        aria-valuemin="0"
+        :aria-valuemax="progress.total"
+        :aria-label="`Настроено ${progress.label}`"
+        data-testid="readiness-progress"
+      >
+        <div
+          class="h-full rounded-full bg-(--ui-color-accent-main-primary)"
+          :style="{ width: `${progress.percent}%` }"
+        />
       </div>
     </template>
 
     <B24Alert
-      v-if="!inFrame"
+      v-if="!inFrame && !showPreview"
       color="air-primary"
       description="Готовность видна внутри портала Bitrix24. Здесь — предпросмотр."
       data-testid="readiness-preview"
     />
 
     <div
-      v-else-if="!setup.loaded.value"
+      v-else-if="!showPreview && !setup.loaded.value"
       class="mx-auto flex min-h-full max-w-lg flex-col items-center justify-center gap-3 px-4 text-center"
       data-testid="loading"
       role="status"
@@ -154,7 +187,7 @@ onBeforeUnmount(() => {
          дефолтам, то есть настроенному порталу рисовались бы красные «Банк подключён» и
          «Автоопрос включён» — состояние, которого мы не читали. -->
     <B24Alert
-      v-else-if="setup.error.value && !setup.loadedOk.value"
+      v-else-if="!showPreview && setup.error.value && !setup.loadedOk.value"
       role="alert"
       aria-live="assertive"
       color="air-primary-alert"

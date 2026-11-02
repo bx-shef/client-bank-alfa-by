@@ -104,7 +104,7 @@ describe('ConnectedBankAccounts', () => {
   it('подключение без счёта помечено и просит выбрать номер (#407)', async () => {
     listReply.value = [{ provider: 'alfa-by', accountKey: PENDING, connectedAt: Date.now(), expiresAt: Date.now(), hasRefresh: true }]
     const wrapper = await mountReady()
-    expect(wrapper.text()).toContain('счёт не выбран')
+    expect(wrapper.text()).toContain('укажите счёт')
     expect(wrapper.find('[data-testid="pending-alfa-by"]').exists()).toBe(true)
     // Временный ключ служебный: его не должно быть НИ в тексте, НИ в атрибутах (aria-label
     // раньше подставлял его в подпись кнопки, и text() этого не ловил).
@@ -186,20 +186,20 @@ describe('ConnectedBankAccounts — состояние подключения (#
 
   it('старше срока жизни — «подключение истекло»', async () => {
     listReply.value = [row({ connectedAt: Date.now() - 11 * HOUR })]
-    expect((await mountReady()).text()).toContain('подключение истекло')
+    expect((await mountReady()).text()).toContain('истекло')
   })
 
   it('без refresh-токена — «нужно переподключить», даже если подключение свежее', async () => {
     listReply.value = [row({ hasRefresh: false })]
-    expect((await mountReady()).text()).toContain('нужно переподключить')
+    expect((await mountReady()).text()).toContain('переподключить')
   })
 
   it('исправное подключение бейджа НЕ получает — иначе значки перестают читать', async () => {
     listReply.value = [row({})]
     const t = (await mountReady()).text()
     expect(t).not.toContain('скоро обновим')
-    expect(t).not.toContain('подключение истекло')
-    expect(t).not.toContain('нужно переподключить')
+    expect(t).not.toContain('истекло')
+    expect(t).not.toContain('переподключить')
   })
 
   it('подсказка доезжает до разметки — бейдж без объяснения бесполезен', async () => {
@@ -364,11 +364,37 @@ describe('#576 пауза автоопроса', () => {
     expect(pauseBtn(await mountReady())!.text()).toContain('Возобновить')
   })
 
+  it('приостановленное И нерабочее подключение всё равно можно возобновить (#809)', async () => {
+    // ⚠ Главная кнопка строки одна: у нерабочего это «Переподключить», и прежде снять паузу было
+    // нечем — пункт «Пауза» в меню скрыт как уже нажатый. Теперь «Возобновить опрос» есть в меню.
+    listReply.value = [row({ pollPaused: true, hasRefresh: false })]
+    const w = await mountReady()
+    expect(w.find('[data-testid="reconnect-7"]').exists()).toBe(true)
+    const resume = w.find('[data-testid="resume-menu-7"]')
+    expect(resume.exists()).toBe(true)
+    await resume.trigger('click')
+    await flushPromises()
+    const call = fetchMock.mock.calls.find(c => c[0] === '/api/bank/pause')
+    expect((call?.[1] as { body: { paused: boolean } }).body.paused).toBe(false)
+  })
+
+  it('поиск сужает список и показывает счётчик «N из M» (#809)', async () => {
+    listReply.value = [row(), row({ id: 8, provider: 'prior-by', accountKey: 'BY02PJCB0002' })]
+    const w = await mountReady()
+    expect(w.find('[data-testid="accounts-counter"]').text()).toBe('2')
+    await w.find('input[aria-label^="Поиск"]').setValue('приор')
+    expect(w.find('[data-testid="accounts-counter"]').text()).toBe('1 из 2')
+    expect(w.text()).toContain('BY02PJCB0002')
+    expect(w.text()).not.toContain('BY01ALFA0001')
+    await w.find('input[aria-label^="Поиск"]').setValue('нет такого')
+    expect(w.find('[data-testid="accounts-search-empty"]').exists()).toBe(true)
+  })
+
   it('приостановленное подключение помечено бейджем, а не выглядит сломанным', async () => {
     // ⚠ Подключение при этом ЖИВОЕ — токен продлевается, грант цел. Строка не должна читаться как
     // поломка, иначе админ пойдёт чинить то, что сам и выключил.
     listReply.value = [row({ pollPaused: true })]
-    expect((await mountReady()).text()).toContain('опрос на паузе')
+    expect((await mountReady()).text()).toContain('на паузе')
   })
 
   it('шлёт неизменяемый id и ожидаемый номер счёта, а не только номер', async () => {

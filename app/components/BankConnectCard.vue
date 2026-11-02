@@ -239,14 +239,17 @@ async function onHandOverAgain() {
         <!-- ОДНО главное действие раздела (#797). ⚠ Ведёт ТОЛЬКО к отправке инструкции владельцу
              счёта: самостоятельного подключения администратором нет (решение владельца 2026-09-17).
              Видна и вне портала — инертной, иначе предпросмотр остался бы без действия. -->
-        <B24Button
-          v-if="isAdmin || !inPortal"
-          label="Добавить подключение"
-          color="air-primary"
-          class="min-h-11 sm:min-h-0"
-          data-testid="hand-over-button"
-          @click="onHandOver()"
-        />
+        <div class="flex flex-wrap items-start gap-2">
+          <PollNowButton />
+          <B24Button
+            v-if="isAdmin || !inPortal"
+            label="Добавить подключение"
+            color="air-primary"
+            class="min-h-11 sm:min-h-0"
+            data-testid="hand-over-button"
+            @click="onHandOver()"
+          />
+        </div>
       </div>
     </template>
 

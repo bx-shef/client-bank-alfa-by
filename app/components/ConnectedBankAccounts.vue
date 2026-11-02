@@ -6,6 +6,8 @@ import { isPreviewQuery } from '~/utils/inPortalGate'
 import { normalizeForCompare, type BankSideAccount } from '~/utils/bankAccountMatrix'
 import { formatRelativeTime } from '~/utils/importStatus'
 import { BANK_LABELS } from '~/utils/bankLabels'
+import { bankAccountsCounter, filterBankAccounts } from '~/utils/bankAccountSearch'
+import SearchIcon from '@bitrix24/b24icons-vue/outline/SearchIcon'
 import {
   NEEDS_HUMAN_HEALTH, connectionHealth, connectionHealthBadge, connectionHint, consentExpiringSoon
 } from '~/utils/bankTokenLifetime'
@@ -88,6 +90,11 @@ async function togglePauseAll(): Promise<void> {
 watch(accounts, () => {
   if (!pausingAll.value) bulkNote.value = ''
 })
+
+/** Поиск по списку (#809): номер счёта или банк. Отбор — чистый `bankAccountSearch.ts`. */
+const search = ref('')
+const shownAccounts = computed(() => filterBankAccounts(accounts.value, search.value, BANK_LABELS))
+const counter = computed(() => bankAccountsCounter(shownAccounts.value.length, accounts.value.length, search.value))
 
 /** Черновики номеров для подключений, ждущих выбора счёта (#407) — по одному на строку. */
 const drafts = ref<Record<string, string>>({})
@@ -291,7 +298,19 @@ function rowMenu(a: ConnectedBankAccount) {
     ...(!pending && !a.pollPaused
       ? [{ label: 'Забрать за день', testid: `fetch-day-open-${a.id}`, class: cls, disabled: busy, onSelect: () => openFetch(a) }]
       : []),
-    // Возобновление приостановленного — главное действие в самой строке, в меню только пауза.
+    // ⚠ «Возобновить» — и в меню тоже (#809). Главная кнопка строки одна, и у ПРИОСТАНОВЛЕННОГО
+    // подключения, ставшего нерабочим (пауза не останавливает старение токена, а без опроса его
+    // никто не продлевает попутно), её место занимает «Переподключить». Тогда снять паузу было
+    // нечем вовсе: в строке «Переподключить», в меню пункт «Пауза» скрыт как уже нажатый.
+    ...(!pending && a.pollPaused
+      ? [{
+          label: 'Возобновить опрос',
+          testid: `resume-menu-${a.id}`,
+          class: cls,
+          disabled: busy || pausing.value === rowKey(a),
+          onSelect: () => { void setPaused(a, false) }
+        }]
+      : []),
     ...(!pending && !a.pollPaused
       ? [{
           label: 'Пауза',
@@ -391,9 +410,23 @@ defineExpose({ reload: load })
     class="space-y-3"
     data-testid="connected-accounts"
   >
-    <h3 class="text-sm font-semibold">
-      Подключённые счета
-    </h3>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 class="text-sm font-semibold">
+        Подключённые счета<template v-if="accounts.length">
+          · <span data-testid="accounts-counter">{{ counter }}</span>
+        </template>
+      </h3>
+      <!-- Поиск (#809) — только когда искать есть среди чего: на одной строке поле было бы шумом. -->
+      <B24Input
+        v-if="accounts.length > 1"
+        v-model="search"
+        :icon="SearchIcon"
+        placeholder="Номер счёта или банк"
+        aria-label="Поиск по подключённым счетам: номер счёта или банк"
+        class="w-full sm:w-64"
+        data-testid="accounts-search"
+      />
+    </div>
 
     <p
       v-if="loading && !loaded"
@@ -474,12 +507,19 @@ defineExpose({ reload: load })
          и так взаимоисключающие (`accounts.length` против `!accounts.length`), так что цепочка тут
          ничего не давала, кроме скрытой хрупкости — стоило вставить что-нибудь между, и список
          переставал рисоваться. -->
+    <p
+      v-if="accounts.length && !shownAccounts.length"
+      class="text-sm text-(--ui-color-base-3)"
+      data-testid="accounts-search-empty"
+    >
+      По запросу «{{ search.trim() }}» счетов нет.
+    </p>
     <ul
-      v-if="accounts.length"
+      v-if="shownAccounts.length"
       class="space-y-2"
     >
       <li
-        v-for="a in accounts"
+        v-for="a in shownAccounts"
         :key="rowKey(a)"
         class="rounded-md border border-(--ui-color-design-tinted-na-stroke) p-3"
       >
@@ -499,7 +539,7 @@ defineExpose({ reload: load })
                 v-if="isPendingAccountKey(a.accountKey)"
                 color="air-secondary-accent"
                 size="xs"
-                label="счёт не выбран"
+                label="укажите счёт"
               />
               <!-- Состояние подключения (#488). Считается по ВОЗРАСТУ ПАРЫ, а не по `expiresAt`:
                    тот описывает access-токен, и именно поэтому мёртвое подключение раньше
@@ -520,7 +560,7 @@ defineExpose({ reload: load })
                 v-if="a.pollPaused"
                 color="air-secondary-accent-1"
                 size="xs"
-                label="опрос на паузе"
+                label="на паузе"
                 title="Подключение живо и токен продлевается — приложение просто не ходит за выпиской"
               />
             </div>

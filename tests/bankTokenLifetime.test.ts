@@ -67,7 +67,7 @@ describe('connectionHealth', () => {
     // `alert` = «действуй сейчас, импорт стоит», `warning` = «однажды встанет»,
     // `accent` = «мы уже это делаем, тебя не касается». Сваленные в один цвет, они перестают
     // отличаться, и человек перестаёт их читать.
-    expect(connectionHealthBadge('no-refresh')).toMatchObject({ label: 'нужно переподключить', color: 'air-primary-warning' })
+    expect(connectionHealthBadge('no-refresh')).toMatchObject({ label: 'переподключить', color: 'air-primary-warning' })
     expect(connectionHealthBadge('expired')?.color).toBe('air-primary-alert')
     expect(connectionHealthBadge('due')?.color).toBe('air-secondary-accent')
   })
