@@ -6,7 +6,7 @@ const FIELDS = {
   lastName: 'Шевчик',
   firstName: 'Игорь',
   middleName: 'Сергеевич',
-  org: 'ИП Шевчик И. С.',
+  org: 'ООО «БэИксШефБай»',
   title: 'Роль',
   phoneTel: '+375297360126',
   email: 'offer@bx-shef.by',

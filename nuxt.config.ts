@@ -78,7 +78,7 @@ export default defineNuxtConfig({
       // `tests/nuxtConfigEnv.test.ts` — он загружает этот конфиг и проверяет вычисленные значения.
       // ⚠ Значения приходят через `destr`: `1` становится числом, `true` — булевым.
       //
-      // Автор в подвале (#758). Пусто ⇒ «ИП Шевчик И. С.» со ссылкой на оффер — см. `resolveAuthor`.
+      // Автор в подвале (#758). Пусто ⇒ «ООО «БэИксШефБай»» со ссылкой на оффер — см. `resolveAuthor`.
       authorName: '',
       authorUrl: '',
       // Public URL the app is served from. Used by the Bitrix24 install handler

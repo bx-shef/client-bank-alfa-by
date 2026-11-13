@@ -74,8 +74,8 @@ describe('репозиторий сборки (клон у клиента)', () 
 })
 
 describe('resolveAuthor (#758)', () => {
-  it('по умолчанию — «ИП Шевчик И. С.» со ссылкой на оффер; имя то же, что у издателя лендинга', () => {
-    expect(DEFAULT_AUTHOR_NAME).toBe('ИП Шевчик И. С.')
+  it('по умолчанию — «ООО «БэИксШефБай»» со ссылкой на оффер; имя то же, что у издателя лендинга', () => {
+    expect(DEFAULT_AUTHOR_NAME).toBe('ООО «БэИксШефБай»')
     expect(DEFAULT_AUTHOR_URL).toBe('https://offer.bx-shef.by/?ref=bank-import')
     // Две копии строки уже расходились («И.С.» против «И. С.») — поэтому одна.
     expect(LANDING_PUBLISHER).toBe(DEFAULT_AUTHOR_NAME)

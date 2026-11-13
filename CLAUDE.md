@@ -1036,7 +1036,7 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
     `caption`/`hint`/`dark`/`orientation` (`row` — промо-карточки / `stack` — визитка). Акцент —
     бренд-токен `--color-accent-primary-ch`.
   - `app/components/CustomDevCard.vue` — премиальная copilot-карточка «Нужна доработка под ваш
-    процесс?» (ИП Шевчик, партнёр): `B24Card variant="filled-copilot"`, CTA `air-boost` → бриф
+    процесс?» (ООО «БэИксШефБай», партнёр): `B24Card variant="filled-copilot"`, CTA `air-boost` → бриф
     `offer.bx-shef.by/#brief`, внутри `HoldRevealQr` (QR на сайт). Самодостаточна — тексты/ссылки
     вшиты (одинаковы по экосистеме), пропсами наружу только имена целей Метрики. Показывается **на
     in-portal-странице больше НЕ показывается** (#795: рабочий экран, вместо неё ссылка в подвале);

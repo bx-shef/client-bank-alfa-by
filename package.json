@@ -4,7 +4,7 @@
   "private": true,
   "description": "Приложение для получения выписки из клиент-банка Альфа-Банк Беларусь (Nuxt SSG)",
   "license": "UNLICENSED",
-  "author": "ИП Шевчик И. С.",
+  "author": "ООО «БэИксШефБай»",
   "homepage": "https://github.com/bx-shef/client-bank-alfa-by#readme",
   "repository": {
     "type": "git",
