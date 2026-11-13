@@ -110,4 +110,4 @@ pnpm generate        # сборка статики (SSG) → .output/public
 
 ## Лицензия
 
-[MIT](./LICENSE)
+Права принадлежат ООО «БэИксШефБай», см. [LICENSE](./LICENSE).
