@@ -19,7 +19,7 @@ import { useLocalMode } from '~/composables/useLocalMode'
 // «Ледяной неон» (светлая), а не на тёмной теме offer.bx-shef.by: один визуальный язык.
 // Тему форсирует только этот layout, in-portal страницы живут в своей light/dark-auto.
 const cardOpen = ref(false)
-// Локальный режим форка (#39): скрывает визитку ИП Шевчик (наш брендинг).
+// Локальный режим форка (#39): скрывает визитку ООО «БэИксШефБай» (наш брендинг).
 const localMode = useLocalMode()
 const { reachGoal } = useMetrikaGoal()
 
@@ -122,7 +122,7 @@ useHead({
           class="hidden sm:inline-flex"
           @click="reachGoal('market_header_click')"
         />
-        <!-- Визитка ИП Шевчик — НАШ брендинг; в локальном режиме форка кнопка скрыта (#39). -->
+        <!-- Визитка ООО «БэИксШефБай» — НАШ брендинг; в локальном режиме форка кнопка скрыта (#39). -->
         <B24Button
           v-if="!localMode"
           aria-label="Визитка"

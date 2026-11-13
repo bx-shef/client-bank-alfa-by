@@ -35,10 +35,10 @@ export function resolveRepoUrl(value: unknown): string {
  * один и тот же человек, и эти две копии строки уже успели разойтись («И.С.» против «И. С.»),
  * поэтому `seo.ts` берёт его отсюда. Направление такое, потому что этот модуль без зависимостей
  * и его грузит сервер ради `/api/health`, а `seo.ts` тянет за собой таблицу маршрутов.
- * ⚠ Логотип (`AppLogo.vue`) пишет «Шевчик И.С.» слитно и сюда не привязан: это начертание знака,
+ * ⚠ Логотип (`AppLogo.vue`) пишет «БэИксШефБай» без «ООО» и сюда не привязан: это начертание знака,
  * а не подпись.
  */
-export const DEFAULT_AUTHOR_NAME = 'ИП Шевчик И. С.'
+export const DEFAULT_AUTHOR_NAME = 'ООО «БэИксШефБай»'
 export const DEFAULT_AUTHOR_URL = 'https://offer.bx-shef.by/?ref=bank-import'
 
 /**

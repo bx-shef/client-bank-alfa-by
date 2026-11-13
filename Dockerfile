@@ -14,7 +14,7 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 FROM deps AS builder
 WORKDIR /app
 COPY . .
-# Автор в подвале (runtimeConfig.public.author*). Необязательно: пусто ⇒ «ИП Шевчик И. С.» со
+# Автор в подвале (runtimeConfig.public.author*). Необязательно: пусто ⇒ «ООО «БэИксШефБай»» со
 # ссылкой на оффер. Умолчание — в `resolveAuthor` (app/utils/build.ts), а не в nuxt.config.ts (#758).
 ARG NUXT_PUBLIC_AUTHOR_NAME
 ENV NUXT_PUBLIC_AUTHOR_NAME=$NUXT_PUBLIC_AUTHOR_NAME

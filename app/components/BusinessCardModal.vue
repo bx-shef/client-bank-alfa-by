@@ -37,8 +37,8 @@ let lastFocused: HTMLElement | null = null
 const card = {
   name: 'Игорь Шевчик',
   role: 'Импорт выписки и авторазнесение оплат в Bitrix24',
-  org: 'ИП Шевчик И. С.',
-  unp: 'УНП 192049017',
+  org: 'ООО «БэИксШефБай»',
+  unp: 'УНП 194058497',
   phone: '+375 29 736-01-26',
   phoneTel: '+375297360126',
   email: 'offer@bx-shef.by',

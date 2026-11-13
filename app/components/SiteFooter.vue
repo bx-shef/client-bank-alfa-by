@@ -7,13 +7,13 @@ import { shortSha, commitUrl } from '~/utils/build'
 // OFL требуют, чтобы лицензия сопровождала код и шрифты), а не только ссылкой на GitHub.
 const licensesUrl = '/THIRD_PARTY_NOTICES.txt'
 
-// Реквизиты ИП. Ссылки на реквизиты/политику ведут на основной сайт
+// Реквизиты компании. Ссылки на реквизиты/политику ведут на основной сайт
 // offer.bx-shef.by (у этого лендинга нет своих /legal, /privacy).
 const { public: { commitSha, repoUrl } } = useRuntimeConfig()
 
 const legal = {
-  short: 'ИП Шевчик И. С.',
-  unp: 'УНП 192049017',
+  short: 'ООО «БэИксШефБай»',
+  unp: 'УНП 194058497',
   email: 'offer@bx-shef.by',
   city: 'Минск, Беларусь'
 }
