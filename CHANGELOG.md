@@ -1,5 +1,7 @@
 # История изменений
 
+> Last reviewed: 2026-11-17
+
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
 
 ## [0.1.0] — 2026-11-17
@@ -34,6 +36,12 @@
   маршрутов — иначе TypeScript падает с «excessive stack depth». Поведение то же.
 - `@unhead/vue` — 3.4.3 (в паре с `unhead`, который тянет Nuxt/b24ui).
 - Добавлен `version` в `package.json` и этот файл.
+
+### Исправлено
+
+- «Скопировать» во фрейме Битрикс24: `navigator.clipboard` там часто запрещён, поэтому запасной путь
+  (`textarea` + `execCommand`) усилен приёмом из license-server#113 (`app/utils/clipboard.ts`, тест
+  `tests/clipboard.test.ts`). Работает во всех кнопках копирования: визитка, `bank-key`, справка.
 
 ### Отложено (осознанно)
 

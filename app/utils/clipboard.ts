@@ -1,30 +1,52 @@
 /**
  * Копирование текста в буфер обмена.
- * Clipboard API (требует HTTPS + жест — оба есть при клике) с fallback на
- * execCommand для старых WebView. Возвращает успех. Общий для визитки.
+ *
+ * Зачем два пути: приложение открыто во фрейме Битрикс24, а там `navigator.clipboard` часто запрещён
+ * политикой фрейма (permissions policy) — кнопка «Скопировать» молчала бы. Поэтому: сначала Clipboard API,
+ * при отказе (или если его нет) — запасной путь: скрытое `textarea` и `execCommand('copy')`.
+ * Запасной путь вызывается сразу после отказа, пока жест клика ещё действует.
+ * Тот же приём, что в `public/b24/common.js` сервера лицензий (bx-shef/license-server#113).
+ *
+ * Возвращает успех; при `false` интерфейс просит выделить значение и скопировать вручную.
  */
 export async function copyToClipboard(text: string): Promise<boolean> {
-  if (!import.meta.client) return false
+  if (typeof document === 'undefined') return false // сервер (SSR) — копировать некуда
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text)
       return true
     }
   } catch {
-    // переходим к fallback
+    // фрейм без clipboard-write — запасной путь ниже
   }
+  return legacyCopy(text)
+}
+
+function legacyCopy(text: string): boolean {
+  const previous = document.activeElement as HTMLElement | null
+  const area = document.createElement('textarea')
+  area.value = text
+  // readonly — чтобы на телефоне не выезжала клавиатура; 16px — чтобы iOS не увеличивал страницу
+  area.setAttribute('readonly', '')
+  area.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;pointer-events:none;'
+  document.body.appendChild(area)
+  let ok = false
   try {
-    const ta = Object.assign(document.createElement('textarea'), { value: text })
-    ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none;'
-    document.body.appendChild(ta)
-    // finally гарантирует удаление textarea, даже если execCommand бросит.
-    try {
-      ta.select()
-      return document.execCommand('copy')
-    } finally {
-      ta.remove()
-    }
+    area.focus({ preventScroll: true })
+    area.select()
+    area.setSelectionRange(0, text.length)
+    ok = document.execCommand('copy')
   } catch {
-    return false
+    // execCommand бросил — считаем, что не скопировано
+  } finally {
+    // значение в DOM не остаётся, фокус возвращается на кнопку
+    area.remove()
+    try {
+      window.getSelection?.()?.removeAllRanges()
+      previous?.focus?.({ preventScroll: true })
+    } catch {
+      // без фокуса — не страшно
+    }
   }
+  return ok
 }
