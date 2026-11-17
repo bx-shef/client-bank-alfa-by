@@ -230,7 +230,7 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
   `prefers-reduced-motion` (статичный кадр), пауза вне видимости/при скрытой вкладке, троттлинг 30fps.
 - `app/components/BusinessCardModal.vue` — визитка (тёмная, vibecode): фото, **QR (десктоп + мобильный
   hold-to-reveal «отпечаток»)**, контакты, «Назначить созвон» (`booking.ts`) + копия ссылки
-  (`clipboard.ts`), vCard (`buildVCard` из `app/utils/vcard.ts`), «Реквизиты» — внешней ссылкой.
+  (`clipboard.ts` — общий `copyToClipboard`: Clipboard API, а во фрейме Битрикс24, где он запрещён, — `textarea` + `execCommand`, как в license-server#113), vCard (`buildVCard` из `app/utils/vcard.ts`), «Реквизиты» — внешней ссылкой.
   `app/composables/useMetrikaGoal.ts` — обёртка `ym reachGoal` (no-op без Метрики).
 - `app/components/BriefForm.vue` — встроенная CRM-форма Bitrix24. Форма живёт в отдельном
   same-origin документе `public/b24-form.html` (iframe), который nginx отдаёт со **своим**
