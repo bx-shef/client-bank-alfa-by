@@ -31,6 +31,10 @@ const OUTCOME_TIMEOUT_MS = 80_000
 // получал бы 429 на экране готовности.
 const OUTCOME_STEP_MS = 8_000
 
+// Nuxt 4.6: типизированный вывод маршрутов Nitro упирается в «excessive stack depth» (TS2321),
+// поэтому здесь нетипизированный вызов (как и в useAuth.ts).
+const untypedFetch = $fetch as unknown as (url: string, opts?: Record<string, unknown>) => Promise<unknown>
+
 export function useManualPoll() {
   const polling = ref(false)
   /** Итог ИМЕННО этого забора: null — ещё не дождались или ждать нечего. */
@@ -150,7 +154,7 @@ export function useManualPoll() {
         if (seq !== runSeq) return // человек нажал снова — этот цикл больше не про текущий забор
         let run: { lastFetchAt?: string | null, lastFetchOps?: number, activitiesCreated?: number } | null = null
         try {
-          run = await $fetch('/api/import/status', { headers: authHeaders(a) })
+          run = await untypedFetch('/api/import/status', { headers: authHeaders(a) }) as { lastFetchAt?: string | null, lastFetchOps?: number, activitiesCreated?: number } | null
         } catch {
           continue // транзиентный сбой чтения статуса — не повод объявлять исход
         }
