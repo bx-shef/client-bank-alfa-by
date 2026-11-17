@@ -19,13 +19,17 @@ export interface SessionInfo {
 // bundle must not import server code).
 const CSRF_HEADERS = { 'x-cba-auth': '1' }
 
+// Nuxt 4.6: даже с url типа `string` вызов $fetch упирается в «excessive stack depth» (TS2321)
+// из-за вывода типизированных маршрутов Nitro — поэтому здесь нетипизированный вызов.
+const untypedFetch = $fetch as unknown as (url: string, opts?: Record<string, unknown>) => Promise<unknown>
+
 export function useAuth() {
   // `url` is typed as plain `string` (not a literal) on purpose: it bypasses
   // Nitro's typed-route inference for $fetch, which otherwise triggers a
   // "excessive stack depth" TS error on these endpoints.
-  const get = <T>(url: string): Promise<T> => $fetch(url) as Promise<T>
+  const get = <T>(url: string): Promise<T> => untypedFetch(url) as Promise<T>
   const post = <T>(url: string, body?: unknown): Promise<T> =>
-    $fetch(url, { method: 'POST', headers: CSRF_HEADERS, ...(body ? { body } : {}) }) as Promise<T>
+    untypedFetch(url, { method: 'POST', headers: CSRF_HEADERS, ...(body ? { body } : {}) }) as Promise<T>
 
   const fetchSession = (): Promise<SessionInfo> => get<SessionInfo>('/api/auth/session')
   const login = (user: string, password: string): Promise<{ ok: boolean, user: string, exp: number }> =>

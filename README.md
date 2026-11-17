@@ -1,6 +1,6 @@
 # client-bank-alfa-by
 
-> Last reviewed: 2026-08-21
+> Last reviewed: 2026-11-17
 
 Приложение Bitrix24 для импорта выписки из клиент-банка: онлайн из Альфа-Банка
 Беларусь (портал может быть в любой стране) или ручной загрузкой любой стандартной
@@ -70,6 +70,7 @@ pnpm dev
 | [`CLAUDE.md`](./CLAUDE.md) | карта модулей и конвенции (основной справочник) |
 | [`docs/ONBOARDING.md`](docs/ONBOARDING.md) | маршрут чтения кода + словарь терминов |
 | [`docs/README.md`](docs/README.md) | индекс всех документов |
+| [`CHANGELOG.md`](CHANGELOG.md) | что менялось по версиям, чем отличается релиз |
 | [`docs/PROCESSING.md`](docs/PROCESSING.md) | целевая логика обработки платежей |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) · [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | деплой и эксплуатация |
 | [`docs/PRIVACY.md`](docs/PRIVACY.md) | что храним и как чистим |
