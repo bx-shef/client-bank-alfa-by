@@ -1,5 +1,7 @@
 # История изменений
 
+> Last reviewed: 2026-11-17
+
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
 
 ## [0.1.0] — 2026-11-17
