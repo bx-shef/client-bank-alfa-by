@@ -156,15 +156,41 @@ describe('findMyCompanyRequisites', () => {
     }
     const [c] = await findMyCompanyRequisites(call)
     expect(seen[0]!.params).toMatchObject({ filter: { isMyCompany: 'Y' }, select: ['id', 'title'] })
-    expect(seen[1]!.params.select).toEqual(['ID', 'ENTITY_ID', 'NAME', 'COUNTRY_ID'])
+    expect(seen[1]!.params.select).toEqual(['ID', 'ENTITY_ID', 'NAME', 'PRESET_ID'])
+    expect(seen[1]!.params.select).not.toContain('COUNTRY_ID')
     expect(seen[2]!.params.select).toContain('ID')
     expect(c!.details).toEqual([{ id: '50', requisiteId: '30', number: 'X1', field: 'RQ_IIK' }])
+  })
+
+  it('страну берёт из шаблона реквизита (у самого реквизита COUNTRY_ID нет, портал отвечает 400)', async () => {
+    const presetCalls: unknown[] = []
+    const call = async (method: string, params: Record<string, unknown>) => {
+      if (method === 'crm.item.list') return { result: { items: [{ id: 7 }] } }
+      if (method === 'crm.requisite.list') return { result: [{ ID: 30, ENTITY_ID: 7, NAME: 'Основной', PRESET_ID: '4' }] }
+      if (method === 'crm.requisite.preset.list') { presetCalls.push(params); return { result: [{ ID: '4', COUNTRY_ID: '4' }] } }
+      return { result: [] }
+    }
+    const [c] = await findMyCompanyRequisites(call)
+    expect(presetCalls).toEqual([{ filter: { ID: ['4'] }, select: ['ID', 'COUNTRY_ID'] }])
+    expect(c!.requisites).toEqual([{ id: '30', name: 'Основной', countryId: '4' }])
+  })
+
+  it('шаблоны не прочитались: сверка не падает, страна пустая', async () => {
+    const call = async (method: string) => {
+      if (method === 'crm.item.list') return { result: { items: [{ id: 7 }] } }
+      if (method === 'crm.requisite.list') return { result: [{ ID: 30, ENTITY_ID: 7, NAME: 'Основной', PRESET_ID: '4' }] }
+      if (method === 'crm.requisite.preset.list') throw new Error('boom')
+      return { result: [] }
+    }
+    const [c] = await findMyCompanyRequisites(call)
+    expect(c!.requisites).toEqual([{ id: '30', name: 'Основной' }])
   })
 
   it('несёт название, реквизиты и id строк', async () => {
     const call = async (method: string) => {
       if (method === 'crm.item.list') return { result: { items: [{ id: 7, title: 'ООО Ромашка' }] } }
-      if (method === 'crm.requisite.list') return { result: [{ ID: 30, ENTITY_ID: 7, NAME: 'Основной', COUNTRY_ID: 4 }] }
+      if (method === 'crm.requisite.list') return { result: [{ ID: 30, ENTITY_ID: 7, NAME: 'Основной', PRESET_ID: 4 }] }
+      if (method === 'crm.requisite.preset.list') return { result: [{ ID: 4, COUNTRY_ID: 4 }] }
       return { result: [{ ID: 50, ENTITY_ID: 30, RQ_ACC_NUM: 'BY11 ALFA 0001' }] }
     }
     const [c] = await findMyCompanyRequisites(call)
