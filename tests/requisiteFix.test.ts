@@ -167,7 +167,10 @@ describe('findMyCompanyRequisites', () => {
     const call = async (method: string, params: Record<string, unknown>) => {
       if (method === 'crm.item.list') return { result: { items: [{ id: 7 }] } }
       if (method === 'crm.requisite.list') return { result: [{ ID: 30, ENTITY_ID: 7, NAME: 'Основной', PRESET_ID: '4' }] }
-      if (method === 'crm.requisite.preset.list') { presetCalls.push(params); return { result: [{ ID: '4', COUNTRY_ID: '4' }] } }
+      if (method === 'crm.requisite.preset.list') {
+        presetCalls.push(params)
+        return { result: [{ ID: '4', COUNTRY_ID: '4' }] }
+      }
       return { result: [] }
     }
     const [c] = await findMyCompanyRequisites(call)
