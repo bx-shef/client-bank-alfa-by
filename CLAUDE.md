@@ -3565,7 +3565,7 @@ OG-картинка (`public/og.png`, 1200×630) генерируется из H
   никогда — это единственное, что отличает банк от того, кто им притворился. Заданный, но
   нечитаемый путь ловит `envCheck` на старте: docker при отсутствии хостового пути молча создаёт на
   его месте КАТАЛОГ, Node так же молча уходит на встроенные корни, и симптом всплывает много позже.
-- Прод-образ — `nginxinc/nginx-unprivileged` (non-root, слушает `:8080`), статика из `nuxt generate`.
+- Прод-образ — `nginx/nginx-unprivileged` (non-root, слушает `:8080`), статика из `nuxt generate`.
 - CSP отдаётся **без** `script-src 'unsafe-inline'`: два inline-скрипта Nuxt (`theme-init` в `app.vue`
   и `window.__NUXT__.config` с меняющимся `buildId`) разрешаются по sha256-хэшам, которые
   `scripts/csp-hashes.mjs` считает из собранного HTML и подставляет в `nginx.conf` (плейсхолдер

@@ -136,7 +136,7 @@ Watchtower.
 
 ## Образ
 
-Multi-stage `Dockerfile`: `node:22-alpine` (сборка `pnpm generate`) → `nginxinc/nginx-unprivileged:1.31-alpine`
+Multi-stage `Dockerfile`: `node:22-alpine` (сборка `pnpm generate`) → `nginx/nginx-unprivileged:1.31.9-alpine`
 (раздача статики). Образ non-root, слушает `:8080`.
 
 `scripts/csp-hashes.mjs` на этапе сборки считает sha256-хэши inline-скриптов Nuxt из собранного

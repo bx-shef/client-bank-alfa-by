@@ -36,7 +36,7 @@ updates:
 
   # --- Base Docker images ---------------------------------------------------
   # Enabled with the deploy artifacts (Dockerfile): scans node:22-alpine and
-  # nginxinc/nginx-unprivileged.
+  # nginx/nginx-unprivileged.
   - package-ecosystem: docker
     directory: /
     schedule:

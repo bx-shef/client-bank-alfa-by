@@ -105,7 +105,7 @@ pnpm generate        # сборка статики (SSG) → .output/public
 
 ## Деплой
 
-Статика собирается в Docker-образ (`nginxinc/nginx-unprivileged`) и публикуется в GHCR; на сервере
+Статика собирается в Docker-образ (`nginx/nginx-unprivileged`) и публикуется в GHCR; на сервере
 её подхватывает Watchtower за общим nginx-proxy (TLS — Let's Encrypt). Конвейер CI/CD и шаги на
 сервере — в [`docs/DEPLOY.md`](docs/DEPLOY.md). Локальная проверка образа: `docker compose up --build`.
 
