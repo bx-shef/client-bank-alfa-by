@@ -3956,7 +3956,7 @@ access-токеном, refresh не трогает — банк ротирует
    git clone --depth 1 https://github.com/bitrix-tools/b24-rest-docs.git .bitrix-docs/b24-rest-docs
    ```
 2. Добавить `.bitrix-docs/` в `.gitignore` проекта.
-3. Установить скиллы для нужного агента. Если их файлы и `skills-lock.json` должны оставаться локальными и ещё не отслеживаются Git, добавить только их пути в `.git/info/exclude`: `/skills-lock.json`, `/.agents/skills/bitrix-best-practice-core`, `/.agents/skills/bitrix-best-practice-sql`, `/.claude/skills/bitrix-best-practice-core`, `/.claude/skills/bitrix-best-practice-sql`. Не исключать остальные навыки. После установки проверить `git status`. В командах ниже заменить `<АГЕНТ>` на `codex` или `claude-code`:
+3. Установить скиллы для нужного агента. Если их файлы и `skills-lock.json` должны оставаться локальными и ещё не отслеживаются Git, добавить только их пути в файл исключений `$(git rev-parse --git-path info/exclude)` (в том числе в worktree): `/skills-lock.json`, `/.agents/skills/bitrix-best-practice-core`, `/.agents/skills/bitrix-best-practice-sql`, `/.claude/skills/bitrix-best-practice-core`, `/.claude/skills/bitrix-best-practice-sql`. Не исключать остальные навыки. После установки проверить `git status`. В командах ниже заменить `<АГЕНТ>` на `codex` или `claude-code`:
    ```bash
    npx --yes skills@1.9.0 add bitrix-tools/best-practice --skill bitrix-best-practice-core --agent <АГЕНТ> --yes
    npx --yes skills@1.9.0 add bitrix-tools/best-practice --skill bitrix-best-practice-sql --agent <АГЕНТ> --yes
