@@ -649,6 +649,9 @@ const headerCurrency = computed(() => sharedCurrency(shown.value))
 // Pagination (renders only when it overflows a page).
 const perPage = 10
 const page = ref(1)
+watch(() => shown.value.length, (length) => {
+  page.value = Math.min(page.value, Math.max(1, Math.ceil(length / perPage)))
+})
 const paged = computed(() => shown.value.slice((page.value - 1) * perPage, page.value * perPage))
 const pageCaption = computed(() => pageRangeCaption(page.value, perPage, shown.value.length))
 function setFilter(f: Filter) {
@@ -915,7 +918,7 @@ onMounted(async () => {
 // в портале (`fitWindow` вне фрейма бросает — глотаем).
 watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFailed.value, activitiesCreated.value, showSetupBanner.value, recentLoaded.value, settingsReady.value], async () => {
   await nextTick()
-  if (!b24.isInit()) return
+  if (!b24.isInit() || isLauncher.value || leavingToSlider.value) return
   try {
     await b24.getOrThrow().parent.fitWindow()
   } catch { /* вне портала fitWindow недоступен — не мешаем */ }
