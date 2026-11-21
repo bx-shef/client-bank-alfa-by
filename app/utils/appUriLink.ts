@@ -41,6 +41,24 @@ export const APP_URI_PLACEMENT = 'REST_APP_URI'
  */
 const APP_CODE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
+/**
+ * Признак «открой старый обработчик ссылок», обязателен на коробочном портале (#19, замерено
+ * 2026-11-19, коробочный портал клиента, коробка с модулем `market`).
+ *
+ * ⚠ Без него ссылка `/marketplace/view/<код>/` уводит в карточку Маркета. Файл
+ * `/marketplace/index.php` в коробке на ЛЮБОЙ заход под `/marketplace/` делает
+ * `LocalRedirect` на `/market/…`, если модуль `market` установлен и в строке запроса нет
+ * `useRestVersion=Y`. В новом Маркете маршрута `view/` нет, поэтому открывается главная страница
+ * Маркета, а обработчик точки `REST_APP_URI` (он живёт в старом компоненте `rest.marketplace`,
+ * шаблон `placement.php`) не вызывается вовсе. Точка при этом зарегистрирована, приложение
+ * активно, и снаружи это выглядит как «ссылка ведёт не туда».
+ *
+ * ⚠ Это ВЕРХНЕУРОВНЕВЫЙ ключ строки запроса, а не `params[…]`: читает его сам `index.php`, а в
+ * `PLACEMENT_OPTIONS` обработчика он не попадает. Ядро Битрикса не правим — флаг штатный.
+ * ⚠ Как ведёт себя облако с этим ключом, не замерено; смысла у него вне коробки нет, вреда не ждём.
+ */
+const REST_VERSION_FLAG = 'useRestVersion=Y'
+
 /** Годен ли код приложения для подстановки в путь ссылки. */
 export function isValidAppCode(code: string | undefined | null): boolean {
   const c = (code ?? '').trim()
@@ -62,7 +80,7 @@ export function buildAppUriPath(code: string, params: Record<string, string> = {
   const pairs = Object.entries(params)
     .filter(([k, v]) => k.trim() !== '' && v !== undefined && v !== null)
     .map(([k, v]) => `params[${encodeURIComponent(k)}]=${encodeURIComponent(String(v))}`)
-  return pairs.length ? `${base}?${pairs.join('&')}` : base
+  return `${base}?${[REST_VERSION_FLAG, ...pairs].join('&')}`
 }
 
 /**
@@ -105,4 +123,9 @@ export function pickAppCode(candidates: readonly (string | undefined | null)[]):
     if (isValidAppCode(v)) return v
   }
   return null
+}
+
+/** Код копии не подменяется кодом нашего приложения в Маркете. */
+export function pickAppCodeForMode(code: string | null | undefined, marketCode: string, localMode: boolean): string | null {
+  return pickAppCode([code, localMode ? null : marketCode])
 }

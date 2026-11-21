@@ -813,11 +813,17 @@ export async function addBankAccountToGrant(
     const rows = await query(
       // INSERT … SELECT: секреты копируются ВНУТРИ базы и ни на шаг не покидают её — расшифровывать
       // и перешифровывать их в процессе не требуется, поэтому и незачем.
+      //
+      // ⚠ `api_key_enc` КОПИРУЕТСЯ ОБЯЗАТЕЛЬНО (замерено 2026-11-20, клиентский репозиторий). Ключ API
+      // — единственное, что переиздаёт пару БЕЗ человека, когда банк завершил сессию
+      // (`ensureBankToken.reissue` берёт его из СВОЕЙ строки). Без копии добавленный счёт самолечиться
+      // не мог: банк отвечал `invalid_grant: User session not alive`, а ключа в строке не было, хотя
+      // у соседней строки того же гранта он лежал.
       `INSERT INTO bank_tokens
          (member_id, provider, account_key, access_token, refresh_token_enc, expires_at,
-          consent_expires_at, grant_id, last_attempt_at, poll_paused, updated_at)
+          consent_expires_at, grant_id, api_key_enc, last_attempt_at, poll_paused, updated_at)
        SELECT member_id, provider, $3, access_token, refresh_token_enc, expires_at,
-              consent_expires_at, grant_id, 0, false, now()
+              consent_expires_at, grant_id, api_key_enc, 0, false, now()
          FROM bank_tokens WHERE member_id = $1 AND id = $2
        RETURNING member_id`,
       [memberId, sourceId, accountKey]

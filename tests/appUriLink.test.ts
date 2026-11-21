@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { APP_URI_PLACEMENT, buildAppUriLink, buildAppUriPath, isValidAppCode, pickAppCode } from '../app/utils/appUriLink'
+import { APP_URI_PLACEMENT, buildAppUriLink, buildAppUriPath, isValidAppCode, pickAppCode, pickAppCodeForMode } from '../app/utils/appUriLink'
 import {
   buildPlacementBindCall, buildPlacementUnbindCall, isPlacementAlreadyBound, PLACEMENT_ALREADY_BOUND
 } from '../app/utils/b24PlacementRegister'
@@ -24,7 +24,18 @@ describe('код приложения в ссылке', () => {
 
 describe('buildAppUriPath', () => {
   it('собирает адрес слайдера без параметров', () => {
-    expect(buildAppUriPath('shef.bankimport')).toBe('/marketplace/view/shef.bankimport/')
+    expect(buildAppUriPath('shef.bankimport')).toBe('/marketplace/view/shef.bankimport/?useRestVersion=Y')
+  })
+
+  // ⚠ На коробочном портале с модулем `market` `/marketplace/index.php` без этого ключа редиректит
+  // на `/market/…`, и вместо экрана приложения открывается главная Маркета (замерено 2026-11-19).
+  // Ключ ВЕРХНЕГО уровня, не `params[…]`: читает его сам index.php, обработчику он не нужен.
+  it('несёт useRestVersion=Y первым и вне params, иначе коробка уведёт в Маркет', () => {
+    for (const p of [undefined, { place: 'app-import' }]) {
+      const path = buildAppUriPath('local.abc.123', p)!
+      expect(path).toContain('?useRestVersion=Y')
+      expect(path).not.toContain('params[useRestVersion]')
+    }
   })
 
   // ⚠ ПЕРВАЯ ПО ЧАСТОТЕ ОШИБКА из документации: голые ключи строки запроса до обработчика НЕ
@@ -35,7 +46,7 @@ describe('buildAppUriPath', () => {
     // ⚠ Скобки ЛИТЕРАЛЬНЫЕ — ровно та форма, что в документации (`?params[docId]=42`). Именно её
     // человек узнаёт в скопированной ссылке, и именно её мы сверяем: процентная кодировка скобок,
     // возможно, тоже прошла бы, но «возможно» не измерено, а форма из документации — измерена.
-    expect(path).toBe('/marketplace/view/shef.bankimport/?params[place]=app-import')
+    expect(path).toBe('/marketplace/view/shef.bankimport/?useRestVersion=Y&params[place]=app-import')
     expect(path).not.toContain('?place=')
   })
 
@@ -51,11 +62,11 @@ describe('buildAppUriPath', () => {
 describe('buildAppUriLink', () => {
   it('абсолютная ссылка строится по ПОРТАЛЬНОМУ домену', () => {
     expect(buildAppUriLink('client.bitrix24.by', 'shef.bankimport', { place: 'app-import' }))
-      .toBe('https://client.bitrix24.by/marketplace/view/shef.bankimport/?params[place]=app-import')
+      .toBe('https://client.bitrix24.by/marketplace/view/shef.bankimport/?useRestVersion=Y&params[place]=app-import')
   })
 
   it('схему в домене терпим — её пишут руками', () => {
-    expect(buildAppUriLink('https://c.bitrix24.by/', 'x')).toBe('https://c.bitrix24.by/marketplace/view/x/')
+    expect(buildAppUriLink('https://c.bitrix24.by/', 'x')).toBe('https://c.bitrix24.by/marketplace/view/x/?useRestVersion=Y')
   })
 
   // ⚠ Пустая или кривая половина ⇒ null: полуссылку человек перешлёт коллеге, и разбираться будет он.
@@ -137,5 +148,14 @@ describe('pickAppCode — код приложения задаётся конф�
   // Пробелы по краям человек не видит, а в путь они попали бы процентной кодировкой.
   it('срезает пробелы', () => {
     expect(pickAppCode([' shef.bankimport '])).toBe('shef.bankimport')
+  })
+})
+
+describe('код клиентской копии', () => {
+  it('не подставляет чужой код при пустом или неверном коде копии', () => {
+    expect(pickAppCodeForMode('', 'shef.bankimport', true)).toBeNull()
+    expect(pickAppCodeForMode('../bad', 'shef.bankimport', true)).toBeNull()
+    expect(pickAppCodeForMode('local.123', 'shef.bankimport', true)).toBe('local.123')
+    expect(pickAppCodeForMode('', 'shef.bankimport', false)).toBe('shef.bankimport')
   })
 })

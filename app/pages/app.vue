@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import SettingsIcon from '@bitrix24/b24icons-vue/outline/SettingsIcon'
 import UploadFileIcon from '@bitrix24/b24icons-vue/outline/UploadFileIcon'
 import { splitByDirection } from '~/utils/statement'
@@ -9,6 +9,7 @@ import { useB24 } from '~/composables/useB24'
 import { useImportStatus } from '~/composables/useImportStatus'
 import { useSetupStatus } from '~/composables/useSetupStatus'
 import { useRecentOperations } from '~/composables/useRecentOperations'
+import { useActivityImportMetrics } from '~/composables/useActivityImportMetrics'
 import { useSliderRedirect } from '~/composables/useSliderRedirect'
 import { useIsAdmin } from '~/composables/useIsAdmin'
 import { useChatSettings } from '~/composables/useChatSettings'
@@ -517,6 +518,11 @@ const {
   loading: recentLoading, loaded: recentLoaded, error: recentError, load: loadRecentOps
 } = useRecentOperations()
 
+const {
+  created: activitiesCreated, loaded: activityMetricsLoaded,
+  failed: activityMetricsFailed, load: loadActivityCounters
+} = useActivityImportMetrics()
+
 // ── Период показа (#42) ────────────────────────────────────────────────────────────────────────
 // ⚠ Витрина брала последние записи реестра БЕЗ привязки к датам и без единого слова о том, за какой
 // это срок — а «Сводка по операциям» над списком считалась по тому же набору, то есть числа тоже
@@ -577,6 +583,7 @@ function reloadForPeriod(): void {
   page.value = 1
   appliedRange.value = pickedRange.value
   void loadRecentOps(appliedRange.value)
+  void loadActivityCounters()
 }
 
 function setPeriod(p: OperationPeriodPreset): void {
@@ -642,6 +649,9 @@ const headerCurrency = computed(() => sharedCurrency(shown.value))
 // Pagination (renders only when it overflows a page).
 const perPage = 10
 const page = ref(1)
+watch(() => shown.value.length, (length) => {
+  page.value = Math.min(page.value, Math.max(1, Math.ceil(length / perPage)))
+})
 const paged = computed(() => shown.value.slice((page.value - 1) * perPage, page.value * perPage))
 const pageCaption = computed(() => pageRangeCaption(page.value, perPage, shown.value.length))
 function setFilter(f: Filter) {
@@ -675,8 +685,23 @@ async function openImport(): Promise<void> {
   if (!opened) await navigateTo('/import')
 }
 
+// CRM записывает счётчик позднее ответа банка; обновляем его, пока экран открыт.
+// Это также работает при нескольких счетах, где событие ручного опроса не приходит.
+let metricsTimer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  if (!previewMode.value) metricsTimer = setInterval(() => {
+    if (document.visibilityState === 'visible' && inPortal.value && !previewMode.value && !isLauncher.value && !leavingToSlider.value) void loadActivityCounters()
+  }, 60_000)
+})
+onUnmounted(() => {
+  if (metricsTimer) clearInterval(metricsTimer)
+})
+
 // Import status (demo until the backend poller, #5). Client fetches on mount.
 const { status: liveStatus, loaded: statusLoaded, failed: statusFailed, refresh } = useImportStatus()
+async function refreshDashboard(): Promise<void> {
+  await Promise.all([refresh(), loadActivityCounters(), loadRecentOps(appliedRange.value)])
+}
 // Превью (#795): синтетическая сводка с ФИКСИРОВАННОЙ меткой от PREVIEW_TODAY — эталоны снимков
 // обязаны быть детерминированными; при `empty=1` — «прогонов не было».
 const PREVIEW_STATUS: ImportRunSummary = {
@@ -774,7 +799,8 @@ const setupSaysNothing = computed(() => previewMode.value
   : setup.loaded.value && (setup.error.value !== '' || setup.status.value.connectedAccounts === 0))
 const showEmptyStart = computed(() =>
   !settingsFailed.value && statusReady.value && status.value.state === 'never'
-  && opsKnownEmpty.value && setupSaysNothing.value)
+  && opsKnownEmpty.value && setupSaysNothing.value
+  && (previewMode.value || (activityMetricsLoaded.value && !activityMetricsFailed.value && !activitiesCreated.value)))
 const showStatusCard = computed(() => statusReady.value && !showEmptyStart.value)
 const setupFacts = computed(() => ({
   known: setupKnown.value,
@@ -870,6 +896,7 @@ onMounted(async () => {
   // сборке день попал бы в статику — вкладка, открытая через сутки, спрашивала бы вчерашний срок.
   appliedRange.value = pickedRange.value
   void loadRecentOps(appliedRange.value)
+  void loadActivityCounters()
   // Load chat settings so the setup banner reflects the real configured state.
   await chatSettings.load()
   // Только для решения «показывать ли полосу статуса», поэтому НЕ в критическом пути:
@@ -889,8 +916,9 @@ onMounted(async () => {
 // ревью): раньше список в портале был всегда пуст и высота не менялась, теперь он дорисовывается и
 // фрейм остаётся коротким. Переподгоняем окно, когда число операций изменилось. Best-effort и только
 // в портале (`fitWindow` вне фрейма бросает — глотаем).
-watch(() => items.value.length, async () => {
-  if (!b24.isInit()) return
+watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFailed.value, activitiesCreated.value, showSetupBanner.value, recentLoaded.value, settingsReady.value], async () => {
+  await nextTick()
+  if (!b24.isInit() || isLauncher.value || leavingToSlider.value) return
   try {
     await b24.getOrThrow().parent.fitWindow()
   } catch { /* вне портала fitWindow недоступен — не мешаем */ }
@@ -1044,6 +1072,27 @@ watch(() => items.value.length, async () => {
             description="Администратор портала завершает настройку. Импорт выписок станет доступен после этого."
             class="mb-5"
           />
+          <B24Card
+            v-if="!previewMode && recentLoaded && activityMetricsLoaded && !activityMetricsFailed"
+            class="w-full mb-5"
+            data-testid="activity-import-summary"
+          >
+            <h2 class="text-lg font-semibold">
+              Сводка импорта
+            </h2>
+            <p class="mt-2">
+              {{ activitiesCreated === null ? 'Нет данных о созданных делах' : `Создано дел: ${activitiesCreated}` }}
+            </p>
+            <p class="mt-2 text-sm text-(--ui-color-base-3)">
+              Накопительные счётчики с последнего сброса; выбранный период на них не влияет. При сбое записи счётчики могут быть неполными.
+            </p>
+          </B24Card>
+          <B24Alert
+            v-if="!previewMode && recentLoaded && activityMetricsFailed"
+            color="air-primary-warning"
+            title="Не удалось загрузить сводку импорта"
+            class="w-full mb-5"
+          />
         </template>
 
         <!-- Real operations view (empty until the backend feed, #5). Shown once settings are
@@ -1065,6 +1114,28 @@ watch(() => items.value.length, async () => {
               :note="recentTruncated ? `Показаны не все: в периоде ${totalLabel}, портал отдал последние ${recentOps.length}.` : ''"
               class="w-full"
             />
+            <B24Card
+              v-if="!previewMode && recentLoaded && (items.length === 0 || activitiesCreated !== null) && activityMetricsLoaded && !activityMetricsFailed"
+              class="w-full"
+              data-testid="activity-import-summary"
+            >
+              <h2 class="text-lg font-semibold">
+                Сводка импорта
+              </h2>
+              <p class="mt-2">
+                {{ activitiesCreated === null ? 'Нет данных о созданных делах' : `Создано дел: ${activitiesCreated}` }}
+              </p>
+              <p class="mt-2 text-sm text-(--ui-color-base-3)">
+                Накопительные счётчики с последнего сброса; выбранный период на них не влияет. При сбое записи счётчики могут быть неполными.
+                Суммы и список операций могут быть доступны в реестре «Платежи».
+              </p>
+            </B24Card>
+            <B24Alert
+              v-if="!previewMode && recentLoaded && activityMetricsFailed"
+              color="air-primary-warning"
+              title="Не удалось загрузить сводку импорта"
+              class="w-full"
+            />
             <!-- На телефоне карточка статуса — ПЕРВОЙ (макет #795): сводка длинная, и ответ на «живо
                  ли» уезжал бы за экран. -->
             <div
@@ -1078,7 +1149,7 @@ watch(() => items.value.length, async () => {
                 :can-open-settings="canOpenSettings"
                 :can-poll="canPoll"
                 @open-settings="openSettings"
-                @polled="refresh"
+                @polled="refreshDashboard"
               />
             </div>
           </div>

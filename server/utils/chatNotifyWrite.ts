@@ -159,7 +159,8 @@ export async function notifyChatViaRest(
   item: StatementItem,
   dialogId: string,
   call: RestCall,
-  memberId?: string
+  memberId?: string,
+  company?: { id: string, domain: string }
 ): Promise<string | null> {
-  return postChatMessage(dialogId, buildChatMessage(item), call, memberId)
+  return postChatMessage(dialogId, buildChatMessage(item, company), call, memberId)
 }

@@ -1019,8 +1019,8 @@ describe('SQL-контракт: добавление счёта не выход�
     const { query, calls } = fakeQuery([{ account_key: 'BY01', grant_id: 'G1', provider: 'alfa-by', member_id: 'm1' }])
     await addBankAccountToGrant(query, 'm1', 5, 'BY01', 'BY02')
     const insert = calls[1]!.sql
-    expect(insert).toMatch(/consent_expires_at, grant_id, last_attempt_at, poll_paused, updated_at/)
-    expect(insert).toMatch(/consent_expires_at, grant_id, 0, false, now\(\)/)
+    expect(insert).toMatch(/consent_expires_at, grant_id, api_key_enc, last_attempt_at, poll_paused, updated_at/)
+    expect(insert).toMatch(/consent_expires_at, grant_id, api_key_enc, 0, false, now\(\)/)
   })
 
   it('новая строка начинает БЕЗ метки попытки и БЕЗ паузы', async () => {

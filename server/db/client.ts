@@ -217,6 +217,22 @@ ALTER TABLE bank_tokens ADD COLUMN IF NOT EXISTS refresh_rejected_at BIGINT NOT 
 -- одним грантом и разослать им чужие токены. Поэтому всякое сравнение по гранту требует «не пусто».
 ALTER TABLE bank_tokens ADD COLUMN IF NOT EXISTS grant_id TEXT NOT NULL DEFAULT '';
 
+-- Восстановление ранее добавленных счетов (#836). Только один непротиворечивый шифротекст
+-- внутри конкретных портала, банка и непустого гранта. Неоднозначные гранты не меняем.
+WITH grant_keys AS (
+  SELECT member_id, provider, grant_id, MIN(api_key_enc) AS api_key_enc
+    FROM bank_tokens
+   WHERE grant_id <> '' AND api_key_enc <> ''
+   GROUP BY member_id, provider, grant_id
+  HAVING COUNT(DISTINCT api_key_enc) = 1
+)
+UPDATE bank_tokens AS target SET api_key_enc = grant_keys.api_key_enc
+  FROM grant_keys
+ WHERE target.member_id = grant_keys.member_id
+   AND target.provider = grant_keys.provider
+   AND target.grant_id = grant_keys.grant_id
+   AND target.grant_id <> '' AND target.api_key_enc = '';
+
 CREATE UNIQUE INDEX IF NOT EXISTS bank_tokens_id_key ON bank_tokens (id);
 
 -- Когда грант портала ПЕРВЫЙ раз ответил «мёртв» (#574). Ноль — такого не было.

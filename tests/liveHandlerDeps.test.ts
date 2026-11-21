@@ -123,7 +123,7 @@ describe('liveHandlerDeps — DEMO-account gating (never touches a real portal)'
   // "chat notify failed"/"alloc error notify failed" → this test then fails. Non-vacuous.
   it('notifyChat(demo) short-circuits before the try block (no error logged, no REST)', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await expect(deps.notifyChat(demoItem(), 'chat1', 'MEMBER-1')).resolves.toBeUndefined()
+    await expect(deps.notifyChat(demoItem(), 'chat1', 'MEMBER-1', '1')).resolves.toBeUndefined()
     expect(err).not.toHaveBeenCalled()
   })
   it('notifyError(demo) short-circuits before the try block (no error logged, no REST)', async () => {

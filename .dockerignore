@@ -19,3 +19,8 @@ tests
 docs/design
 telemetry-station
 deploy/
+
+# Локальные справочники и навыки разработчика не входят в контекст сборки.
+.bitrix-docs
+.agents
+skills-lock.json

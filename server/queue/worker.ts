@@ -447,12 +447,15 @@ export function liveHandlerDeps(): HandlerDeps {
     // load + OAuth refresh) — a chat failure is swallowed+logged, NEVER propagated: the
     // activity is already written+remembered, so failing the job would skip the op on
     // retry and lose the record (нюанс 3).
-    notifyChat: async (item, dialogId, memberId) => {
+    notifyChat: async (item, dialogId, memberId, companyId) => {
       if (isDemoAccount(item.account)) return
       try {
         const call = await resolvePortalCall(memberId)
         if (!call) return
-        await notifyChatViaRest(item, dialogId, call, memberId)
+        // Ошибка чтения домена не должна лишать чат самого сообщения.
+        const rows = await dbQuery('SELECT domain FROM portal_tokens WHERE member_id = $1', [memberId]).catch(() => [])
+        const domain = typeof rows[0]?.domain === 'string' ? rows[0].domain : ''
+        await notifyChatViaRest(item, dialogId, call, memberId, { id: companyId, domain })
       } catch (e) {
         crmLog.error(`chat notify failed, portal ${memberId}: ${(e as Error)?.message}`)
       }

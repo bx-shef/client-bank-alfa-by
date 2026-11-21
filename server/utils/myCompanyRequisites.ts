@@ -83,11 +83,28 @@ export async function findMyCompanyRequisites(call: RestCall): Promise<MyCompany
   const companyIds = itemIds(mine).slice(0, MAX_MY_COMPANIES)
   if (!companyIds.length) return []
 
+  // ⚠ У РЕКВИЗИТА поля `COUNTRY_ID` нет вовсе: страну хранит ШАБЛОН реквизита (`PRESET_ID` →
+  // `crm.requisite.preset.list`, поле `COUNTRY_ID`). `COUNTRY_ID` есть у банковского реквизита и у
+  // шаблона (документация b24-rest-docs, `api-reference/crm/requisites`; на сервере его нет ни в
+  // `b_crm_requisite`, ни в ORM `RequisiteTable`). Запрос с ним даёт 400 «Unknown field definition
+  // COUNTRY_ID» (замерено 2026-11-18, коробочный портал клиента), и вся сверка счетов падала в 502.
   const requisites = await call('crm.requisite.list', {
     filter: { ENTITY_TYPE_ID: CRM_ENTITY_TYPE_COMPANY, ENTITY_ID: companyIds },
-    select: ['ID', 'ENTITY_ID', 'NAME', 'COUNTRY_ID']
+    select: ['ID', 'ENTITY_ID', 'NAME', 'PRESET_ID']
   })
   const rows = Array.isArray(requisites?.result) ? requisites.result as Record<string, unknown>[] : []
+  const presetIds = [...new Set(rows.map(r => `${r?.PRESET_ID ?? ''}`).filter(id => id && id !== '0'))]
+  /** шаблон реквизита → страна. Страна нужна лишь чтобы проставить её новому банковскому реквизиту,
+   *  поэтому отказ шаблонов НЕ роняет сверку: страна останется пустой. */
+  const presetCountry = new Map<string, string>()
+  if (presetIds.length) {
+    try {
+      const presets = await call('crm.requisite.preset.list', { filter: { '@ID': presetIds }, select: ['ID', 'COUNTRY_ID'] })
+      for (const p of (Array.isArray(presets?.result) ? presets.result as Record<string, unknown>[] : [])) {
+        if (p?.ID != null && p?.COUNTRY_ID != null && `${p.COUNTRY_ID}` !== '') presetCountry.set(`${p.ID}`, `${p.COUNTRY_ID}`)
+      }
+    } catch { /* страна необязательна */ }
+  }
   /** requisite id → owning company id, so a bank detail can be attributed back. */
   const owner = new Map<string, string>()
   for (const r of rows) {
@@ -105,7 +122,7 @@ export async function findMyCompanyRequisites(call: RestCall): Promise<MyCompany
     const company = out.get(`${r?.ENTITY_ID ?? ''}`)
     if (id && company) company.requisites!.push({
       id, name: `${r?.NAME ?? ''}`,
-      ...(r?.COUNTRY_ID != null && `${r.COUNTRY_ID}` !== '' ? { countryId: `${r.COUNTRY_ID}` } : {})
+      ...(presetCountry.get(`${r?.PRESET_ID ?? ''}`) ? { countryId: presetCountry.get(`${r?.PRESET_ID ?? ''}`)! } : {})
     })
   }
   if (!owner.size) return [...out.values()]

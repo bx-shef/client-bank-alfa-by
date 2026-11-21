@@ -274,7 +274,7 @@ export interface HandlerDeps {
    *  (target set + rules) is made by the handler; this is pure transport. MUST NOT
    *  throw — it runs AFTER the activity (and its marker) is written, so a propagated error
    *  would fail the job, skip the op on retry, and lose the record. Swallow+log. */
-  notifyChat: (item: StatementItem, dialogId: string, memberId: string) => Promise<void>
+  notifyChat: (item: StatementItem, dialogId: string, memberId: string, companyId: string) => Promise<void>
   /** B24-side dedup (#259): the id of an activity already written for this op (found by its
    *  ORIGINATOR_ID/ORIGIN_ID marker), or null. No separate "remember" step — the marker is
    *  written atomically with the activity, so B24 itself is the dedup record. */
@@ -1161,7 +1161,7 @@ export async function handleCrmSyncJob(
     // Расход уходит в отдельный чат расходов, если он выбран (2026-10-08), иначе — в общий.
     const notifyDialog = settings ? notifyDialogFor(item.direction, settings) : ''
     if (companyId && chat && notifyDialog && shouldNotifyChat(item, chat.rules)) {
-      await deps.notifyChat(item, notifyDialog, job.memberId)
+      await deps.notifyChat(item, notifyDialog, job.memberId, companyId)
       notified++
     }
     created++
