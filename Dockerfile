@@ -206,6 +206,7 @@ ARG NUXT_PUBLIC_LOCAL_MODE
 ENV NUXT_PUBLIC_LOCAL_MODE=$NUXT_PUBLIC_LOCAL_MODE
 # Nitro's node-server output is self-contained (deps bundled) — copy only .output.
 COPY --from=builder-server /app/.output ./.output
+COPY THIRD-PARTY-NOTICES.md /app/THIRD-PARTY-NOTICES.md
 # OTel bootstrap (#78): loaded via NODE_OPTIONS=--import BEFORE the app so auto-instrumentation
 # can hook http/pg/ioredis at module load. Its deps must live OUTSIDE the Nitro bundle (the
 # bundler breaks OTel's require hooks), so install just this small set here. Fully INERT unless
@@ -232,6 +233,7 @@ CMD ["node", ".output/server/index.mjs"]
 # image, not the backend. CI also pins `target: runner` for clarity.
 FROM nginx/nginx-unprivileged:1.31.9-alpine AS runner
 COPY --from=builder /app/.output/public /usr/share/nginx/html
+COPY THIRD-PARTY-NOTICES.md /usr/share/nginx/html/THIRD-PARTY-NOTICES.md
 COPY --from=builder /app/nginx.conf /etc/nginx/conf.d/default.conf
 # Shared backend-proxy directives, included by both /api/ locations (#100).
 # `include snippets/proxy-backend.conf;` resolves relative to the nginx prefix (/etc/nginx).

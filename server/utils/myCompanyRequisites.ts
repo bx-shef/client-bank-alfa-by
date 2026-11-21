@@ -99,7 +99,7 @@ export async function findMyCompanyRequisites(call: RestCall): Promise<MyCompany
   const presetCountry = new Map<string, string>()
   if (presetIds.length) {
     try {
-      const presets = await call('crm.requisite.preset.list', { filter: { ID: presetIds }, select: ['ID', 'COUNTRY_ID'] })
+      const presets = await call('crm.requisite.preset.list', { filter: { '@ID': presetIds }, select: ['ID', 'COUNTRY_ID'] })
       for (const p of (Array.isArray(presets?.result) ? presets.result as Record<string, unknown>[] : [])) {
         if (p?.ID != null && p?.COUNTRY_ID != null && `${p.COUNTRY_ID}` !== '') presetCountry.set(`${p.ID}`, `${p.COUNTRY_ID}`)
       }

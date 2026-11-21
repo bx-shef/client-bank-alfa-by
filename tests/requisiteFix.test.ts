@@ -166,16 +166,16 @@ describe('findMyCompanyRequisites', () => {
     const presetCalls: unknown[] = []
     const call = async (method: string, params: Record<string, unknown>) => {
       if (method === 'crm.item.list') return { result: { items: [{ id: 7 }] } }
-      if (method === 'crm.requisite.list') return { result: [{ ID: 30, ENTITY_ID: 7, NAME: 'Основной', PRESET_ID: '4' }] }
+      if (method === 'crm.requisite.list') return { result: [{ ID: 30, ENTITY_ID: 7, NAME: 'Основной', PRESET_ID: '4' }, { ID: 31, ENTITY_ID: 7, NAME: 'Другой', PRESET_ID: '5' }] }
       if (method === 'crm.requisite.preset.list') {
         presetCalls.push(params)
-        return { result: [{ ID: '4', COUNTRY_ID: '4' }] }
+        return { result: [{ ID: '4', COUNTRY_ID: '4' }, { ID: '5', COUNTRY_ID: '1' }] }
       }
       return { result: [] }
     }
     const [c] = await findMyCompanyRequisites(call)
-    expect(presetCalls).toEqual([{ filter: { ID: ['4'] }, select: ['ID', 'COUNTRY_ID'] }])
-    expect(c!.requisites).toEqual([{ id: '30', name: 'Основной', countryId: '4' }])
+    expect(presetCalls).toEqual([{ filter: { '@ID': ['4', '5'] }, select: ['ID', 'COUNTRY_ID'] }])
+    expect(c!.requisites).toEqual([{ id: '30', name: 'Основной', countryId: '4' }, { id: '31', name: 'Другой', countryId: '1' }])
   })
 
   it('шаблоны не прочитались: сверка не падает, страна пустая', async () => {
