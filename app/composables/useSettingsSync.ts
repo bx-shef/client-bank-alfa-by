@@ -14,8 +14,7 @@ import { SETTINGS_RELOAD_COMMAND, buildSettingsReloadEvent } from '~/utils/setti
 
 /** App code as registered on the portal = the pull `MODULE_ID` / subscribe `moduleId`.
  *  ⚠ Общий источник с ссылкой на экраны (`useAppCode`): это один и тот же вопрос «как портал зовёт
- *  это приложение», и два ответа на него разъехались бы молча. Сегодняшнее значение не меняется —
- *  `useAppCode` падает на `LANDING_MARKET_CODE`, как было здесь. */
+ *  это приложение», и два ответа на него разъехались бы молча. В локальном режиме без кода pull отключён до настройки приложения. */
 function appModuleId(): string {
   return useAppCode() ?? ''
 }
@@ -28,8 +27,9 @@ export function useSettingsSync() {
     try {
       await init()
       const frame = get()
-      if (!frame) return
-      await frame.callMethod('pull.application.event.add', buildSettingsReloadEvent(appModuleId()))
+      const moduleId = appModuleId()
+      if (!frame || !moduleId) return
+      await frame.callMethod('pull.application.event.add', buildSettingsReloadEvent(moduleId))
     } catch {
       // pull unavailable / not framed → skip; cross-instance sync is a nicety, not correctness
     }
@@ -73,6 +73,7 @@ export function useSettingsSync() {
         const frame = get()
         if (!frame) return
         const moduleId = appModuleId()
+        if (!moduleId) return
         pull = new B24PullClientManager({ b24: frame, restApplication: moduleId })
         // The SDK dispatches this callback ONLY for the subscribed command bucket, so react
         // unconditionally; there's no {command} arg to re-check.

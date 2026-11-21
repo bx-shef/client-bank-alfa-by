@@ -3,6 +3,7 @@ import { checkBackendEnv } from '../server/utils/envCheck'
 
 // A base env where everything is valid — each test perturbs one field.
 const GOOD: NodeJS.ProcessEnv = {
+  NUXT_PUBLIC_B24_APP_CODE: 'local.abc',
   B24_TOKEN_ENC_KEY: 'a'.repeat(64), // 64 hex chars → 32 bytes
   DATABASE_URL: 'postgres://app:pw@db:5432/app',
   REDIS_URL: 'redis://redis:6379',
@@ -35,6 +36,11 @@ describe('checkBackendEnv', () => {
     for (const v of ['"1"', '1.0']) {
       expect(checkBackendEnv({ ...GOOD, NUXT_PUBLIC_LOCAL_MODE: v }).warnings.some(w => /LOCAL_MODE/.test(w)), v).toBe(false)
     }
+  })
+
+  it('предупреждает об отсутствии кода приложения в локальном режиме', () => {
+    const warnings = checkBackendEnv({ ...GOOD, NUXT_PUBLIC_LOCAL_MODE: '1', NUXT_PUBLIC_B24_APP_CODE: '' }).warnings
+    expect(warnings.some(w => w.includes('NUXT_PUBLIC_B24_APP_CODE'))).toBe(true)
   })
 
   it('warns on a HALF-configured bank (some but not all OAuth creds), silent when absent or complete', () => {

@@ -46,6 +46,8 @@ export interface InviteSendDeps extends Pick<
   rememberContact: (accessToken: string, domain: string, contact: BankContact) => Promise<void>
   /** Наш `client_id` для кабинета Альфы (из env). Пусто ⇒ инструкцию не собрать. */
   alfaClientId: () => string
+  /** Код приложения в портале; пустое значение не позволяет построить ссылку. */
+  appCode: () => string
   /** Публичный адрес приложения (`NUXT_PUBLIC_SITE_URL`) — из него строятся ссылки на картинки шагов.
    *  Пусто ⇒ картинок не будет, уйдёт полный текст инструкции: он самодостаточен и без них. */
   siteUrl: () => string
@@ -124,7 +126,10 @@ export async function handleSendBankInvite(deps: InviteSendDeps, input: InviteSe
     if (!link) {
       // Тот же класс, что у `client_id` ниже: настройка СЕРВЕРА, и сказать это надо по-русски —
       // английский текст доезжает до экрана администратора как есть.
-      return { status: 503, body: { error: SESSION_SECRET_MISSING } }
+      let error = 'Не удалось сформировать ссылку на экран подключения; проверьте адрес портала.'
+      if (!deps.secret) error = SESSION_SECRET_MISSING
+      else if (!deps.appCode()) error = 'Не задан или некорректен NUXT_PUBLIC_B24_APP_CODE; проверьте настройки сборки.'
+      return { status: 503, body: { error } }
     }
     const alfa = { clientId: deps.alfaClientId(), link, ttlHours: BANK_KEY_GRANT_TTL_HOURS }
     text = buildAlfaInvite(alfa)

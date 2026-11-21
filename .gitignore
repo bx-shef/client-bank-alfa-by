@@ -58,3 +58,5 @@ playwright-report/
 # (сами трассы и diff-картинки уходят в `tests/visual/.artifacts/` выше), и после каждого прогона
 # каталог болтался неотслеженным.
 test-results/
+
+.bitrix-docs/

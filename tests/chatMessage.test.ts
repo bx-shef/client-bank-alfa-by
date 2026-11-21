@@ -25,6 +25,15 @@ describe('buildChatHeadline', () => {
 })
 
 describe('buildChatMessage', () => {
+  it('ссылается на компанию текущего портала и отклоняет некорректный адрес', () => {
+    expect(buildChatMessage(makeItem(), { id: '42', domain: 'crm.example.by' }))
+      .toContain('[URL=https://crm.example.by/crm/company/details/42/]Открыть компанию[/URL]')
+    expect(buildChatMessage(makeItem(), { id: '42', domain: 'crm.example.by] [URL=https://evil' }))
+      .not.toContain('Открыть компанию')
+    expect(buildChatMessage(makeItem(), { id: '../42', domain: 'crm.example.by' }))
+      .not.toContain('Открыть компанию')
+  })
+
   it('bolds the headline and includes purpose, document date and account', () => {
     const msg = buildChatMessage(makeItem())
     expect(msg).toContain(`[b]Приход ${formatMoney(1840)} BYN от ООО «Ромашка»[/b]`)

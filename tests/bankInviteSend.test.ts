@@ -15,6 +15,7 @@ function deps(over: Partial<InviteSendDeps> = {}): InviteSendDeps {
     priorConfig: () => ({ clientId: 'c' } as never),
     buildPriorUrl: vi.fn(async () => LINK),
     secret: 's'.repeat(32),
+    appCode: () => 'local.test',
     sendMessage: vi.fn(async () => {}),
     rememberContact: vi.fn(async () => {}),
     alfaClientId: () => 'shef-bank-import',
@@ -151,10 +152,18 @@ describe('Альфа-Банк: инструкция вместо ссылки', 
   })
 
   it('без секрета подписи ⇒ 503 с русским текстом, называющим переменную', async () => {
-    const d = deps({ keyScreenLink: vi.fn(() => null) })
+    const d = deps({ secret: '', keyScreenLink: vi.fn(() => null) })
     const res = await handleSendBankInvite(d, alfa)
     expect(res.status).toBe(503)
     expect(String(res.body.error)).toContain('SESSION_SECRET')
+  })
+
+  it('без кода локального приложения называет отсутствующую настройку', async () => {
+    const d = deps({ appCode: () => '', keyScreenLink: () => null })
+    const res = await handleSendBankInvite(d, alfa)
+    expect(res.status).toBe(503)
+    expect(String(res.body.error)).toContain('NUXT_PUBLIC_B24_APP_CODE')
+    expect(d.sendMessage).not.toHaveBeenCalled()
   })
 
   // У Альфы authorize-потока нет вовсе, значит и проверка «этот банк подключается ключом» к

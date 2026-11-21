@@ -1,5 +1,6 @@
 import { LANDING_MARKET_CODE } from '~/utils/landing'
-import { pickAppCode } from '~/utils/appUriLink'
+import { pickAppCodeForMode } from '~/utils/appUriLink'
+import { isLocalMode } from '~/utils/localMode'
 
 /**
  * Код приложения НА ПОРТАЛЕ — то, чем Bitrix24 его адресует: `/marketplace/view/<код>/` для ссылки
@@ -9,7 +10,8 @@ import { pickAppCode } from '~/utils/appUriLink'
  * приложения это символьный код Маркета, у локального — `client_id`, и знать его может только тот,
  * кто эту установку заводил. Порядок кандидатов и почему не `app.info` — в `pickAppCode`.
  *
- * ⚠ Запасной вариант ровно один — `LANDING_MARKET_CODE`, код НАШЕГО опубликованного приложения.
+ * ⚠ В обычном режиме запасной вариант — `LANDING_MARKET_CODE`. В локальном режиме при
+ * пустом или неверном коде возвращается `null`.
  * Отдельной переменной «код листинга в Маркете» нет (решение владельца, 2026-09-13): у клона
  * листинга не существует ни нашего, ни своего, поэтому вопрос «какой у нас листинг» имеет один
  * ответ — константу, из которой строится и публичный адрес карточки на лендинге.
@@ -19,5 +21,5 @@ import { pickAppCode } from '~/utils/appUriLink'
  */
 export function useAppCode(): string | null {
   const cfg = useRuntimeConfig().public
-  return pickAppCode([String(cfg.b24AppCode || ''), LANDING_MARKET_CODE])
+  return pickAppCodeForMode(String(cfg.b24AppCode || ''), LANDING_MARKET_CODE, isLocalMode(cfg.localMode))
 }

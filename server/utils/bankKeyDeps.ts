@@ -14,17 +14,20 @@ import { getMemberIdByDomain } from './tokenStore'
 import { saveBankToken } from './bankTokenStore'
 import { resolveAuthConfig } from './session'
 import { buildBankConnectedEvent } from '../../app/utils/settingsSync'
-import { pickAppCode } from '../../app/utils/appUriLink'
+import { pickAppCodeForMode } from '../../app/utils/appUriLink'
 import { LANDING_MARKET_CODE } from '../../app/utils/landing'
+import { isLocalMode } from '../../app/utils/localMode'
+import destr from 'destr'
 import { dbQuery } from '../db/client'
 import { useServerLogger } from './serverLogger'
 
 const log = useServerLogger('bank-connect')
 
 /** Код приложения на портале — он же `MODULE_ID` канала pull. Та же цепочка, что у `useAppCode`
- *  на клиенте: одна переменная сборки, затем зашитый слаг. */
+ *  на клиенте: зашитый слаг используется только вне локального режима. */
 export function appModuleIdFromEnv(): string {
-  return pickAppCode([(process.env.NUXT_PUBLIC_B24_APP_CODE || '').trim(), LANDING_MARKET_CODE]) ?? ''
+  return pickAppCodeForMode(process.env.NUXT_PUBLIC_B24_APP_CODE, LANDING_MARKET_CODE,
+    isLocalMode(destr(process.env.NUXT_PUBLIC_LOCAL_MODE || ''))) ?? ''
 }
 
 /** Таймаут обмена — тот же, что у обмена кода на токены: это шаг, отказ которого настигает
@@ -88,7 +91,9 @@ export function liveKeySubmitDeps(): KeySubmitDeps {
       // уходит в ОБЩИЙ канал приложения, а произвольного адресата вправе указать только админ.
       // Значит фрейм-токен сотрудника годится лишь для события «самому себе» — то есть не тому,
       // кому оно нужно.
-      await call('pull.application.event.add', buildBankConnectedEvent(appModuleIdFromEnv(), provider) as unknown as Record<string, unknown>)
+      const moduleId = appModuleIdFromEnv()
+      if (!moduleId) return
+      await call('pull.application.event.add', buildBankConnectedEvent(moduleId, provider) as unknown as Record<string, unknown>)
     }
   }
 }

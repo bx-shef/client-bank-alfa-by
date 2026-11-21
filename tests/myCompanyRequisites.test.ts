@@ -127,6 +127,7 @@ describe('гейт в точках входа (#493)', () => {
       rememberContact: async () => {},
       alfaClientId: () => 'CID',
       siteUrl: () => '',
+      appCode: () => 'local.test',
       keyScreenLink: () => 'https://p.bitrix24.by/marketplace/view/x/?params[place]=app-bank-key'
     }, {
       accessToken: 't', domain: 'p.bitrix24.by', provider: 'prior-by',

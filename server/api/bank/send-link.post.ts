@@ -55,6 +55,7 @@ export default defineEventHandler(async (event) => {
           if (res.status !== 200) throw new Error(`app.option.set failed: ${res.status}`)
         },
         alfaClientId: () => (process.env.ALFA_OAUTH_CLIENT_ID || '').trim(),
+        appCode: appModuleIdFromEnv,
         // ⚠ ПРЕЖНЕЕ ОБОСНОВАНИЕ ЗДЕСЬ БЫЛО НЕВЕРНЫМ и стоило двух заходов вслепую (#19). Оно
         // гласило: «`NUXT_PUBLIC_SITE_URL` запекается в сборку, в окружении работающего
         // контейнера её может не быть». Замерено 2026-09-19 — ровно наоборот: `nuxt build`

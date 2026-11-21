@@ -166,6 +166,10 @@ export function checkBackendEnv(env: NodeJS.ProcessEnv = process.env, probes: En
     warnings.push(`NUXT_PUBLIC_LOCAL_MODE="${localModeRaw}" не распознан как включение — локальный режим НЕ активен, промо/брендинг-баннеры остаются. Чтобы включить, задайте 1/true/yes/on (иначе оставьте пустым).`)
   }
 
+  if (isLocalMode(destr(localModeRaw)) && !(env.NUXT_PUBLIC_B24_APP_CODE ?? '').trim()) {
+    warnings.push('NUXT_PUBLIC_B24_APP_CODE не задан для локального режима: ссылки на приложение не создаются. Задайте client_id локального приложения при сборке образа.')
+  }
+
   // --- Bank online-fetch OAuth creds (stage 5): each bank needs ALL of
   //     <PREFIX>_CLIENT_ID/_CLIENT_SECRET/_TOKEN_URL to refresh its token (bankCredsFromEnv).
   //     A HALF-configured bank silently disables its online fetch (only a runtime warn),

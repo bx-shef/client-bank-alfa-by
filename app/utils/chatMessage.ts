@@ -33,7 +33,7 @@ export function buildChatHeadline(item: StatementItem): string {
  *
  * `purpose`/`docNum` lines are omitted when empty. Deterministic, TZ-free.
  */
-export function buildChatMessage(item: StatementItem): string {
+export function buildChatMessage(item: StatementItem, company?: { id: string, domain: string }): string {
   // `buildChatHeadline` is already BB-neutralized; wrap in our own bold tag after.
   const lines: string[] = [`[b]${buildChatHeadline(item)}[/b]`]
 
@@ -49,5 +49,9 @@ export function buildChatMessage(item: StatementItem): string {
   const account = item.counterparty.account.trim()
   if (account) lines.push(`Счёт: ${neutralizeBb(account)}`)
 
+  // Адрес и идентификатор проверяем до добавления собственной BB-разметки.
+  if (company && /^[1-9]\d*$/.test(company.id) && /^[a-z0-9.-]+(?::\d+)?$/i.test(company.domain)) {
+    lines.push(`[URL=https://${company.domain}/crm/company/details/${company.id}/]Открыть компанию[/URL]`)
+  }
   return lines.join('\n')
 }
