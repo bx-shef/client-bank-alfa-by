@@ -416,7 +416,8 @@ Actions → Variables`), а не в `.env` на сервере: там это м
 |---|---|
 | `B24_SELFHOSTED_HOSTS` | серверные вызовы в коробочный портал отвергает наш же SSRF-гейт, ещё до сети |
 | `B24_CLIENT_ID` / `_SECRET` | нет обновления токенов и записи в CRM (шаг 7) |
-| `B24_TOKEN_ENC_KEY`, `POSTGRES_PASSWORD`, `SESSION_SECRET` | стек не поднимется — compose требует их явно |
+| `B24_TOKEN_ENC_KEY`, `POSTGRES_PASSWORD` | стек не поднимется — compose требует их явно |
+| `SESSION_SECRET` | недоступны вход оператора и подпись приглашений; Compose не проверяет наличие секрета |
 | `HOST_CA_BUNDLE=/etc/pki/tls/certs/ca-bundle.crt` | Альфа отвечает `SELF_SIGNED_CERT_IN_CHAIN`: путь по умолчанию — Debian, на ВМ (RHEL) его нет, и docker создаёт на его месте пустой каталог (замерено 2026-09-28) |
 | `ALFA_OAUTH_CLIENT_ID` / `_CLIENT_SECRET` / `_TOKEN_URL` / `_API_BASE` | подключение или опрос выписки не работают |
 | `PRIOR_OAUTH_*` | Приорбанк не подключается; задаётся одной командой `make prior-register` — своя регистрация клиента ([`CLIENT_VERSION.md`](CLIENT_VERSION.md), шаг 4) |

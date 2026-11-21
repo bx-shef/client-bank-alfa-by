@@ -87,7 +87,7 @@ export async function findMyCompanyRequisites(call: RestCall): Promise<MyCompany
   // `crm.requisite.preset.list`, поле `COUNTRY_ID`). `COUNTRY_ID` есть у банковского реквизита и у
   // шаблона (документация b24-rest-docs, `api-reference/crm/requisites`; на сервере его нет ни в
   // `b_crm_requisite`, ни в ORM `RequisiteTable`). Запрос с ним даёт 400 «Unknown field definition
-  // COUNTRY_ID» (замерено 2026-11-18, 24.rivalsvarka.by), и вся сверка счетов падала в 502.
+  // COUNTRY_ID» (замерено 2026-11-18, коробочный портал клиента), и вся сверка счетов падала в 502.
   const requisites = await call('crm.requisite.list', {
     filter: { ENTITY_TYPE_ID: CRM_ENTITY_TYPE_COMPANY, ENTITY_ID: companyIds },
     select: ['ID', 'ENTITY_ID', 'NAME', 'PRESET_ID']

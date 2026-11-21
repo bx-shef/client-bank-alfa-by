@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import SettingsIcon from '@bitrix24/b24icons-vue/outline/SettingsIcon'
 import UploadFileIcon from '@bitrix24/b24icons-vue/outline/UploadFileIcon'
 import { splitByDirection } from '~/utils/statement'
@@ -682,6 +682,18 @@ async function openImport(): Promise<void> {
   if (!opened) await navigateTo('/import')
 }
 
+// CRM записывает счётчик позднее ответа банка; обновляем его, пока экран открыт.
+// Это также работает при нескольких счетах, где событие ручного опроса не приходит.
+let metricsTimer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  if (!previewMode.value) metricsTimer = setInterval(() => {
+    if (document.visibilityState === 'visible' && inPortal.value && !previewMode.value && !isLauncher.value && !leavingToSlider.value) void loadActivityCounters()
+  }, 60_000)
+})
+onUnmounted(() => {
+  if (metricsTimer) clearInterval(metricsTimer)
+})
+
 // Import status (demo until the backend poller, #5). Client fetches on mount.
 const { status: liveStatus, loaded: statusLoaded, failed: statusFailed, refresh } = useImportStatus()
 async function refreshDashboard(): Promise<void> {
@@ -901,7 +913,8 @@ onMounted(async () => {
 // ревью): раньше список в портале был всегда пуст и высота не менялась, теперь он дорисовывается и
 // фрейм остаётся коротким. Переподгоняем окно, когда число операций изменилось. Best-effort и только
 // в портале (`fitWindow` вне фрейма бросает — глотаем).
-watch(() => items.value.length, async () => {
+watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFailed.value, activitiesCreated.value, showSetupBanner.value, recentLoaded.value, settingsReady.value], async () => {
+  await nextTick()
   if (!b24.isInit()) return
   try {
     await b24.getOrThrow().parent.fitWindow()
@@ -1055,6 +1068,27 @@ watch(() => items.value.length, async () => {
             title="Приложение ещё настраивается"
             description="Администратор портала завершает настройку. Импорт выписок станет доступен после этого."
             class="mb-5"
+          />
+          <B24Card
+            v-if="!previewMode && recentLoaded && activityMetricsLoaded && !activityMetricsFailed"
+            class="w-full mb-5"
+            data-testid="activity-import-summary"
+          >
+            <h2 class="text-lg font-semibold">
+              Сводка импорта
+            </h2>
+            <p class="mt-2">
+              {{ activitiesCreated === null ? 'Нет данных о созданных делах' : `Создано дел: ${activitiesCreated}` }}
+            </p>
+            <p class="mt-2 text-sm text-(--ui-color-base-3)">
+              Накопительные счётчики с последнего сброса; выбранный период на них не влияет. При сбое записи счётчики могут быть неполными.
+            </p>
+          </B24Card>
+          <B24Alert
+            v-if="!previewMode && recentLoaded && activityMetricsFailed"
+            color="air-primary-warning"
+            title="Не удалось загрузить сводку импорта"
+            class="w-full mb-5"
           />
         </template>
 
