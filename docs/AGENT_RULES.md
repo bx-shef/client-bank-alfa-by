@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-> Last reviewed: 2026-09-06
+> Last reviewed: 2026-11-21
 
 These rules apply to every change, including one-line fixes. Section 0 decides
 language for everything; sections 1–4 govern how work reaches `main`; sections
@@ -95,7 +95,7 @@ code that touches it, read the documentation:
 |---|---|
 | `@bitrix24/b24ui` — components, props, slots, theming | `https://bitrix24.github.io/b24ui/llms.txt`, then the specific page it points to |
 | `@bitrix24/b24jssdk` — SDK classes, methods, events | `https://bitrix24.github.io/b24jssdk/llms.txt`, then the specific page it points to |
-| Bitrix24 REST API — methods, events, scopes, app development | the `b24-dev-mcp` MCP server: `bitrix-search` to find, then `bitrix-method-details` / `bitrix-event-details` / `bitrix-article-details` / `bitrix-app-development-doc-details` |
+| Bitrix24 REST API — methods, events, scopes, app development | official local `.bitrix-docs/b24-rest-docs`; alternatively, when available, `b24-dev-mcp`: `bitrix-search`, then the relevant details tool (owner-approved documentation update, 2026-11-21) |
 
 Rules:
 
@@ -134,11 +134,11 @@ real changes.
 2. **Explain the PR in plain language** — what it does and why, before any
    tooling runs. If that summary is hard to write, the PR is doing too much.
 3. **Run `/code-review`** over the diff, from several angles. (The skill is named
-   `/code-review` here; the rules said `/review` — переименование, 2026-09-06.)
+   `/code-review` here; the rules said `/review` — переименование, 2026-09-06.) If the skill is unavailable, report that and agree on a substitute; never report it as run (owner-approved adaptation, 2026-11-21).
 
 ### 3.2 The five reviewers — when to convene them
 
-`/code-review` runs on every PR. The panel of five does not.
+`/code-review` runs on every PR, subject to the unavailable-skill procedure in §3.1. The panel of five does not.
 
 | Convene the panel | `/code-review` is enough |
 |---|---|
@@ -185,8 +185,19 @@ diff is. That is exactly where the mistakes have been.
 
 ### 3.3 Running the panel
 
-Five reviewers, model Sonnet, one role each, run **concurrently** — they are
-independent.
+Five reviewers, one role each, run **concurrently** — they are independent.
+
+For Codex use `gpt-6.2-sol`: high reasoning for Security and CTO, medium for
+Documentation, Engineer and QA (owner-approved configuration, 2026-11-21).
+For Claude Code the existing Sonnet configuration applies. If the required model,
+reasoning level or `/code-review` is unavailable, disclose the actual review and
+agree on a substitute; never claim a tool or reviewer ran when it did not. The
+adapted five-reviewer panel for the bank task was approved by the owner; that is
+not a general claim that `/code-review` ran.
+
+The shared reference for the Codex model configuration is
+[toolsai review-bootstrap](https://github.com/bx-shef/toolsai/blob/d141b6f105f9a9647fc269cf01b21797777fd907/docs/private/review-bootstrap.md).
+Repository-specific review triggers in §3.2 remain in force.
 
 | Reviewer | Looks at |
 |---|---|

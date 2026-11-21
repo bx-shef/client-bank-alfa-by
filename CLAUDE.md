@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> Last reviewed: 2026-11-02
+> Last reviewed: 2026-11-21
 
 Приложение Bitrix24 для импорта выписки из клиент-банка: онлайн из Альфа-Банка
 Беларусь (портал может быть в любой стране) или ручной загрузкой любой стандартной
@@ -76,7 +76,7 @@
   наш [`docs/PAGE_GUIDE.md`](docs/PAGE_GUIDE.md) — как это ложится на приложение.
 - **Bitrix24 JS SDK** (`@bitrix24/b24jssdk` + `-nuxt`) — встройка в портал (dual-mode, `/install`);
   первоисточник по SDK — [`llms.txt`](https://bitrix24.github.io/b24jssdk/llms.txt) (LLM-индекс:
-  `B24Frame`, `callV2/callBatch`, `fetchList`, вебхуки/OAuth, примеры). Точные REST-сигнатуры — MCP `b24-dev-mcp`.
+  `B24Frame`, `callV2/callBatch`, `fetchList`, вебхуки/OAuth, примеры). Точные REST-сигнатуры — официальный клон `.bitrix-docs/b24-rest-docs` или MCP `b24-dev-mcp`, если доступен.
 - **Vitest** — два проекта: `unit` (node, чистые функции) и `nuxt`
   (`@nuxt/test-utils` + happy-dom, composables и компоненты)
 
@@ -3928,3 +3928,53 @@ access-токеном, refresh не трогает — банк ротирует
   блок-цитатой сразу под заголовком H1. Ключ `Last reviewed` всегда на английском (технический
   маркер). Дату бампим только при содержательном изменении. Наличие штампа во всех отслеживаемых
   `.md` (кроме вендорного `reporting-kit/`) проверяет `tests/mdReviewStamp.test.ts`.
+
+
+## Документация и практики Битрикс
+
+### Источники
+Документацию Битрикс берём из локальных клонов официальных репозиториев, а не из памяти модели и не со сторонних сайтов:
+
+- `.bitrix-docs/framework-docs/` — Bitrix Framework (D7, ORM, модули, компоненты, контроллеры, события ядра). Исходник: https://github.com/bitrix-tools/framework-docs
+- `.bitrix-docs/b24-rest-docs/` — REST API Битрикс24 (методы, события, вебхуки, приложения). Исходник: https://github.com/bitrix-tools/b24-rest-docs
+
+Скиллы с правилами написания кода: https://github.com/bitrix-tools/best-practice
+- `bitrix-best-practice-core` — контроллеры, роутинг, конфигурация, базовые сущности
+- `bitrix-best-practice-sql` — работа с БД и ORM
+
+### Свежесть (раз в 3 дня)
+Дата последнего обновления — в `.bitrix-docs/UPDATED` (одна строка `ГГГГ-ММ-ДД`).
+Перед первой задачей с API Битрикса в сессии проверь её: файла нет, дата неверна, находится в будущем или прошло 3 дня и больше —
+сначала выполни «Обновление документации и скиллов» (docs/private/bitrix-docs.md в bx-shef/toolsai),
+запиши сегодняшнюю дату в `UPDATED` только после успешного обновления обоих клонов и скиллов и одной строкой скажи, что пришло. Меньше 3 дней — не обновляй, если обновление явно не просили.
+
+### Первичная настройка (если папки `.bitrix-docs/` нет)
+1. Склонировать документацию:
+   ```bash
+   mkdir -p .bitrix-docs
+   git clone --depth 1 https://github.com/bitrix-tools/framework-docs.git .bitrix-docs/framework-docs
+   git clone --depth 1 https://github.com/bitrix-tools/b24-rest-docs.git .bitrix-docs/b24-rest-docs
+   ```
+2. Добавить `.bitrix-docs/` в `.gitignore` проекта.
+3. Установить скиллы для нужного агента. Если их файлы и `skills-lock.json` должны оставаться локальными и ещё не отслеживаются Git, добавить только их пути в файл исключений `$(git rev-parse --git-path info/exclude)` (в том числе в worktree): `/skills-lock.json`, `/.agents/skills/bitrix-best-practice-core`, `/.agents/skills/bitrix-best-practice-sql`, `/.claude/skills/bitrix-best-practice-core`, `/.claude/skills/bitrix-best-practice-sql`. Не исключать остальные навыки. После установки проверить `git status`. В командах ниже заменить `<АГЕНТ>` на `codex` или `claude-code`:
+   ```bash
+   npx --yes skills@1.9.0 add bitrix-tools/best-practice --skill bitrix-best-practice-core --agent <АГЕНТ> --yes
+   npx --yes skills@1.9.0 add bitrix-tools/best-practice --skill bitrix-best-practice-sql --agent <АГЕНТ> --yes
+   ```
+4. Только после успешного выполнения всех команд запиши дату: `date +%F > .bitrix-docs/UPDATED`.
+
+Если приватный `bx-shef/toolsai` недоступен, обновлять каждый существующий клон только после проверки:
+`git -C <каталог> rev-parse --show-toplevel` указывает именно на этот каталог, `git status --short`
+пуст, а `git remote get-url origin` соответствует официальному URL выше. Определить официальную ветку
+через `git ls-remote --symref origin HEAD`, затем выполнить `git pull --ff-only origin <ветка>`
+и сравнить `git rev-parse HEAD` с `git ls-remote origin refs/heads/<ветка>`. При расхождении,
+ошибке, локальных правках или отсутствии сети ничего не удалять и не перезаписывать, дату `UPDATED`
+не менять; сообщить ограничение. Дату ставить только после успеха обоих клонов и навыков.
+
+### Правила работы
+- Перед тем как писать код с API Битрикса, найди нужную статью поиском (grep/rg) по соответствующему клону и опирайся на неё. Не выдумывай классы, методы, параметры и поля.
+- Задачи по D7, ORM, модулям и компонентам решай по `framework-docs` вместе с исходниками ядра проекта в `/bitrix/modules/`. Если документация и код ядра расходятся, прав код ядра (он соответствует установленной версии). Расхождение отметь в ответе.
+- Задачи по REST-методам, событиям и приложениям Битрикс24 решай по `b24-rest-docs`. Если подключён MCP `b24-dev-mcp`, им тоже можно пользоваться.
+- Для PHP/D7-решений Битрикса (структура, контроллеры, запросы к БД, ORM), а не для Nitro/PostgreSQL этого приложения, применяй скиллы `bitrix-best-practice-core` и `bitrix-best-practice-sql`.
+- Не используй устаревшие API (старое ядро `C*`-классов), если в D7 есть замена. Исключение: проект явно требует старое API.
+- В ответе указывай путь к файлу документации, на который опирался.
