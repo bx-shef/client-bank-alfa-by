@@ -2,6 +2,7 @@ import type { OperationDirection } from '~/types/statement'
 import type { ChatNotifyRules } from '~/utils/statement'
 import type { Alphabet, IdentifierKind, MatchMatrix } from '~/utils/purposeMatch'
 import { MAX_MASK_CHARS, MAX_MATRICES } from '~/utils/purposeMatch'
+import { portalUserId } from '~/utils/portalUser'
 
 // Per-portal application settings, persisted as a JSON string in the portal's
 // `app.option` (server reads by OAuth token, UI writes by frame token — same
@@ -142,6 +143,43 @@ export interface PortalSettings {
    * на самом деле, #259). Человеку остаётся один вопрос — да или нет.
    */
   autoEraseActivities: boolean
+  /**
+   * Дело, которое `crm-sync` создаёт на операцию (решение владельца 2026-12-01, #843).
+   *
+   * `responsibleMode`: `company` (умолчание) — ответственный за компанию, в которую пишется дело
+   * (`readCompanyResponsible`); `user` — ОДИН выбранный сотрудник на все дела, и тогда
+   * ответственного компании мы не читаем вовсе (ни одного лишнего REST). `completed` — создавать
+   * дело закрытым; по умолчанию открыто (платёж — то, с чем человеку ещё работать).
+   *
+   * ⚠ Коэрс fail-safe: режим `user` без пригодного id сотрудника — это НЕ «на никого», а умолчание
+   * `company`; закрытие включает только литеральный `true`.
+   */
+  activity: ActivitySettings
+}
+
+export interface ActivitySettings {
+  responsibleMode: 'company' | 'user'
+  /** id сотрудника портала (строго `portalUserId`); `null` при режиме `company`. */
+  responsibleUserId: number | null
+  /** Имя сотрудника — подсказка интерфейса, воркеру не нужна. */
+  responsibleUserName?: string
+  completed: boolean
+}
+
+export function defaultActivitySettings(): ActivitySettings {
+  return { responsibleMode: 'company', responsibleUserId: null, completed: false }
+}
+
+/** Разбор блока `activity`: всё непригодное — к умолчанию по отдельности. */
+export function cleanActivitySettings(v: unknown): ActivitySettings {
+  const raw = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>
+  const completed = raw.completed === true
+  const userId = portalUserId(raw.responsibleUserId)
+  if (raw.responsibleMode !== 'user' || userId === null) {
+    return { responsibleMode: 'company', responsibleUserId: null, completed }
+  }
+  const name = clampStr(raw.responsibleUserName, 200)
+  return { responsibleMode: 'user', responsibleUserId: userId, ...(name ? { responsibleUserName: name } : {}), completed }
 }
 
 /** The single `app.option` key holding the JSON settings blob (versioned name). */
@@ -156,7 +194,7 @@ export function defaultRecognitionSettings(): RecognitionSettings {
 }
 
 export function defaultPortalSettings(): PortalSettings {
-  return { chat: defaultChatSettings(), errorChat: { dialogId: '' }, debitChat: { dialogId: '' }, recognition: defaultRecognitionSettings(), allocation: {}, autoDistribute: false, autoEraseActivities: false }
+  return { chat: defaultChatSettings(), errorChat: { dialogId: '' }, debitChat: { dialogId: '' }, recognition: defaultRecognitionSettings(), allocation: {}, autoDistribute: false, autoEraseActivities: false, activity: defaultActivitySettings() }
 }
 
 /** Normalise the allocation-mutation config: keep only a non-blank, length-clamped
@@ -290,7 +328,8 @@ export function parsePortalSettings(raw: string | null | undefined): PortalSetti
     autoDistribute: obj.autoDistribute === true,
     // Тот же строгий литерал, и по той же причине: битый/частичный блоб не имеет права включить
     // удаление дел в CRM клиента (#722).
-    autoEraseActivities: obj.autoEraseActivities === true
+    autoEraseActivities: obj.autoEraseActivities === true,
+    activity: cleanActivitySettings(obj.activity)
   }
 }
 

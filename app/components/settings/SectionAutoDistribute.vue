@@ -208,5 +208,6 @@ const codeError = computed(() => triggerCodeError(settings.allocation.triggerCod
         </div>
       </template>
     </B24Card>
+    <SettingsActivitySettingsCard />
   </div>
 </template>

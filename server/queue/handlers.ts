@@ -99,7 +99,7 @@ export interface HandlerDeps {
   /** ⚠ `providerId` едет сюда ради блока «Источник» на карточке (#729): в `StatementItem` его нет,
    *  он свойство ПАЧКИ, а не операции. `responsibleId` — ответственный за компанию-владельца дела
    *  (`findCompanyResponsible`); не задан ⇒ дело уходит без него, как до правки. */
-  writeActivity: (item: StatementItem, companyId: string | null, memberId: string, note?: string, providerId?: BankProviderId, responsibleId?: number) => Promise<string | null>
+  writeActivity: (item: StatementItem, companyId: string | null, memberId: string, note?: string, providerId?: BankProviderId, responsibleId?: number, completed?: boolean) => Promise<string | null>
   /** Ответственный за компанию (`assignedById`) — на него ставится дело (решение владельца
    *  2026-09-29). `null` — ответственного у компании нет или портал отказал его читать насовсем
    *  (`readCompanyResponsible`); дело тогда уходит без него, как до правки. Демо и портал без
@@ -466,6 +466,12 @@ export async function handleCrmSyncJob(
   // allocation fact (behaviour unchanged). ON ⇒ a decided `allocate` also marks the target
   // paid in the portal. `settings` null (not installed) ⇒ off.
   const autoDistribute = settings?.autoDistribute === true
+  // Дело операции (#843): выбранный сотрудник — на все дела, и тогда ответственного компании не
+  // читаем вовсе (ни одного лишнего REST); закрытие — настройка. Нет настроек ⇒ прежнее поведение.
+  const fixedResponsible = settings?.activity?.responsibleMode === 'user'
+    ? settings.activity.responsibleUserId
+    : null
+  const activityCompleted = settings?.activity?.completed === true
   // SP-ledger carrier (§9.1): both entityTypeIds provisioned ⇒ the payment is carried as an SP
   // element and its allocation is written to the ledger (chooseCarrier «носитель = смарт-процесс»).
   // Not provisioned ⇒ null ⇒ ledger write skipped (activity дело remains the record). Read once.
@@ -550,6 +556,7 @@ export async function handleCrmSyncJob(
    */
   const responsibleByCompany = new Map<string, number | null>()
   const resolveResponsible = async (item: StatementItem, companyId: string): Promise<number | null> => {
+    if (fixedResponsible !== null) return fixedResponsible
     const cached = responsibleByCompany.get(companyId)
     if (cached !== undefined) return cached
     const found = await deps.findCompanyResponsible(item, companyId, job.memberId)
@@ -967,7 +974,7 @@ export async function handleCrmSyncJob(
         responsibleId = await resolveResponsible(item, myCompanyId)
       }
     }
-    const activityId = await deps.writeActivity(item, writeCompanyId, job.memberId, note, job.providerId, responsibleId ?? undefined)
+    const activityId = await deps.writeActivity(item, writeCompanyId, job.memberId, note, job.providerId, responsibleId ?? undefined, activityCompleted)
     // Per-op observation (see `onOperation`): emitted for EVERY op that got this far, including
     // the ones that matched nothing — those are exactly the ones no other callback reports.
     const opOutcome = {

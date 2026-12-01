@@ -10,7 +10,8 @@ import { provisionalAccountKey } from '../app/utils/bankAccountKey'
 import { dedupKey } from '../app/utils/statement'
 import { runSummaryLine } from '../app/utils/opLogPolicy'
 import type { CrmSyncJob, FetchJob } from '../server/queue/topology'
-import type { ChatSettings, ChatTarget, PortalSettings, RecognitionSettings } from '../app/utils/settings'
+import type { ActivitySettings, ChatSettings, ChatTarget, PortalSettings, RecognitionSettings } from '../app/utils/settings'
+import { defaultActivitySettings } from '../app/utils/settings'
 import type { RecognitionIntent } from '../app/utils/recognitionIntent'
 import type { IntentResolution } from '../server/utils/intentResolver'
 
@@ -54,6 +55,8 @@ interface FakeOpts {
   bindOutcome?: { bound: number, failed: number }
   /** autoDistribute gate (§2 mutation slice); default false (fact-only). */
   autoDistribute?: boolean
+  /** настройки дела (#843); по умолчанию — ответственный компании, дело открыто. */
+  activity?: ActivitySettings
   /** allocation-mutation config (§2/#79), e.g. `{ invoicePaidStageId, triggerCode }`; default {}. */
   allocation?: { invoicePaidStageId?: string, triggerCode?: string }
   /** what isTargetApplied returns (true = amount target already paid/settled in B24 → skip
@@ -96,8 +99,8 @@ function fakeDeps(opts: FakeOpts | StatementItem[] = {}): { deps: HandlerDeps, c
   // null chat ⇒ getPortalSettings returns null (settings unavailable); else a full blob.
   const errorChat = o.errorChat ?? { dialogId: '' }
   const debitChat = o.debitChat ?? { dialogId: '' }
-  const settings: PortalSettings | null = chat === null ? null : { chat, errorChat, debitChat, recognition, allocation: o.allocation ?? {}, autoDistribute: o.autoDistribute ?? false, autoEraseActivities: false }
-  const calls: Record<string, unknown[]> = { crm: [], activity: [], chat: [], chatTo: [], del: [], save: [], find: [], findMy: [], activityNote: [], settings: [], recognized: [], resolve: [], resolvedLog: [], negStage: [], negStageSmart: [], allocLog: [], errChat: [], unresolvedChat: [], settingsChat: [], unmatchedNotify: [], unmatchedClaim: [], unmatchedSummary: [], allocApplied: [], allocApply: [], trigApply: [], trigEnqueue: [], activityFails: [], responsible: [], activityResponsible: [], ledger: [], trigHas: [], trigRec: [], opLog: [], registry: [], backfill: [], bind: [], regRetry: [], bindRetry: [], sysUser: [] }
+  const settings: PortalSettings | null = chat === null ? null : { chat, errorChat, debitChat, recognition, allocation: o.allocation ?? {}, autoDistribute: o.autoDistribute ?? false, autoEraseActivities: false, activity: o.activity ?? defaultActivitySettings() }
+  const calls: Record<string, unknown[]> = { crm: [], activity: [], chat: [], chatTo: [], del: [], save: [], find: [], findMy: [], activityNote: [], settings: [], recognized: [], resolve: [], resolvedLog: [], negStage: [], negStageSmart: [], allocLog: [], errChat: [], unresolvedChat: [], settingsChat: [], unmatchedNotify: [], unmatchedClaim: [], unmatchedSummary: [], allocApplied: [], allocApply: [], trigApply: [], trigEnqueue: [], activityFails: [], responsible: [], activityResponsible: [], activityCompleted: [], ledger: [], trigHas: [], trigRec: [], opLog: [], registry: [], backfill: [], bind: [], regRetry: [], bindRetry: [], sysUser: [] }
   const negativeStage = o.negativeStage === undefined ? null : o.negativeStage
   const deps: HandlerDeps = {
     fetchStatement: async () => batch,
@@ -115,8 +118,9 @@ function fakeDeps(opts: FakeOpts | StatementItem[] = {}): { deps: HandlerDeps, c
       if (o.responsibleThrows) throw new Error('portal did not answer crm.item.get')
       return o.responsibles?.[companyId] ?? null
     },
-    writeActivity: async (it, companyId, memberId, note, _providerId, responsibleId) => {
+    writeActivity: async (it, companyId, memberId, note, _providerId, responsibleId, completed) => {
       calls.activityResponsible.push([it.docId, companyId, responsibleId ?? null])
+      calls.activityCompleted.push(completed === true)
       if (o.writeActivityFailFirst && calls.activityFails.length === 0) {
         calls.activityFails.push(it.docId)
         throw new Error('transient configurable.add failure')
@@ -2622,6 +2626,29 @@ describe('ответственный дела — ответственный з�
     await handleCrmSyncJob(job([item('d1')]), deps)
     await handleCrmSyncJob(job([item('d2')]), deps)
     expect(calls.responsible).toEqual([['CO', 'M'], ['CO', 'M']])
+  })
+
+  it('#843: режим «сотрудник» — его id на все дела, ответственного компании не читаем вовсе', async () => {
+    const { deps, calls } = fakeDeps({ company: 'CO', responsibles: { CO: 17 }, activity: { responsibleMode: 'user', responsibleUserId: 42, completed: false } })
+    await handleCrmSyncJob(job([item('d1'), item('d2')]), deps)
+    expect(calls.responsible).toEqual([])
+    expect(calls.activityResponsible).toEqual([['d1', 'CO', 42], ['d2', 'CO', 42]])
+  })
+
+  it('#843: «сотрудник» действует и на фолбэк в мою компанию', async () => {
+    const { deps, calls } = fakeDeps({ company: null, myCompany: 'MY', responsibles: { MY: 5 }, activity: { responsibleMode: 'user', responsibleUserId: 42, completed: false } })
+    await handleCrmSyncJob(job([item('d1')]), deps)
+    expect(calls.responsible).toEqual([])
+    expect(calls.activityResponsible).toEqual([['d1', 'MY', 42]])
+  })
+
+  it('#843: закрытие дела — настройка; по умолчанию открыто', async () => {
+    const a = fakeDeps({ company: 'CO' })
+    await handleCrmSyncJob(job([item('d1')]), a.deps)
+    expect(a.calls.activityCompleted).toEqual([false])
+    const b = fakeDeps({ company: 'CO', activity: { responsibleMode: 'company', responsibleUserId: null, completed: true } })
+    await handleCrmSyncJob(job([item('d1')]), b.deps)
+    expect(b.calls.activityCompleted).toEqual([true])
   })
 
   it('уже записанная операция ответственного не спрашивает — повторный опрос не платит за него', async () => {

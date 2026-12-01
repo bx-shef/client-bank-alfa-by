@@ -4,6 +4,7 @@ import {
   defaultPortalSettings,
   defaultChatSettings,
   defaultRecognitionSettings,
+  defaultActivitySettings,
   notifyDialogFor,
   parsePortalSettings,
   serializePortalSettings
@@ -24,7 +25,7 @@ describe('defaults', () => {
       dialogId: '', rules: { directions: ['credit', 'debit'], excludePurposePatterns: [], excludeCounterpartyAccounts: [] }
     })
     expect(defaultPortalSettings()).toEqual({
-      chat: defaultChatSettings(), errorChat: { dialogId: '' }, debitChat: { dialogId: '' }, recognition: defaultRecognitionSettings(), allocation: {}, autoDistribute: false, autoEraseActivities: false
+      chat: defaultChatSettings(), errorChat: { dialogId: '' }, debitChat: { dialogId: '' }, recognition: defaultRecognitionSettings(), allocation: {}, autoDistribute: false, autoEraseActivities: false, activity: defaultActivitySettings()
     })
   })
 
@@ -65,7 +66,8 @@ describe('parsePortalSettings — defensive', () => {
       },
       allocation: { invoicePaidStageId: 'DT31_11:P' },
       autoDistribute: true,
-      autoEraseActivities: true
+      autoEraseActivities: true,
+      activity: { responsibleMode: 'user' as const, responsibleUserId: 9, responsibleUserName: 'Вася', completed: true }
     }
     expect(parsePortalSettings(serializePortalSettings(s))).toEqual(s)
   })
@@ -79,8 +81,21 @@ describe('parsePortalSettings — defensive', () => {
       recognition: defaultRecognitionSettings(),
       allocation: {},
       autoDistribute: false,
-      autoEraseActivities: false
+      autoEraseActivities: false, activity: defaultActivitySettings()
     })
+  })
+
+  it('#843 activity: режим «сотрудник» только с пригодным id, закрытие — только литерал true', () => {
+    expect(parsePortalSettings('{}').activity).toEqual(defaultActivitySettings())
+    expect(parsePortalSettings('{"activity":{"responsibleMode":"user","responsibleUserId":"17","responsibleUserName":"Вася","completed":true}}').activity)
+      .toEqual({ responsibleMode: 'user', responsibleUserId: 17, responsibleUserName: 'Вася', completed: true })
+    for (const bad of ['0', '-3', '1.5', '0x11', true, [17], null]) {
+      expect(parsePortalSettings(JSON.stringify({ activity: { responsibleMode: 'user', responsibleUserId: bad } })).activity)
+        .toEqual(defaultActivitySettings())
+    }
+    expect(parsePortalSettings('{"activity":{"responsibleMode":"boss","responsibleUserId":17}}').activity.responsibleMode).toBe('company')
+    expect(parsePortalSettings('{"activity":{"completed":"true"}}').activity.completed).toBe(false)
+    expect(parsePortalSettings('{"activity":[1]}').activity).toEqual(defaultActivitySettings())
   })
 
   it('autoDistribute: only literal true enables it (fail-safe default off)', () => {

@@ -82,7 +82,7 @@ export interface LegacyActivityFields {
   DESCRIPTION: string
   DESCRIPTION_TYPE: number
   COMMUNICATIONS: LegacyCommunication[]
-  COMPLETED: 'N'
+  COMPLETED: 'N' | 'Y'
   RESPONSIBLE_ID: number
   START_TIME: string
   END_TIME: string
@@ -113,7 +113,7 @@ export interface LegacyActivityFields {
  * ⚠ Привязка — та же компания, что и владелец дела. Второй сущности здесь взяться неоткуда, а
  * подстановка чужого id означала бы платёж в карточке того, кто его не делал.
  *
- * ⚠ Дело НЕ закрывается (`COMPLETED: 'N'`) — то же решение, что у основного носителя: закрытое
+ * ⚠ По умолчанию дело открыто (`COMPLETED: 'N'`), закрытое — настройка `activity.completed` — то же решение, что у основного носителя: закрытое
  * дело читается как «сделано, смотреть незачем», а платёж ждёт действия человека.
  *
  * ⚠ Время ставится ТРИЖДЫ одним значением намеренно. `DEADLINE` — то, по чему дело попадает в
@@ -128,7 +128,9 @@ export function buildLegacyActivity(
   note?: string,
   /** Справочник валют портала: блоков здесь не будет никогда (#722/#729), но сумма в заголовке
    *  обязана выглядеть так же, как на любом другом портале. */
-  currencies?: PortalCurrencyFormats
+  currencies?: PortalCurrencyFormats,
+  /** Настройка портала `activity.completed`; по умолчанию дело открыто. */
+  completed = false
 ): { fields: LegacyActivityFields } {
   const at = toPortalDeadline(item.acceptDate)
   return {
@@ -141,7 +143,7 @@ export function buildLegacyActivity(
       DESCRIPTION_TYPE: DESCRIPTION_TYPE_BB,
       // ⚠ Только привязка к компании — ни телефона, ни почты (см. доводы над функцией).
       COMMUNICATIONS: [{ ENTITY_ID: company.id, ENTITY_TYPE_ID: CRM_OWNER_TYPE_COMPANY }],
-      COMPLETED: 'N',
+      COMPLETED: completed ? 'Y' : 'N',
       RESPONSIBLE_ID: responsibleId,
       START_TIME: at,
       END_TIME: at,

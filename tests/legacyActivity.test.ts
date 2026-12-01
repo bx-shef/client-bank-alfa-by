@@ -86,8 +86,16 @@ describe('запасное системное дело (#722)', () => {
     expect(fields.TYPE_ID).toBe(LEGACY_ACTIVITY_TYPE_MEETING)
     expect(fields.RESPONSIBLE_ID).toBe(7)
     expect(fields.OWNER_ID).toBe(42)
-    expect(fields.COMPLETED).toBe('N') // дело не закрывается — платёж ждёт человека
+    expect(fields.COMPLETED).toBe('N') // по умолчанию открыто — платёж ждёт человека
     expect(LEGACY_ACTIVITY_ADD_METHOD).toBe('crm.activity.add')
+  })
+
+  it('#843: закрытие — настройка, тем же вызовом', () => {
+    expect(buildLegacyActivity(ITEM, COMPANY, 7, undefined, undefined, true).fields.COMPLETED).toBe('Y')
+  })
+
+  it('#843: маркер основного носителя закрывает дело только по настройке', () => {
+    expect(buildActivityMarkerUpdate(ITEM)).not.toHaveProperty('COMPLETED')
   })
 
   it('тип дела — из двух, которые портал ПРИНЯЛ на замере, а не из документации', () => {
