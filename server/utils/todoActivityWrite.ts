@@ -26,7 +26,7 @@
 import type { BankProviderId, StatementItem } from '../../app/types/statement'
 import {
   ACTIVITY_DELETE_METHOD, ACTIVITY_ORIGINATOR_ID, ACTIVITY_UPDATE_METHOD, TODO_ACTIVITY_ADD_METHOD,
-  buildActivityMarkerUpdate, buildTodoActivity
+  ACTIVITY_COMPLETE_FIELDS, buildActivityMarkerUpdate, buildTodoActivity
 } from '../../app/utils/todoActivity'
 import {
   LEGACY_ACTIVITY_ADD_METHOD, buildLegacyActivity, extractLegacyActivityId
@@ -243,7 +243,7 @@ export async function writeTodoActivityViaRest(
   if (!id) return null
 
   try {
-    await call(ACTIVITY_UPDATE_METHOD, { id: Number(id), fields: buildActivityMarkerUpdate(item, completed) })
+    await call(ACTIVITY_UPDATE_METHOD, { id: Number(id), fields: buildActivityMarkerUpdate(item) })
   } catch (updateError) {
     // Compensate: an unmarked activity is worse than none — it is a permanent duplicate-in-waiting.
     await deleteOrphan(id, call)
@@ -267,6 +267,15 @@ export async function writeTodoActivityViaRest(
   }
 
   await attachBlocks(item, id, companyId, call, providerId, currencies)
+  // ⚠ Лучшие усилия и не бросает: операция уже записана и зачтена маркером, проброс отменил бы
+  // остаток пачки, а повтор упёрся бы в маркер. Цена отказа — дело остаётся открытым.
+  if (completed) {
+    try {
+      await call(ACTIVITY_UPDATE_METHOD, { id: Number(id), fields: { ...ACTIVITY_COMPLETE_FIELDS } })
+    } catch (completeError) {
+      log.warning(`could not complete activity ${id} (настройка «закрытое дело»): ${completeError instanceof Error ? completeError.message : String(completeError)}`)
+    }
+  }
   return id
 }
 

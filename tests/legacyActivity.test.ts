@@ -96,7 +96,6 @@ describe('запасное системное дело (#722)', () => {
 
   it('#843: маркер основного носителя закрывает дело только по настройке', () => {
     expect(buildActivityMarkerUpdate(ITEM)).not.toHaveProperty('COMPLETED')
-    expect(buildActivityMarkerUpdate(ITEM, true).COMPLETED).toBe('Y')
   })
 
   it('тип дела — из двух, которые портал ПРИНЯЛ на замере, а не из документации', () => {

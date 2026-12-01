@@ -88,6 +88,32 @@ describe('writeTodoActivityViaRest', () => {
     resetCurrencyCache()
   })
 
+  it('закрытое дело — ОТДЕЛЬНЫМ вызовом после маркера; его отказ НЕ удаляет дело и не роняет запись', async () => {
+    // ⚠ В вызове маркера закрытия быть не должно: отказ маркера компенсируется удалением дела,
+    // и портал, не принявший закрытие, терял бы каждую операцию.
+    const seen: { method: string, params: Record<string, unknown> }[] = []
+    const call = vi.fn(async (method: string, params: Record<string, unknown>) => {
+      seen.push({ method, params })
+      if (method === ACTIVITY_UPDATE_METHOD && (params.fields as Record<string, unknown>).COMPLETED) throw new Error('nope')
+      return method === TODO_ACTIVITY_ADD_METHOD ? { result: { id: 7 } } : { result: true }
+    })
+    await expect(writeTodoActivityViaRest(item(), '42', call, undefined, undefined, undefined, undefined, undefined, true)).resolves.toBe('7')
+    const updates = seen.filter(c => c.method === ACTIVITY_UPDATE_METHOD).map(c => c.params.fields as Record<string, unknown>)
+    expect(updates[0]).not.toHaveProperty('COMPLETED')
+    expect(updates.at(-1)).toEqual({ COMPLETED: 'Y' })
+    expect(seen.some(c => c.method === ACTIVITY_DELETE_METHOD)).toBe(false)
+  })
+
+  it('по умолчанию дело открыто — вызова закрытия нет', async () => {
+    const seen: Record<string, unknown>[] = []
+    const call = vi.fn(async (method: string, params: Record<string, unknown>) => {
+      seen.push(params)
+      return method === TODO_ACTIVITY_ADD_METHOD ? { result: { id: 7 } } : { result: true }
+    })
+    await writeTodoActivityViaRest(item(), '42', call)
+    expect(JSON.stringify(seen)).not.toContain('COMPLETED')
+  })
+
   it('отказ блоков НЕ роняет запись — операция уже зачтена дедупом', async () => {
     // ⚠ Проброс отменил бы обработку всей оставшейся пачки, ничего не починив: повтор упрётся
     // в маркер и до блоков не дойдёт. Тот же довод, что у привязок дела (#579).

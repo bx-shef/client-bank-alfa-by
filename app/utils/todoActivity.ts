@@ -157,14 +157,11 @@ export interface TodoActivityParams {
 /**
  * Build the `crm.activity.todo.add` params for a statement item bound to a CRM company.
  *
- * ⚠ По умолчанию дело ОТКРЫТО; закрытым его делает настройка портала `activity.completed`
- * (решение владельца 2026-12-01) — и закрывает его не `todo.add` (флага у метода нет), а тот же
- * единственный `crm.activity.update`, что ставит маркер (`buildActivityMarkerUpdate`). Why open
- * by default: the neighbouring product closes its clean imports; a payment is different — it is something a person still has to act on (attach it, allocate it, check it),
- * and a closed activity reads as «done, nothing to see». An open one stays in the current-tasks
- * list and catches the eye without anyone reading it, which is the only signal that works
- * on a busy portal. `todo.add` creates an open activity by default, so this is a decision NOT to
- * add a completion flag — recorded here because its absence is otherwise invisible.
+ * ⚠ По умолчанию дело ОТКРЫТО: платёж — то, с чем человеку ещё работать (привязать, разнести,
+ * проверить), а закрытое дело читается как «сделано, смотреть незачем»; открытое висит в текущих и
+ * бросается в глаза. Закрытым его делает настройка портала `activity.completed` (решение владельца
+ * 2026-12-01), и закрывает его НЕ `todo.add` (флага у метода нет) и НЕ вызов маркера, а отдельный
+ * вызов после него (`ACTIVITY_COMPLETE_FIELDS`, см. `todoActivityWrite.ts`).
  */
 export function buildTodoActivity(
   item: StatementItem,
@@ -194,12 +191,20 @@ export function buildTodoActivity(
  * type. Combined deliberately — two separate updates would double the portal round-trips per
  * operation, and at a hundred payments a day that is a hundred avoidable calls.
  */
-export function buildActivityMarkerUpdate(item: Pick<StatementItem, 'account' | 'docId'>, completed = false): Record<string, unknown> {
+export function buildActivityMarkerUpdate(item: Pick<StatementItem, 'account' | 'docId'>): Record<string, unknown> {
   return {
     DESCRIPTION_TYPE: DESCRIPTION_TYPE_BB,
     ORIGINATOR_ID: ACTIVITY_ORIGINATOR_ID,
-    ORIGIN_ID: activityOriginId(item),
-    // Закрытие — тем же вызовом, без лишнего обращения к порталу (настройка `activity.completed`).
-    ...(completed ? { COMPLETED: 'Y' } : {})
+    ORIGIN_ID: activityOriginId(item)
   }
 }
+
+/**
+ * Поля вызова, закрывающего дело (настройка `activity.completed`).
+ *
+ * ⚠ ОТДЕЛЬНЫЙ вызов, а не поле в вызове маркера: отказ маркера компенсируется УДАЛЕНИЕМ дела, и
+ * портал, не принявший закрытие, терял бы КАЖДУЮ операцию в вечном ретрае. Цена — ещё один вызов
+ * на операцию, и только у порталов с включённой настройкой. ⚠ НЕ ЗАМЕРЕНО на живом портале, что
+ * `crm.activity.update` с `COMPLETED` закрывает дело, созданное `todo.add`.
+ */
+export const ACTIVITY_COMPLETE_FIELDS: Readonly<Record<string, unknown>> = { COMPLETED: 'Y' }
