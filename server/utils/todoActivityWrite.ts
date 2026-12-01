@@ -209,11 +209,13 @@ export async function writeTodoActivityViaRest(
   providerId?: BankProviderId,
   /** Ответственный за компанию-владельца (решение владельца 2026-09-29). Не задан ⇒ `todo.add`
    *  уходит без `responsibleId`, ровно как до этой правки. */
-  responsibleId?: number
+  responsibleId?: number,
+  /** Создавать дело закрытым (настройка `activity.completed`); по умолчанию открыто. */
+  completed = false
 ): Promise<string | null> {
   // Портал уже показал, что нового метода у него нет — второй раз не спрашиваем (#722).
   if (memberId && legacyPortals.has(memberId)) {
-    return writeLegacyActivityViaRest(item, companyId, call, note, memberId, sleep, responsibleId)
+    return writeLegacyActivityViaRest(item, companyId, call, note, memberId, sleep, responsibleId, completed)
   }
 
   // ⚠ Справочник валют берётся ДО создания дела, а не только для блоков: заголовок обязан
@@ -233,7 +235,7 @@ export async function writeTodoActivityViaRest(
       `crm.activity.todo.add is not available on this portal — falling back to ${LEGACY_ACTIVITY_ADD_METHOD}; `
       + 'дела будут создаваться системными (без цвета), направление видно в заголовке и описании'
     )
-    return writeLegacyActivityViaRest(item, companyId, call, note, memberId, sleep, responsibleId)
+    return writeLegacyActivityViaRest(item, companyId, call, note, memberId, sleep, responsibleId, completed)
   }
   const id = extractTodoActivityId(added)
   // No id ⇒ nothing to mark and nothing to clean up. Returning null keeps the caller's existing
@@ -241,7 +243,7 @@ export async function writeTodoActivityViaRest(
   if (!id) return null
 
   try {
-    await call(ACTIVITY_UPDATE_METHOD, { id: Number(id), fields: buildActivityMarkerUpdate(item) })
+    await call(ACTIVITY_UPDATE_METHOD, { id: Number(id), fields: buildActivityMarkerUpdate(item, completed) })
   } catch (updateError) {
     // Compensate: an unmarked activity is worse than none — it is a permanent duplicate-in-waiting.
     await deleteOrphan(id, call)
@@ -324,12 +326,13 @@ export async function writeLegacyActivityViaRest(
   memberId?: string,
   sleep?: (ms: number) => Promise<void>,
   /** Ответственный за компанию-владельца; не задан ⇒ владелец токена (`resolveResponsibleId`). */
-  responsibleId?: number
+  responsibleId?: number,
+  completed = false
 ): Promise<string | null> {
   // Разобрано строго, как и у основного носителя: портал ответственного не проверяет (замер коробки).
   const responsible = portalUserId(responsibleId) ?? await resolveResponsibleId(call, memberId)
   const currencies = await loadPortalCurrencies(call, memberId)
-  const params = buildLegacyActivity(item, { id: Number(companyId) }, responsible, note, currencies)
+  const params = buildLegacyActivity(item, { id: Number(companyId) }, responsible, note, currencies, completed)
   const added = await call(LEGACY_ACTIVITY_ADD_METHOD, params as unknown as Record<string, unknown>)
   const id = extractLegacyActivityId(added)
   if (!id) return null

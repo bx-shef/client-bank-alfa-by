@@ -157,8 +157,10 @@ export interface TodoActivityParams {
 /**
  * Build the `crm.activity.todo.add` params for a statement item bound to a CRM company.
  *
- * ⚠ The activity is NEVER completed. The neighbouring product closes its clean imports; a payment
- * is different — it is something a person still has to act on (attach it, allocate it, check it),
+ * ⚠ По умолчанию дело ОТКРЫТО; закрытым его делает настройка портала `activity.completed`
+ * (решение владельца 2026-12-01) — и закрывает его не `todo.add` (флага у метода нет), а тот же
+ * единственный `crm.activity.update`, что ставит маркер (`buildActivityMarkerUpdate`). Why open
+ * by default: the neighbouring product closes its clean imports; a payment is different — it is something a person still has to act on (attach it, allocate it, check it),
  * and a closed activity reads as «done, nothing to see». An open one stays in the current-tasks
  * list and catches the eye without anyone reading it, which is the only signal that works
  * on a busy portal. `todo.add` creates an open activity by default, so this is a decision NOT to
@@ -192,10 +194,12 @@ export function buildTodoActivity(
  * type. Combined deliberately — two separate updates would double the portal round-trips per
  * operation, and at a hundred payments a day that is a hundred avoidable calls.
  */
-export function buildActivityMarkerUpdate(item: Pick<StatementItem, 'account' | 'docId'>): Record<string, unknown> {
+export function buildActivityMarkerUpdate(item: Pick<StatementItem, 'account' | 'docId'>, completed = false): Record<string, unknown> {
   return {
     DESCRIPTION_TYPE: DESCRIPTION_TYPE_BB,
     ORIGINATOR_ID: ACTIVITY_ORIGINATOR_ID,
-    ORIGIN_ID: activityOriginId(item)
+    ORIGIN_ID: activityOriginId(item),
+    // Закрытие — тем же вызовом, без лишнего обращения к порталу (настройка `activity.completed`).
+    ...(completed ? { COMPLETED: 'Y' } : {})
   }
 }
