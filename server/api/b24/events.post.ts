@@ -16,7 +16,7 @@ import { getApplicationToken, saveToken, setSystemUserId } from '../../utils/tok
 import { LIVE_PORTAL_PURGE_DEPS, portalPurgeReasonText, purgePortalStorage } from '../../utils/portalPurge'
 import { encryptSecret } from '../../utils/secretCrypto'
 import { enqueueEvent, enqueueDeletion } from '../../queue/producers'
-import { incrementWithTtl } from '../../queue/connection'
+import { claimCooldownSlot, incrementWithTtl } from '../../queue/connection'
 import { admitDeferredClaim } from '../../utils/systemUser'
 import { rawOauthRefresh, verifyInstallMember, type OAuthFetchFn } from '../../utils/verifyInstallMember'
 import { useServerLogger } from '../../utils/serverLogger'
@@ -48,7 +48,7 @@ export default defineEventHandler(async (event) => {
       try {
         const status = await handleBotJoin(payload, {
           token: member => getApplicationToken(dbQuery, member),
-          claim: incrementWithTtl,
+          claim: claimCooldownSlot,
           portal: livePortalSdkCall,
           resolve: resolveBotId
         })

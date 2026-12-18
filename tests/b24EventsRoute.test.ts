@@ -37,6 +37,7 @@ vi.mock('../server/queue/producers', () => ({
   enqueueDeletion: async () => false
 }))
 vi.mock('../server/queue/connection', () => ({
+  claimCooldownSlot: async () => true,
   incrementWithTtl: async (key: string, ttl: number) => {
     h.incrCalls.push([key, ttl])
     return h.state.incrImpl()
