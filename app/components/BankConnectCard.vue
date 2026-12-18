@@ -200,7 +200,7 @@ async function openChat(userId?: string) {
 
 async function onHandOverAgain() {
   const c = invite.contact.value
-  if (!c || !lastProvider.value) return
+  if (!c?.name?.trim() || !lastProvider.value) return
   cardAction.value = true
   await invite.send(lastProvider.value, { id: c.userId, name: c.name ?? '' })
 }
@@ -309,7 +309,7 @@ async function onHandOverAgain() {
       >
         <div class="flex flex-wrap items-center gap-2">
           <B24Button
-            v-if="lastContact && lastProvider"
+            v-if="invite.contact.value?.name?.trim() && lastProvider"
             :disabled="!enabled || invite.sending.value"
             color="air-tertiary"
             class="min-h-11 sm:min-h-0"

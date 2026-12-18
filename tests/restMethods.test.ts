@@ -10,7 +10,7 @@ it('методы Битрикс24 из строковых литералов п�
     for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
       if (!/\.(vue|ts)$/.test(file)) continue
       const source = readFileSync(join(dir, file), 'utf8')
-      for (const match of source.matchAll(/['"]((?:profile|scope)|(?:crm|im|imbot|app|user|event|placement|pull|userfieldconfig|department|tasks|disk|bizproc)(?:\.\w+)+)['"]/g)) {
+      for (const match of source.matchAll(/['"]((?:profile|scope)|(?:crm|note|im|imbot|app|user|event|placement|pull|userfieldconfig|department|tasks|disk|bizproc)(?:\.\w+)+)['"]/g)) {
         if (match[1] !== 'app.options') names.add(match[1]!) // источник события синхронизации настроек
       }
     }

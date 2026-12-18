@@ -196,7 +196,7 @@ export const B24_PAYMENT_TRIGGER = {
 export const B24_CHAT_BOT = {
   code: 'cba_statement_bot',
   name: 'Импорт выписки',
-  position: 'Приложение Bitrix24'
+  position: 'Уведомления о платежах и ошибках импорта в CRM'
 } as const
 
 /**

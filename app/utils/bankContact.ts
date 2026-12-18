@@ -15,7 +15,7 @@
 //
 // ⚠ Имя хранится как УДОБСТВО интерфейса, а адресуемся мы `userId`: имя в портале меняется
 // (замужество, перевод, правка карточки), и сравнивать по нему нельзя. Пустое/кривое имя — не
-// ошибка, просто подпись станет «сотрудник #12».
+// ошибка, просто подпись станет «выбранный сотрудник».
 
 /** Ключ `app.option`, под которым живёт адресат. Свой, не `SETTINGS_KEY` — см. шапку. */
 export const BANK_CONTACT_KEY = 'cb_bank_contact_v1'
@@ -83,8 +83,8 @@ export function contactDialogId(contact: BankContact | null): number | null {
   return Number.isSafeInteger(n) && n > 0 ? n : null
 }
 
-/** Подпись адресата для интерфейса и логов: имя, иначе честное «сотрудник #id». */
+/** Подпись адресата для интерфейса и логов: имя, иначе «выбранный сотрудник». */
 export function contactLabel(contact: BankContact | null): string {
   if (!contact) return ''
-  return contact.name?.trim() || `сотрудник #${contact.userId}`
+  return contact.name?.trim() || 'выбранный сотрудник'
 }

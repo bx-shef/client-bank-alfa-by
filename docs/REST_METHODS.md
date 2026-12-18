@@ -137,6 +137,12 @@ _Новые REST-методы добавляем сюда до внедрени�
 | `event.get` | `actions.v2.batch.make` | `app/pages/install.vue` | Диагностика: текущие привязки событий. |
 | `app.info` | `actions.v2.batch.make` | `app/pages/install.vue` | Диагностика: метаданные приложения. |
 | `scope` | `actions.v2.batch.make` | `app/pages/install.vue` | Диагностика: выданные права. |
+| `note.collection.add` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Создание базы клиентской версии при наличии права `note`. |
+| `note.document.tree.list` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Сверка корневых статей перед добавлением. |
+| `note.document.add` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Публикация отсутствующих статей в Markdown. |
+| `app.option.get` / `app.option.set` | `actions.v2.call.make` | `app/utils/installGuide.ts` | Номера базы и поприветствовавшего бота. |
+| `profile` / `imbot.v2.Chat.Message.send` | `actions.v2.call.make` | `app/utils/installGuide.ts` | Приветствие в личный чат установившего администратора. |
+| `user.get` | `actions.v2.call.make` | `app/composables/useBankInvite.ts` | Имя выбранного сотрудника по ID при отсутствии подписи, право `user_brief`. |
 | `installFinish` | SDK frame | `app/pages/install.vue` | Завершение установки. |
 | `parent.setTitle` | SDK frame | `app/pages/install.vue`, `app/pages/app.vue`, `app/pages/import.vue` | Заголовок окна приложения в портале. |
 | `parent.fitWindow` | SDK frame | `app/pages/install.vue`, `app/pages/app.vue`, `app/pages/import.vue` | Подгонка высоты iframe под контент. |

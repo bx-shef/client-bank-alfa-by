@@ -7,7 +7,7 @@ const finishSpy = vi.hoisted(() => vi.fn(async () => {}))
 const titleSpy = vi.hoisted(() => vi.fn(async () => {}))
 const callSpy = vi.hoisted(() => vi.fn(async (_arg?: unknown) => ({
   isSuccess: true,
-  getData: () => ({ result: true }),
+  getData: () => ({ result: true as unknown }),
   getErrorMessages: () => [] as string[]
 })))
 const batchSpy = vi.hoisted(() => vi.fn(async (_arg?: unknown) => ({
@@ -36,6 +36,8 @@ vi.mock('~/composables/useB24', async () => {
     })
   }
 })
+
+vi.mock('~/composables/useLocalMode', () => ({ useLocalMode: () => true }))
 
 const InstallPage = await import('~/pages/install.vue').then(m => m.default)
 
@@ -80,6 +82,36 @@ describe('install.vue — standalone (no B24 frame)', () => {
 describe('install.vue — inside a B24 frame', () => {
   beforeEach(() => {
     state.inFrame = true
+  })
+
+  it.each([true, false])('приветствует администратора и завершает установку при доступности Note %s', async (available) => {
+    batchSpy.mockImplementation(async () => ({
+      ...await defaultBatch(),
+      getData: () => ({ scope: ['crm', 'note'], eventList: [] })
+    }))
+    callSpy.mockImplementation(async (arg) => {
+      const { method } = arg as { method: string }
+      const responses: Record<string, unknown> = {
+        'imbot.v2.Bot.register': { users: [{ id: 12 }] },
+        'profile': { ADMIN: true, ID: '53' },
+        'app.option.get': {},
+        'note.collection.add': { item: { id: 8 } }
+      }
+      return {
+        isSuccess: available || method !== 'note.collection.add',
+        getData: () => ({ result: responses[method] ?? true }),
+        getErrorMessages: () => []
+      }
+    })
+    await mountSuspended(InstallPage)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(callSpy).toHaveBeenCalledWith(expect.objectContaining({
+      method: 'imbot.v2.Chat.Message.send',
+      params: expect.objectContaining({ botId: 12, dialogId: '53' })
+    }))
+    expect(callSpy).toHaveBeenCalledWith(expect.objectContaining({ method: 'note.collection.add' }))
+    expect(callSpy.mock.calls.filter(([arg]) => (arg as { method: string }).method === 'note.document.add')).toHaveLength(available ? 4 : 0)
+    expect(finishSpy).toHaveBeenCalledOnce()
   })
 
   it('sets the title and calls installFinish (no redirect)', async () => {

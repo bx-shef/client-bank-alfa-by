@@ -75,7 +75,7 @@ describe('useChatSettings: название сохранённого чата', 
     })
     const cs = await freshSettings()
     await cs.load()
-    expect(cs.notifyOption.value?.label).toBe('chat7') // значение остаётся выбираемым
+    expect(cs.notifyOption.value?.label).toBe('Название чата недоступно') // значение остаётся выбираемым
     expect(cs.settings.chat.title).toBeFalsy()
   })
 
