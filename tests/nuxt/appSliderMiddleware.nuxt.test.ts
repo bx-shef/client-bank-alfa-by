@@ -178,6 +178,14 @@ describe('мидлвар слайдера: первая навигация фр�
     replaceSpy.mockRestore()
   })
 
+  it('не прячет главную за повторным переходом с /app/ на /app', async () => {
+    useNuxtApp().isHydrating = true
+    state.optionsAfterInit = { place: 'app-main' }
+    await runMiddleware('/app/')
+    expect(readyQueue).toHaveLength(0)
+    expect(navigateSpy).not.toHaveBeenCalled()
+  })
+
   it('на гидратации без place ничего не откладывает', async () => {
     useNuxtApp().isHydrating = true
     await runMiddleware('/app')

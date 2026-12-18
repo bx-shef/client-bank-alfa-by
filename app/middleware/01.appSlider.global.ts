@@ -68,7 +68,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
   // Штатный путь — `info` (в проде логгер его режет, и правильно: тут всё в порядке).
   useLogger('slider').info('открыт слайдер', { place, target })
-  if (to.path === target) return
+  if (isSamePath(to.path, target)) return
   return redirectToSlider(to, target)
 })
 

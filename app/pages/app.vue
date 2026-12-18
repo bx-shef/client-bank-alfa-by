@@ -830,7 +830,9 @@ const { isBitrixMobile } = useDevice()
 // `setTitle('Выписка по счёту')` перекрыл бы уже поставленный заголовок «Настройки», а
 // `fitWindow()` подогнал бы высоту слайдера под вёрстку, которой на экране нет. Плюс три
 // холостых запроса (у не-админа один — заведомый 403) и вспышка чужого экрана.
-const leavingToSlider = computed(() => useSliderRedirect().target.value !== null)
+// При входе из /open с place=app-main главная сама является целью перехода.
+const sliderRedirect = useSliderRedirect()
+const leavingToSlider = computed(() => sliderRedirect.target.value !== null && sliderRedirect.target.value !== '/app')
 
 /** Отметка предыдущего автооткрытия в этой вкладке — страховка от бесконечного открытия. */
 function lastMainSliderAt(): number | null {
