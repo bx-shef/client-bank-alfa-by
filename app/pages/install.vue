@@ -460,16 +460,14 @@ async function runInstall() {
     if (botId || note) {
       caption.value = note ? 'Добавляем инструкции в Базу знаний…' : 'Настраиваем уведомления…'
       try {
-        await installExtras(portalDomain(), installCall($b24), botId, note)
+        await installExtras(portalDomain(), installCall($b24), botId, note, eventHandlerUrl.value)
         if (note) guideStatus.value = 'Готово'
       } catch {
-        guideStatus.value = note
-          ? 'Не удалось подтвердить публикацию всех статей. Проверьте Базу знаний и повторите установку.'
-          : 'Не удалось подтвердить отправку приветствия бота.'
+        guideStatus.value = 'Проверьте настройку бота и доступность справки. При необходимости повторите установку.'
         log.warning(guideStatus.value)
       }
     }
-    if (localMode && !note) guideStatus.value = 'Нет права «База знаний». Справка доступна в приложении.'
+    if (!guideStatus.value && localMode && !note) guideStatus.value = 'Нет права «База знаний». Справка доступна в приложении.'
 
     // Обработчик ССЫЛКИ на экраны приложения (#19). Стоит последним из best-effort шагов: он
     // ничего не доставляет и ничего не открывает сам — лишь позволяет открыть приложение ссылкой

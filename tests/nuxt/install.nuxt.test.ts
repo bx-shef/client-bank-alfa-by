@@ -84,7 +84,8 @@ describe('install.vue — inside a B24 frame', () => {
     state.inFrame = true
   })
 
-  it.each([true, false])('приветствует администратора и завершает установку при доступности Note %s', async (available) => {
+  it.each([true, false])('подписывает бота на события и завершает установку при доступности Note %s', async (available) => {
+    const location = vi.spyOn(window, 'location', 'get').mockReturnValue(new URL('https://bank.test/install') as unknown as Location)
     batchSpy.mockImplementation(async () => ({
       ...await defaultBatch(),
       getData: () => ({ scope: ['crm', 'note'], eventList: [] })
@@ -105,9 +106,10 @@ describe('install.vue — inside a B24 frame', () => {
     })
     await mountSuspended(InstallPage)
     await vi.advanceTimersByTimeAsync(2000)
+    location.mockRestore()
     expect(callSpy).toHaveBeenCalledWith(expect.objectContaining({
-      method: 'imbot.v2.Chat.Message.send',
-      params: expect.objectContaining({ botId: 12, dialogId: '53' })
+      method: 'imbot.v2.Bot.update',
+      params: expect.objectContaining({ botId: 12, fields: expect.objectContaining({ eventMode: 'webhook', webhookUrl: expect.stringContaining('/api/b24/events') }) })
     }))
     expect(callSpy).toHaveBeenCalledWith(expect.objectContaining({ method: 'note.collection.add' }))
     expect(callSpy.mock.calls.filter(([arg]) => (arg as { method: string }).method === 'note.document.add')).toHaveLength(available ? 4 : 0)

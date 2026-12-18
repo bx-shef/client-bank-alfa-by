@@ -1,10 +1,11 @@
 import type { B24Frame } from '@bxshefby/b24jssdk'
 import { FAQ, FAQ_INTRO } from './faq'
-import { buildBotSendCall } from './b24BotRegister'
+import { buildBotProfileUpdateCall } from './b24BotRegister'
+import { B24_CHAT_BOT } from '../config/b24'
+import { BOT_AVATAR_BASE64 } from '../config/botAvatar'
 
 export const GUIDE_NAME = 'Импорт выписки в CRM'
 const collectionKey = 'cb_note_collection'
-const welcomeKey = 'cb_bot_welcome'
 const help = (...ids: string[]) => ids.map((id) => {
   const entry = FAQ.find(item => item.id === id)!
   return ['## ' + entry.question, ...entry.answer].join('\n\n')
@@ -84,25 +85,24 @@ export async function publishGuide(call: InstallCall) {
   }
 }
 
-export const greeting = 'Здравствуйте! Я бот «Импорт выписки». Сообщаю о поступлениях, расходах и ошибках импорта в CRM. Откройте приложение, чтобы загрузить выписку. В настройках выберите отдельные чаты для уведомлений и ошибок. Я не читаю ответы. Не отправляйте мне выписки, ключи или пароли.'
-
-/** Пишем только установившему администратору, один раз на зарегистрированного бота. */
-export async function greetInstaller(call: InstallCall, botId: string) {
-  const options = await call('app.option.get', {})
-  if (String(options[welcomeKey]) === botId) return
-  const profile = await call('profile', {})
-  const recipient = String(profile.ID ?? '')
-  if (!new Set<unknown>([true, 'Y', 1, '1']).has(profile.ADMIN) || !/^[1-9]\d*$/.test(recipient)) return
-  const send = buildBotSendCall(botId, recipient, greeting)
-  if (!send) return
-  await call(send.method, send.params)
-  await call('app.option.set', { options: { [welcomeKey]: botId } })
+// Регистрация по code не меняет существующего бота. Включаем доставку событий и при переустановке.
+async function subscribeBot(call: InstallCall, id: string, url: string) {
+  if (!url.startsWith('https://')) throw new Error('HTTPS')
+  const update = buildBotProfileUpdateCall(id, B24_CHAT_BOT, BOT_AVATAR_BASE64)
+  if (!update) throw new Error('botId')
+  const fields = { eventMode: 'webhook', webhookUrl: url }
+  try {
+    await call(update.method, { ...update.params, fields: { ...update.params.fields as Data, ...fields } })
+  } catch {
+    // Портал может отклонить картинку. События нужны и в этом случае.
+    await call(update.method, { botId: Number(id), fields })
+  }
 }
 
 /** Не задерживать обязательный installFinish из-за необязательной справки.
  * Web Locks сериализует вкладки одного портала в браузере. После тайм-аута
  * завершаем только сохранение отметки уже начатой операции. */
-export async function installExtras(domain: string, call: InstallCall, botId: string | null, note: boolean) {
+export async function installExtras(domain: string, call: InstallCall, botId: string | null, note: boolean, url: string) {
   let expired = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const bounded: InstallCall = (method, params) => {
@@ -110,8 +110,11 @@ export async function installExtras(domain: string, call: InstallCall, botId: st
     return call(method, params)
   }
   const run = async () => {
-    if (botId) await greetInstaller(bounded, botId).catch(() => console.warn('Не удалось отправить приветствие бота'))
-    if (note) await publishGuide(bounded)
+    const results = await Promise.allSettled([
+      botId ? subscribeBot(bounded, botId, url) : undefined,
+      note ? publishGuide(bounded) : undefined
+    ])
+    if (results.some(r => r.status === 'rejected')) throw new Error('setup')
   }
   const limit = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {

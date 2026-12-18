@@ -1,10 +1,9 @@
 import { expect, it, vi } from 'vitest'
-import { articles, greetInstaller, installCall, installExtras, publishGuide, type InstallCall } from '../app/utils/installGuide'
+import { articles, installCall, installExtras, publishGuide, type InstallCall } from '../app/utils/installGuide'
 
 function portal() {
   const options: Record<string, string> = {}
   const pages: Record<string, unknown>[] = []
-  const messages: Record<string, unknown>[] = []
   const call = vi.fn<InstallCall>(async (method, params) => {
     switch (method) {
       case 'app.option.get': return options
@@ -14,13 +13,11 @@ function portal() {
       case 'note.document.tree.list': return { items: pages, truncated: false }
       case 'note.document.add': pages.push(params.fields as Record<string, unknown>)
         return { item: { id: pages.length } }
-      case 'profile': return { ADMIN: true, ID: '42' }
-      case 'imbot.v2.Chat.Message.send': messages.push(params)
-        return { id: 123 }
+      case 'imbot.v2.Bot.update': return {}
       default: throw new Error(method)
     }
   })
-  return { call, pages, messages, options }
+  return { call, pages, options }
 }
 
 it('публикует четыре статьи, дополняет неполную установку, сохраняет правки клиента', async () => {
@@ -47,22 +44,6 @@ it('не публикует поверх неполного дерева или 
   expect(call.mock.calls.some(([m]) => m.endsWith('.add'))).toBe(false)
 })
 
-it('приветствие получает установивший администратор один раз, даже после повтора установки', async () => {
-  const { call, messages } = portal()
-  await greetInstaller(call, '11')
-  await greetInstaller(call, '11')
-  expect(messages).toEqual([{ botId: 11, dialogId: '42', fields: { message: expect.stringContaining('ошибках импорта'), urlPreview: false } }])
-})
-
-it('не пишет сотруднику или в групповой чат', async () => {
-  const { call, messages } = portal()
-  for (const profile of [{ ADMIN: false, ID: '42' }, { ADMIN: 'N', ID: '42' }, { ADMIN: true, ID: 'chat42' }]) {
-    call.mockResolvedValueOnce({}).mockResolvedValueOnce(profile)
-    await greetInstaller(call, '11')
-  }
-  expect(messages).toEqual([])
-})
-
 it('вызывает Note через v3, остальные методы через v2, учитывает ошибку SDK', async () => {
   const v3 = vi.fn(() => ({ isSuccess: true, getData: () => ({ result: { items: [] } }) }))
   const v2 = vi.fn(() => ({ isSuccess: false, getData: () => null }))
@@ -83,16 +64,15 @@ it('повторно создаёт базу только при явном от
   expect(JSON.stringify(pages)).not.toContain('пришлите нам файл')
 })
 
-it('две вкладки с Web Locks создают одну базу и одно приветствие', async () => {
+it('две вкладки с Web Locks создают одну базу', async () => {
   let queue = Promise.resolve()
   const request = vi.fn((_key: string, run: () => Promise<void>) => (queue = queue.then(run)))
   vi.stubGlobal('navigator', { locks: { request } })
   try {
-    const { call, pages, messages } = portal()
-    await Promise.all([installExtras('test', call, '11', true), installExtras('test', call, '11', true)])
+    const { call, pages } = portal()
+    await Promise.all([installExtras('test', call, '11', true, 'https://bank.test/api/b24/events'), installExtras('test', call, '11', true, 'https://bank.test/api/b24/events')])
     expect(request).toHaveBeenCalledTimes(2)
     expect(pages).toHaveLength(4)
-    expect(messages).toHaveLength(1)
   } finally {
     vi.unstubAllGlobals()
   }
@@ -104,7 +84,7 @@ it('прекращает ожидание зависшего Note и не зап
     const { call, pages } = portal()
     const pending = Promise.withResolvers<Record<string, unknown>>()
     call.mockReturnValueOnce(pending.promise)
-    const check = expect(installExtras('test', call, null, true)).rejects.toThrow('timeout')
+    const check = expect(installExtras('test', call, null, true, '')).rejects.toThrow('timeout')
     await vi.advanceTimersByTimeAsync(15001)
     await check
     pending.resolve({})

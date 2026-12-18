@@ -12,7 +12,7 @@
 //
 // Outputs (committed static assets):
 //   icon-market-512.png    512×512, OPAQUE — the Marketplace listing icon
-//   server/utils/botAvatar.ts  192×192 OPAQUE, base64 — the chat bot's face (#496)
+//   app/config/botAvatar.ts  192×192 OPAQUE, base64 — the chat bot's face (#496)
 //   icons.stamp.json       sha256 of the SOURCE svg + of the produced icons
 //
 // The stamp hashes the SOURCE, not just the output: hashing only the output would compare two files
@@ -67,7 +67,7 @@ try {
   // OPAQUE for the same reason as the listing icon: a transparent plate shows as ragged corners on
   // the messenger's own background, which is not always white.
   const avatar = await render(page, svg, 192, { background: PLATE })
-  await writeFile(join(ROOT, 'server/utils/botAvatar.ts'), [
+  await writeFile(join(ROOT, 'app/config/botAvatar.ts'), [
     '// Сгенерирован `pnpm icons` из public/favicon.svg — РУКАМИ НЕ ПРАВИТЬ.',
     '//',
     '// Лицо чат-бота (#496): та же иконка, что у приложения, 192×192, непрозрачная. Bitrix24 ждёт',
@@ -87,7 +87,7 @@ try {
     botAvatar192: sha(avatar)
   }, null, 2)}\n`)
 
-  console.log('✓ icon-market-512.png, server/utils/botAvatar.ts, icons.stamp.json')
+  console.log('✓ icon-market-512.png, app/config/botAvatar.ts, icons.stamp.json')
 } finally {
   await browser.close()
 }

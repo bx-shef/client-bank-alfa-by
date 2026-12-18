@@ -18,7 +18,7 @@ import {
   extractBotId, isPermanentBotError
 } from '../../app/utils/b24BotRegister'
 import { hasAttachBlocks, type ChatAttach } from '../../app/utils/chatAttach'
-import { BOT_AVATAR_BASE64 } from './botAvatar'
+import { BOT_AVATAR_BASE64 } from '../../app/config/botAvatar'
 import { B24_CHAT_BOT } from '../../app/config/b24'
 import type { RestCall } from './companyLookup'
 import { describeUpstreamError } from './logSanitize'

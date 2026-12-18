@@ -7,6 +7,9 @@
 // lost install when Redis is down. See docs/B24_EVENTS.md.
 
 import { parseBracketForm } from '../../../app/utils/b24Events'
+import { handleBotJoin } from '../../utils/botJoin'
+import { resolveBotId } from '../../utils/chatBotSend'
+import { livePortalSdkCall } from '../../utils/liveDeps'
 import { dbQuery } from '../../db/client'
 import { handleEventRequest } from '../../utils/b24EventsHandler'
 import { getApplicationToken, saveToken, setSystemUserId } from '../../utils/tokenStore'
@@ -39,6 +42,24 @@ export default defineEventHandler(async (event) => {
   try {
     const raw = (await readRawBody(event)) || ''
     const payload = parseBracketForm(raw)
+
+    if (String(payload.event ?? '').startsWith('ONIMBOTV2')) {
+      // Не сохраняем тела сообщений, токены из data.bot.auth и тексты исключений SDK.
+      try {
+        const status = await handleBotJoin(payload, {
+          token: member => getApplicationToken(dbQuery, member),
+          claim: incrementWithTtl,
+          portal: livePortalSdkCall,
+          resolve: resolveBotId
+        })
+        setResponseStatus(event, status)
+        return { ok: status === 200 }
+      } catch {
+        log.warning('Не удалось отправить приветствие бота')
+        setResponseStatus(event, 503)
+        return { ok: false }
+      }
+    }
 
     const result = await handleEventRequest(payload, {
       loadStoredToken: memberId => getApplicationToken(dbQuery, memberId),
