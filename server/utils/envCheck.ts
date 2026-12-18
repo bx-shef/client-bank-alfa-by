@@ -238,6 +238,11 @@ export function checkBackendEnv(env: NodeJS.ProcessEnv = process.env, probes: En
   // «Internal» is recognised the same way as below: usable as a backend origin, unusable as a
   // public one.
   const isInternal = (v: string) => !!normalizeBankApiBase(v) && !normalizeAuthorizeBase(v)
+  for (const [name, value] of Object.entries({ PRIOR_OAUTH_API_BASE: priorApiBase, PRIOR_OAUTH_TOKEN_URL: priorTokenUrl })) {
+    if (isInternal(value) && new URL(value).protocol === 'https:') {
+      warnings.push(`${name}: внутренний HTTPS. Штатный крипто-шлюз Приора слушает http://. Проверьте схему, если не используете собственный TLS-прокси.`)
+    }
+  }
   if (priorApiBase && priorTokenUrl && !sameOrigin(priorApiBase, priorTokenUrl)
     && isInternal(priorApiBase) !== isInternal(priorTokenUrl)) {
     warnings.push('PRIOR_OAUTH_API_BASE и PRIOR_OAUTH_TOKEN_URL: одна переменная указывает внутрь сети (крипто-шлюз), вторая — наружу. Похоже на незавершённый перевод Приора на шлюз: проверьте, что через шлюз идёт именно то, что должно, а остальное осталось на публичном хосте осознанно.')

@@ -48,7 +48,7 @@ function dryRun(dir: string, target: string): string[] {
 // Подмена `$(DC)` на жёсткий `-f` (хоть в рецепте, хоть целевой переменной над ним) текстовым
 // поиском по рецепту не ловится — замерено мутацией, — поэтому проверка та же: настоящий make -n.
 describe('цели, передающие $(DC) скрипту аргументом, тоже уважают COMPOSE_FILE', () => {
-  const ARG_TARGETS = ['queue-stats', 'feedback-on', 'alfa-currency-probe', 'prior-register', 'alert-test']
+  const ARG_TARGETS = ['queue-stats', 'feedback-on', 'alfa-page-probe', 'alfa-currency-probe', 'prior-register', 'alert-test']
 
   it.each(ARG_TARGETS)('%s: без COMPOSE_FILE — прежний -f docker-compose.prod.yml', (t) => {
     const lines = dryRun(stackDir('DOMAIN=x.by\n'), t)
@@ -423,7 +423,7 @@ describe('на ВМ с автообновлением prod-pull/prod-redeploy о
   // Поведение замка проверено на prod-up выше; здесь — что ни одна цель Makefile, поднимающая стек,
   // его не обходит. Исключения названы: шлюз не несёт образов приложения, а prod-redeploy на такой
   // ВМ отказывает раньше. ⚠ Охват — только Makefile: скрипты, которые поднимают стек сами
-  // (`prior-switch-host.sh`), сюда не попадают — это отдельная задача (#764).
+  // (`prior-switch-host.sh`), сюда не попадают — это отдельная задача.
   it('каждая цель Makefile, поднимающая стек, идёт через замок — кроме названных исключений', () => {
     const ups = MAKEFILE.split('\n').filter(l => l.startsWith('\t') && l.includes('$(DC) up -d'))
     expect(ups.filter(l => !l.includes('$(DEPLOY_LOCKED)')).map(l => l.trim()))

@@ -493,7 +493,7 @@ queue-stats:
 ## Правда ли `pageRowCount=0` у Альфы значит «все» — разовая проба (#561)
 #
 #   make alfa-page-probe                 # за вчера
-#   make alfa-page-probe DAY=2026-08-18  # за конкретный день
+#   DAY=2026-08-18 make alfa-page-probe  # за конкретный день
 #   B24=xxx.bitrix24.by make alfa-page-probe   # если порталов на сервере несколько
 #
 # ⚠ Порталов больше одного ⇒ адрес ОБЯЗАТЕЛЕН: без него проба взяла бы счёт Альфы того портала,
@@ -511,7 +511,7 @@ alfa-page-probe:
 	@echo "[make] скачиваю prod-alfa-page-probe.sh из $(SRC)"
 	@t=$$(mktemp /tmp/alfa-page-probe.XXXXXX) && trap 'rm -f "$$t"' EXIT \
 	  && curl -fsSL -o "$$t" "$(RAW)/prod-alfa-page-probe.sh" \
-	  && B24="$${B24:-}" bash "$$t" "$${DAY:-}"
+	  && B24="$${B24:-}" DAY="$${DAY:-}" bash "$$t" "$(DC)"
 
 ## Что API Альфы отдаёт по ВАЛЮТНОМУ счёту: суммы, переоценка, statistics[] (#735)
 #

@@ -144,6 +144,7 @@ describe('#561 проба: гарантии, которые обещает ша�
     expect(SCRIPT).not.toContain('refresh_token')
     // ⚠ Проверяем ИМЕНА КОЛОНОК, а не всю строку SELECT: она обросла фильтром по порталу (#587),
     // и привязка к её тексту краснела бы на любой правке запроса, ничего не охраняя.
+    expect(SCRIPT).toContain('count(DISTINCT member_id)')
     expect(SCRIPT).toMatch(/SELECT[^;]*account_key[^;]*access_token/)
   })
 
@@ -208,13 +209,10 @@ describe('совпадение тел на пустом дне (#561) — ПРО
       ].join('\n') + '\n')
       chmodSync(join(bin, 'docker'), 0o755)
       chmodSync(join(bin, 'curl'), 0o755)
-      // ⚠ День передаётся АРГУМЕНТОМ, а не через env: скрипт читает `$1`, и переменная окружения
-      // была бы инертна — тесты молча пошли бы по часам раннера и сломались бы на образе без
-      // GNU/BSD `date` тем, что день вообще не определился бы.
-      return execFileSync('bash', [SCRIPT_PATH, '2026-08-18'], {
+      return execFileSync('bash', [SCRIPT_PATH, 'docker compose'], {
         cwd: dir,
         encoding: 'utf8',
-        env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, FIXTURES: dir }
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, DAY: '2026-08-18', FIXTURES: dir }
       })
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -236,10 +234,10 @@ describe('совпадение тел на пустом дне (#561) — ПРО
       chmodSync(join(bin, 'docker'), 0o755)
       chmodSync(join(bin, 'curl'), 0o755)
       try {
-        const out = execFileSync('bash', [SCRIPT_PATH, '2026-08-18'], {
+        const out = execFileSync('bash', [SCRIPT_PATH, 'docker compose'], {
           cwd: dir,
           encoding: 'utf8',
-          env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, FIXTURES: dir, ...env }
+          env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, DAY: '2026-08-18', FIXTURES: dir, ...env }
         })
         return { out, code: 0 }
       } catch (e) {
@@ -259,7 +257,7 @@ describe('совпадение тел на пустом дне (#561) — ПРО
     // навсегда удвоенный расход общего лимита банка.
     const { out, code } = runWithDb('BY00TESTACCOUNT0000000000001|test-token|4')
     expect(code, 'проба продолжила работу при неоднозначном выборе счёта').not.toBe(0)
-    expect(out).toContain('подключений Альфы на сервере: 4')
+    expect(out).toContain('порталов с Альфой на сервере: 4')
     expect(out, 'подсказка не называет, как выбрать портал').toContain('B24=')
     expect(out, 'проба всё-таки сходила в банк').not.toContain('Ответ банка')
   })
