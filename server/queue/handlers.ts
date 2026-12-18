@@ -1165,7 +1165,7 @@ export async function handleCrmSyncJob(
     // chat — an UNMATCHED op written to my company is a problem case and was already reported to the
     // ERROR chat above (don't double-announce). notify sits after the write, so a redelivery can't
     // re-post (chat has no separate dedup yet); notifyChat swallows transport errors.
-    // Расход уходит в отдельный чат расходов, если он выбран (2026-10-08), иначе — в общий.
+    // Уведомления о расходах идут только в явно выбранный чат расходов (#849).
     const notifyDialog = settings ? notifyDialogFor(item.direction, settings) : ''
     if (companyId && chat && notifyDialog && shouldNotifyChat(item, chat.rules)) {
       await deps.notifyChat(item, notifyDialog, job.memberId, companyId)

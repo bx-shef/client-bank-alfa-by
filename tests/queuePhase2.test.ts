@@ -598,7 +598,7 @@ describe('handleCrmSyncJob', () => {
   })
 
   it('dedupes within the batch and writes+remembers+notifies per unique op', async () => {
-    const { deps, calls } = fakeDeps()
+    const { deps, calls } = fakeDeps({ debitChat: { dialogId: 'chat1' } })
     const r = await handleCrmSyncJob(
       job([item('d1', 'credit'), item('d1', 'credit'), item('d2', 'debit')]), // d1 duplicated
       deps
@@ -617,10 +617,14 @@ describe('handleCrmSyncJob', () => {
     expect(calls.chatTo).toEqual([['d1', 'chat1'], ['d2', 'chat-debit']])
   })
 
-  it('чат расходов не выбран — всё в общий чат, как раньше', async () => {
-    const { deps, calls } = fakeDeps()
-    await handleCrmSyncJob(job([item('d1', 'credit'), item('d2', 'debit')]), deps)
-    expect(calls.chatTo).toEqual([['d1', 'chat1'], ['d2', 'chat1']])
+  it.each(['parse', 'fetch'] as const)('%s: пустой чат расходов не меняет запись в CRM, общий выбирают явно', async (source) => {
+    for (const dialogId of ['', 'chat1']) {
+      const { deps, calls } = fakeDeps({ debitChat: { dialogId } })
+      const batch = job([item('d1', 'credit'), item('d2', 'debit')])
+      const result = await handleCrmSyncJob({ ...batch, source }, deps)
+      expect(result.created).toBe(2)
+      expect(calls.chatTo).toEqual(dialogId ? [['d1', 'chat1'], ['d2', 'chat1']] : [['d1', 'chat1']])
+    }
   })
 
   it('общий чат не выбран, чат расходов выбран — объявляются только расходы', async () => {
@@ -941,7 +945,7 @@ describe('handleCrmSyncJob', () => {
   it('оба направления включены — переносим всё (дефолт после #44)', async () => {
     const both = fakeDeps({ chat: { dialogId: 'c', rules: { directions: ['credit', 'debit'] } } })
     const r = await handleCrmSyncJob(job([item('d1', 'credit'), item('d2', 'debit')]), both.deps)
-    expect(r).toMatchObject({ created: 2, notified: 2, directionSkipped: 0 })
+    expect(r).toMatchObject({ created: 2, notified: 1, directionSkipped: 0 })
   })
 
   it('excluded counterparty → op skipped ENTIRELY: no company lookup, no activity, no chat (PROCESSING §2 A2)', async () => {

@@ -1,18 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useChatSettings } from '~/composables/useChatSettings'
+import { notifyDialogFor } from '~/utils/settings'
 import { MOCK_STATEMENT } from '~/utils/mockStatement'
-import { isDirectionEnabled, isExcludedOperation, shouldImportOperation } from '~/utils/statement'
+import { isExcludedOperation, shouldImportOperation } from '~/utils/statement'
 
 // Живой предпросмотр правил чата — главная обратная связь настроек: единственное место, где видно
 // последствия правил ДО сохранения.
 //
-// ⚠ ИСХОДА ТЕПЕРЬ ДВА, А НЕ ТРИ (#44). Прежде третьим был «импортируется, но молча»: направление
-// фильтровало только чат, и операция всё равно попадала в CRM. Теперь снятая галка направления —
-// гейт ЗАГРУЗКИ, поэтому не-оповещаемых-но-записанных операций в модели не существует вовсе.
-// Оставить бейдж «скрыто в чате» значило бы обещать запись, которой не будет, — на единственном
-// экране, где админ видит последствия галок ДО сохранения.
-//
+// Адрес чата определяет уведомление, а исключения и направления — запись в CRM.
 // ⚠ Причина «не импортируется» при этом РАЗНАЯ, и она называется: список исключений (плательщик)
 // или выключенное направление (вид операции). Чинятся они в разных полях этой же формы, поэтому
 // свести их в одну подпись — значит отправить человека искать не там.
@@ -26,7 +22,7 @@ const preview = computed(() =>
   MOCK_STATEMENT.items.map(item => ({
     item,
     excluded: isExcludedOperation(item, settings.chat.rules),
-    directionOff: !isDirectionEnabled(item, settings.chat.rules),
+    hasChat: !!notifyDialogFor(item.direction, settings),
     imported: shouldImportOperation(item, settings.chat.rules)
   }))
 )
@@ -34,7 +30,8 @@ const importedCount = computed(() => preview.value.filter(r => r.imported).lengt
 /** Не импортируется ПО ЛЮБОЙ причине — и по исключениям, и по выключенному направлению (#44). */
 const droppedCount = computed(() => preview.value.filter(r => !r.imported).length)
 const previewSummary = computed(() => {
-  const base = `В чат попадёт ${importedCount.value} из ${preview.value.length} операций`
+  const sent = preview.value.filter(r => r.imported && r.hasChat).length
+  const base = `В чат попадёт ${sent} из ${preview.value.length} операций`
   return droppedCount.value > 0 ? `${base}, ${droppedCount.value} — не импортируется` : base
 })
 </script>
@@ -73,11 +70,8 @@ const previewSummary = computed(() => {
         class="flex items-center justify-between gap-3 text-sm"
       >
         <span class="truncate">{{ row.item.counterparty.name }}</span>
-        <!-- ⚠ Два исхода, а не три (#44): операция либо переносится в CRM и идёт в чат, либо не
-             переносится вовсе. Причина непереноса НАЗЫВАЕТСЯ — исключения и направление чинятся
-             в разных полях этой же формы. -->
         <B24Badge
-          :label="row.imported ? '→ в чат' : row.excluded ? 'исключена' : 'направление выключено'"
+          :label="row.imported ? (row.hasChat ? '→ в чат' : 'в CRM без чата') : row.excluded ? 'исключена' : 'направление выключено'"
           :color="row.imported ? 'air-primary-success' : 'air-primary-alert'"
           size="sm"
           class="shrink-0"
