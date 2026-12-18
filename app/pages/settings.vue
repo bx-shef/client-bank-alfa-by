@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { NavigationMenuItem } from '@bxshefby/b24ui-nuxt'
+import { useLocalMode } from '~/composables/useLocalMode'
 import { useB24 } from '~/composables/useB24'
 import { useIsAdmin } from '~/composables/useIsAdmin'
 import { APP_SLIDER_PLACE_SETTINGS } from '~/config/b24'
@@ -25,6 +26,7 @@ const SECTION_ICONS: Record<SettingsSectionId, string> = {
   cleanup: 'i-bx24-outline-trashcan'
 }
 
+const localMode = useLocalMode()
 const log = useLogger('settings')
 
 // Активный раздел.
@@ -277,6 +279,7 @@ async function close(): Promise<void> {
               <!-- ⚠ `v-model:section`, а не односторонний проп: экран готовности внутри формы
                    переключает раздел («перейти и починить»), и без обратной связи эти ссылки
                    молча перестают работать. -->
+              <BankSupport v-if="localMode && inPortal && isAdmin" />
               <SettingsForm
                 v-model:section="section"
                 @close="close"

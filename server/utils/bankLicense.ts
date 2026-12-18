@@ -12,7 +12,7 @@ const publicKey = createPublicKey({
   key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from('hgUplPT/yQXutIb3OUiJfTFGIns6lsIvI586SqC/zwU=', 'base64').toString('base64url') }
 })
 
-function host(value: string): string {
+export function bankPortalHost(value: string): string {
   return value.trim().toLowerCase().replace(/\.$/, '').replace(/^www\./, '')
 }
 
@@ -24,7 +24,7 @@ export function validBankCertificate(cert: string, fp: string, domain: string, n
     if (!verify(null, Buffer.from('BXL1.' + body), key, Buffer.from(sig, 'base64url'))) return false
     const p = JSON.parse(Buffer.from(body, 'base64url').toString())
     const kid = createHash('sha256').update(Buffer.from(key.export({ format: 'jwk' }).x!, 'base64url')).digest('hex').slice(0, 8)
-    return p.v === 1 && p.kid === kid && p.product === product && p.fp === fp && host(p.domain) === domain
+    return p.v === 1 && p.kid === kid && p.product === product && p.fp === fp && bankPortalHost(p.domain) === domain
       && Number.isSafeInteger(p.issued_at) && p.issued_at <= now + 300
       && Number.isSafeInteger(p.valid_until) && p.valid_until > now
       && (p.expires_at === null || (Number.isSafeInteger(p.expires_at) && p.expires_at > now))
@@ -34,18 +34,23 @@ export function validBankCertificate(cert: string, fp: string, domain: string, n
   }
 }
 
+export function bankIdentity(memberId: string, portal: string) {
+  const domain = bankPortalHost(portal)
+  return { product, domain, fp: sha('bxl-fp-v2|install|' + memberId + '|' + domain), version: `${major}.0.0` }
+}
+
 /** Клиентский стек обслуживает один портал. Маркет использует собственную подписку.
  * Домен берём только из установленного портала, сверяем с настройкой владельца до активации. */
 export async function bankLicenseAllows(query: QueryFn, memberId: string, env = process.env, request = fetch, verifier = publicKey): Promise<boolean> {
   const version = env.BANK_LICENSE_EULA_VERSION?.trim()
   const key = env.BANK_LICENSE_KEY?.trim()
   const by = env.BANK_LICENSE_ACCEPTED_BY?.trim()
-  const domain = host(env.BANK_LICENSE_PORTAL || '')
+  const identity = bankIdentity(memberId, env.BANK_LICENSE_PORTAL || '')
+  const { domain, fp } = identity
   if (env.BANK_LICENSE_MODE !== 'client' || !version || !key || !by || !domain || !memberId) return false
-  const fp = sha('bxl-fp-v2|install|' + memberId + '|' + domain)
   const tag = sha(JSON.stringify([key, fp, version, by]))
   const [row] = await query('SELECT domain, bank_license FROM portal_tokens WHERE member_id = $1', [memberId])
-  if (!row || host(String(row.domain)) !== domain) return false
+  if (!row || bankPortalHost(String(row.domain)) !== domain) return false
   const saved = row.bank_license as { tag: string, cert: string, next: number, pending?: boolean } | null
   const cache = saved?.tag === tag ? saved : null
   const now = () => Math.floor(Date.now() / 1000)
@@ -53,7 +58,7 @@ export async function bankLicenseAllows(query: QueryFn, memberId: string, env = 
   if (cache && cache.next > now() && (!cache.cert || valid(cache.cert))) return !!cache.cert
 
   const action = cache?.cert ? 'renew' : 'activate'
-  const payload = { product, key, domain, fp, fp_ver: 2, version: `${major}.0.0`,
+  const payload = { ...identity, key, fp_ver: 2,
     ...(action === 'activate' ? { eula: { accepted: true, by, version } } : {}) }
   let cert = ''
   let retry: boolean

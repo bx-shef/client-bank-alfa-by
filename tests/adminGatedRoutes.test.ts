@@ -17,6 +17,7 @@ const API = join(process.cwd(), 'server/api')
 
 /** Маршруты, требующие администратора портала. */
 const ADMIN_ONLY = [
+  'bank-support.post.ts',
   // ⚠ Оба маршрута стирания — админские (#576 п.4), и довод сильнее, чем у банковских: действие
   // НЕОБРАТИМО и затрагивает CRM всего портала, а не того, кто нажал. Подсчёт тоже админский,
   // потому что он раскрывает, сколько дел приложение записало на портале.
@@ -127,6 +128,7 @@ describe('кто может звать маршруты приложения (#5
     // тест, где не-админ получает 403. Он и есть авторитет; этот файл лишь не даёт маршруту
     // остаться совсем без него.
     const handlers: Record<string, string> = {
+      'bank-support.post.ts': 'bankSupport',
       'activities/erasable.get.ts': 'eraseRequest',
       'activities/erase.post.ts': 'eraseRequest',
       'bank/accounts.get.ts': 'bankAccounts',
