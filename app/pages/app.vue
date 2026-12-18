@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import SettingsIcon from '@bitrix24/b24icons-vue/outline/SettingsIcon'
-import UploadFileIcon from '@bitrix24/b24icons-vue/outline/UploadFileIcon'
 import { splitByDirection } from '~/utils/statement'
 import { SETTINGS_LOAD_FAILED_TITLE } from '~/utils/settingsLoadFailure'
 import type { OperationDirection, StatementItem } from '~/types/statement'
@@ -962,7 +960,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
             <!-- Подпись у «Загрузить выписку» есть всегда (#805); у «Настроек» ниже `sm` — только
                  иконка с `aria-label`. -->
             <B24Button
-              :icon="UploadFileIcon"
+              icon="i-bx24-outline-upload-file"
               color="air-primary"
               size="sm"
               aria-label="Загрузить выписку"
@@ -973,7 +971,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
 
             <B24Button
               v-if="canOpenSettings"
-              :icon="SettingsIcon"
+              icon="i-bx24-outline-settings"
               color="air-secondary-no-accent"
               size="sm"
               aria-label="Настройки"
@@ -1028,7 +1026,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
              а загрузка файла с телефона — ровно то, ради чего приложение и открывают в дороге. -->
         <B24Button
           v-if="isBitrixMobile && !isLauncher"
-          :icon="UploadFileIcon"
+          icon="i-bx24-outline-upload-file"
           color="air-primary"
           size="md"
           label="Загрузить выписку"
@@ -1182,7 +1180,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
               <div class="mt-4 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                 <B24Button
                   v-if="canOpenSettings"
-                  :icon="SettingsIcon"
+                  icon="i-bx24-outline-settings"
                   label="Подключить банк"
                   color="air-primary"
                   class="min-h-11 justify-center sm:min-h-0"
@@ -1190,7 +1188,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
                   @click="openSettings"
                 />
                 <B24Button
-                  :icon="UploadFileIcon"
+                  icon="i-bx24-outline-upload-file"
                   label="Загрузить выписку"
                   :color="canOpenSettings ? 'air-secondary-accent' : 'air-primary'"
                   class="min-h-11 justify-center sm:min-h-0"

@@ -1,4 +1,4 @@
-// Dev smoke-test for the @bitrix24/b24jssdk transport (#191). Verifies on a LIVE
+// Dev smoke-test for the @bxshefby/b24jssdk transport (#191). Verifies on a LIVE
 // portal that the SDK works server-side in Node and that its RestrictionManager (the
 // built-in rate limiter) self-throttles — the gating unknown before we swap the
 // crm-sync REST transport from the hand-rolled `callRest` to the SDK.
@@ -26,7 +26,7 @@ const burst = process.argv.includes('--burst')
 // This dev tool uses B24Hook (webhook — no OAuth dance); the app-side adapter
 // (server/utils/b24Sdk.ts) uses B24OAuth (per-portal token). Both go through the same
 // b24.actions.v2.call.make → isSuccess/getData() contract mirrored in `call()` below.
-const { B24Hook, ParamsFactory, ApiVersion } = await import('@bitrix24/b24jssdk')
+const { B24Hook, ParamsFactory, ApiVersion } = await import('@bxshefby/b24jssdk')
 
 head('b24jssdk transport smoke-test')
 log(`webhook: ${C.dim}${WEBHOOK.replace(/\/rest\/\d+\/[^/]+/, '/rest/***/***')}${C.reset}`)

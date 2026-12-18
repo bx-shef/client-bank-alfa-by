@@ -27,6 +27,15 @@
                           └──────── iframe-UI приложения ◀───────────────┘
 ```
 
+## Установка на сервере клиента
+
+[План запуска и отката](docs/CLIENT_VERSION.md) · [BitrixVM](docs/DEPLOY_BITRIXVM.md).
+Лицензия на портал стоит 400 BYN в год. Для обновления клиентской установки сначала подготовьте
+ключ и домен портала. Облачная подписка Маркета оформляется отдельно.
+
+Интерфейс использует `@bxshefby/b24ui-nuxt`, `@bxshefby/icons-json` и JS SDK 3
+(`@bxshefby/b24jssdk` и Nuxt-модуль). Для проверки нужны Node.js 22.22.3+, 24.15+ или 26+ и pnpm из `packageManager`.
+
 ## Быстрый старт
 
 **Только фронт** (лендинг, страницы приложения, компоненты) — backend не нужен:
@@ -77,7 +86,7 @@ pnpm dev
 
 ## Требования
 
-- **Node.js 22 LTS**
+- **Node.js** по полю `engines` в `package.json`
 - **pnpm** (через corepack; версия закреплена в `packageManager` в `package.json`)
 - **Docker** — для локальных Postgres и Redis (нужен только при работе с backend)
 - **Chromium** — для `pnpm screenshot` (в этом окружении предустановлен)

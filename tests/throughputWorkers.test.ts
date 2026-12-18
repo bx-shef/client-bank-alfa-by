@@ -7,11 +7,14 @@ import type { HandlerDeps } from '../server/queue/handlers'
 // connectionOptions() reads REDIS_URL (no real connection is made — bullmq is mocked).
 process.env.REDIS_URL = 'redis://localhost:6379'
 
-const workerCalls: Array<{ name: string, opts: Record<string, unknown> }> = []
+type Processor = (job: { data: { memberId: string, providerId: string } }) => Promise<unknown>
+vi.mock('../server/utils/checkBankLicense', () => ({ checkBankLicense: async () => false }))
+const workerCalls: Array<{ name: string, run: Processor, opts: Record<string, unknown> }> = []
 vi.mock('bullmq', () => ({
+  UnrecoverableError: class extends Error {},
   Worker: class {
-    constructor(name: string, _fn: unknown, opts: Record<string, unknown>) {
-      workerCalls.push({ name, opts })
+    constructor(name: string, run: Processor, opts: Record<string, unknown>) {
+      workerCalls.push({ name, run, opts })
     }
 
     on() {}
@@ -21,7 +24,7 @@ vi.mock('bullmq', () => ({
 }))
 
 const { startThroughputWorkers, crmLockTuning, CRM_LOCK_DURATION_MS, CRM_STALLED_INTERVAL_MS, CRM_MAX_STALLED_COUNT } = await import('../server/queue/worker')
-const { Q_FETCH, Q_PARSE, Q_CRM } = await import('../server/queue/topology')
+const { Q_FETCH, Q_FETCH_PRIOR, Q_PARSE, Q_CRM } = await import('../server/queue/topology')
 
 const deps = {} as HandlerDeps // handlers aren't invoked at construction time
 
@@ -78,4 +81,12 @@ describe('crm-sync stalled-reprocessing guard (#163)', () => {
     expect(optsFor(Q_FETCH)).toMatchObject({ concurrency: 4 })
     expect(optsFor(Q_PARSE)).toMatchObject({ concurrency: 4 })
   })
+})
+
+it('без лицензии не обращается к Альфе, Приору и CRM даже для уже поставленных задач', async () => {
+  startThroughputWorkers(deps)
+  for (const name of [Q_FETCH, Q_FETCH_PRIOR, Q_CRM]) {
+    const processor = workerCalls.find(c => c.name === name)!.run
+    await expect(processor({ data: { memberId: 'test', providerId: name === Q_FETCH_PRIOR ? 'prior-by' : 'alfa-by' } })).rejects.toThrow('license_required')
+  }
 })

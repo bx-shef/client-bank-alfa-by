@@ -12,7 +12,7 @@ function cssFiles(dir: string): string[] {
 }
 
 const iris = readFileSync('app/assets/css/iris.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-const b24 = cssFiles('node_modules/@bitrix24/b24ui-nuxt/dist/runtime')
+const b24 = cssFiles('node_modules/@bxshefby/b24ui-nuxt/dist/runtime')
   .map(f => readFileSync(f, 'utf8')).join('\n')
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')
 

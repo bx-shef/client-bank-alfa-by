@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import Bitrix24Icon from '@bitrix24/b24icons-vue/common-service/Bitrix24Icon'
-import ArrowRightLIcon from '@bitrix24/b24icons-vue/outline/ArrowRightLIcon'
 import { useMetrikaGoal } from '~/composables/useMetrikaGoal'
 
 // «app in Bitrix24» promo card (light/dark-auto cyan card). Content is per-app —
@@ -43,7 +41,10 @@ const { reachGoal } = useMetrikaGoal()
   <div class="relative overflow-hidden rounded-2xl border border-cyan-400/40 bg-cyan-400/[0.04] p-5 dark:bg-cyan-400/[0.06] sm:p-6">
     <div class="mb-3 flex items-center gap-2">
       <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-cyan-400/15 text-cyan-600 dark:text-cyan-300">
-        <Bitrix24Icon class="size-5" />
+        <B24Icon
+          name="i-bx24-common-service-bitrix24"
+          class="size-5"
+        />
       </span>
       <span class="text-[11px] font-medium uppercase tracking-wide text-cyan-700/80 dark:text-cyan-300/80">
         {{ eyebrow }}
@@ -65,7 +66,10 @@ const { reachGoal } = useMetrikaGoal()
       @click="reachGoal(clickGoal)"
     >
       <template #trailing>
-        <ArrowRightLIcon class="size-4" />
+        <B24Icon
+          name="i-bx24-outline-arrow-right-l"
+          class="size-4"
+        />
       </template>
     </B24Button>
 

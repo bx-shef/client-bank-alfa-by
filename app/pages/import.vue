@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import ArrowLeftMIcon from '@bitrix24/b24icons-vue/outline/ArrowLeftMIcon'
 import { useB24 } from '~/composables/useB24'
 import { APP_SLIDER_PLACE_IMPORT } from '~/config/b24'
 import { pageTitle } from '~/utils/landing'
@@ -53,7 +52,7 @@ onMounted(async () => {
            дублем — то же правило, что на странице настроек. -->
       <B24Button
         v-if="!isSlider"
-        :icon="ArrowLeftMIcon"
+        icon="i-bx24-outline-arrow-left-m"
         label="К сводке операций"
         color="air-tertiary-no-accent"
         size="sm"

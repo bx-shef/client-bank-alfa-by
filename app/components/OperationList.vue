@@ -1,8 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import ArrowTopSIcon from '@bitrix24/b24icons-vue/outline/ArrowTopSIcon'
-import ArrowDownSIcon from '@bitrix24/b24icons-vue/outline/ArrowDownSIcon'
-import EmptyMessageIcon from '@bitrix24/b24icons-vue/outline/EmptyMessageIcon'
 import { crmLandingLabel, type ShownOperation } from '~/utils/recentOperations'
 import { makeProgramSample } from '~/utils/programFeedback'
 
@@ -67,7 +64,7 @@ function toRow(item: ShownOperation) {
   const credit = item.direction === 'credit'
   return {
     key: `${item.account}|${item.docId}`, // dedup convention: docId unique per account
-    icon: credit ? ArrowTopSIcon : ArrowDownSIcon,
+    icon: credit ? 'i-bx24-outline-arrow-top-s' : 'i-bx24-outline-arrow-down-s',
     // Направление словом (#795) для скринридера — не только цвет и глиф. Подсказки `title` нет:
     // на нефокусируемой плитке её не увидят ни клавиатура, ни сенсорный экран.
     dirLabel: credit ? 'Приход' : 'Расход',
@@ -149,7 +146,10 @@ const hasItems = computed(() => props.items.length > 0)
     v-if="!hasItems"
     class="flex flex-col items-center gap-2 py-10 text-center"
   >
-    <EmptyMessageIcon class="size-8 text-(--ui-color-base-4)" />
+    <B24Icon
+      name="i-bx24-outline-empty-message"
+      class="size-8 text-(--ui-color-base-4)"
+    />
     <p class="font-medium">
       {{ emptyTitle || 'Пока пусто' }}
     </p>
@@ -198,8 +198,8 @@ const hasItems = computed(() => props.items.length > 0)
             <span class="sr-only">{{ row.dirLabel }}</span>
             <!-- Иконка крупнее (`size-5` в плитке `size-10`): прежние `size-4` в `size-9` терялись
                  в собственной подложке, а это единственный глиф, несущий направление. -->
-            <component
-              :is="row.icon"
+            <B24Icon
+              :name="row.icon"
               class="size-5"
               aria-hidden="true"
             />

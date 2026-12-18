@@ -158,9 +158,16 @@ export function checkBackendEnv(env: NodeJS.ProcessEnv = process.env, probes: En
   //     («статика с промо, backend думает, что режим локальный») — ровно тот класс тихой ошибки,
   //     что и забытый флаг. ⚠ Задан, но НЕ распознан как включение — самый опасный случай: значение
   //     есть, оператор думает, что промо скрыты, а `isLocalMode` вернул false (fail-safe в сторону
-  //     показа), и билд ушёл с нашим брендингом. Поведение бэка флаг НЕ меняет (баннеров там нет).
+  //     показа), и билд ушёл с нашим брендингом. При старом оверлее локальная сборка также закрывает импорт.
   //     ⚠ Значение — через `destr`, как его видит сборка фронта: иначе `"1"` в кавычках или `1.0`
   //     здесь давали бы предупреждение, а статика при этом была бы локальной. ---
+  if (env.BANK_LICENSE_MODE === 'client' || isLocalMode(destr(env.NUXT_PUBLIC_LOCAL_MODE || ''))) {
+    if (env.BANK_LICENSE_MODE !== 'client' || !env.BANK_LICENSE_KEY?.trim() || !env.BANK_LICENSE_PORTAL?.trim()
+      || !env.BANK_LICENSE_EULA_VERSION?.trim() || !env.BANK_LICENSE_ACCEPTED_BY?.trim()) {
+      warnings.push('license_required — проверьте оверлей BitrixVM и переменные BANK_LICENSE_*. Импорт закрыт.')
+    }
+  }
+
   const localModeRaw = (env.NUXT_PUBLIC_LOCAL_MODE ?? '').trim()
   if (localModeRaw && !isLocalMode(destr(localModeRaw))) {
     warnings.push(`NUXT_PUBLIC_LOCAL_MODE="${localModeRaw}" не распознан как включение — локальный режим НЕ активен, промо/брендинг-баннеры остаются. Чтобы включить, задайте 1/true/yes/on (иначе оставьте пустым).`)

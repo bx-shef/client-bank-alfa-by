@@ -23,7 +23,7 @@ if (!enabled) {
   const { OTLPTraceExporter } = await import('@opentelemetry/exporter-trace-otlp-http')
   const { OTLPMetricExporter } = await import('@opentelemetry/exporter-metrics-otlp-http')
   const { PeriodicExportingMetricReader } = await import('@opentelemetry/sdk-metrics')
-  const { BatchSpanProcessor } = await import('@opentelemetry/sdk-trace-base')
+  const { BatchSpanProcessor } = await import('@opentelemetry/sdk-trace')
   const { resourceFromAttributes } = await import('@opentelemetry/resources')
   const { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } = await import('@opentelemetry/semantic-conventions')
 
@@ -66,7 +66,7 @@ if (!enabled) {
     resource,
     // Endpoint/headers come from env (OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS).
     spanProcessors: [redactionProcessor, new BatchSpanProcessor(new OTLPTraceExporter())],
-    metricReader: new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter() }),
+    metricReaders: [new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter() })],
     instrumentations: [getNodeAutoInstrumentations({
       // fs spans are noise for a queue backend; disable them.
       '@opentelemetry/instrumentation-fs': { enabled: false },

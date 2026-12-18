@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { LogLevel } from '@bitrix24/b24jssdk'
+import { LogLevel } from '@bxshefby/b24jssdk'
 import { resolveLogLevel, ServerLineFormatter, SERVER_LOG_CHANNELS } from '../server/utils/serverLogger'
 
 // Гард серверного логгера (#529).

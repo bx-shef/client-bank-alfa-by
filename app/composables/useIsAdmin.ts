@@ -3,7 +3,7 @@ import { useB24 } from '~/composables/useB24'
 
 // Whether the current portal user is a Bitrix24 administrator. The frame SDK
 // exposes this synchronously via `$b24.auth.isAdmin` (populated from IS_ADMIN in
-// the install/handshake data — see @bitrix24/b24jssdk frame AuthManager). We gate
+// the install/handshake data — see @bxshefby/b24jssdk frame AuthManager). We gate
 // the settings UI on it: a non-admin sees a warning instead of the form.
 //
 // `inPortal` distinguishes "outside the iframe" (no SDK, admin unknown → not

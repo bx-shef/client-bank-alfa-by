@@ -17,7 +17,7 @@ updates:
       # The whole Bitrix24 vendor scope — one PR.
       b24:
         patterns:
-          - "@bitrix24/*"
+          - "@bxshefby/*"
       # All dev dependencies — one PR.
       dev-deps:
         dependency-type: development

@@ -7,7 +7,6 @@ import { normalizeForCompare, type BankSideAccount } from '~/utils/bankAccountMa
 import { formatRelativeTime } from '~/utils/importStatus'
 import { BANK_LABELS } from '~/utils/bankLabels'
 import { bankAccountsCounter, filterBankAccounts } from '~/utils/bankAccountSearch'
-import SearchIcon from '@bitrix24/b24icons-vue/outline/SearchIcon'
 import {
   NEEDS_HUMAN_HEALTH, connectionHealth, connectionHealthBadge, connectionHint, consentExpiringSoon
 } from '~/utils/bankTokenLifetime'
@@ -420,7 +419,7 @@ defineExpose({ reload: load })
       <B24Input
         v-if="accounts.length > 1"
         v-model="search"
-        :icon="SearchIcon"
+        icon="i-bx24-outline-search"
         placeholder="Номер счёта или банк"
         aria-label="Поиск по подключённым счетам: номер счёта или банк"
         class="w-full sm:w-64"

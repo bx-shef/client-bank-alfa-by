@@ -32,6 +32,7 @@ describe('лендинг в локальном режиме (#39/#801)', () => {
     expect(marketLinks(hrefs)).toHaveLength(0)
     expect(hrefs).toContain('#brief')
     expect(w.text()).not.toContain(LANDING_HERO.installCta)
+    expect(w.find('[data-testid="pricing-client"]').exists()).toBe(false)
   })
 
   it('шапка: кнопка «Установить из Маркета» есть в обычном режиме и скрыта в локальном', async () => {

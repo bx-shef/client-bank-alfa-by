@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { B24Frame, Result } from '@bitrix24/b24jssdk'
+import type { B24Frame, Result } from '@bxshefby/b24jssdk'
 import type { useB24 } from '~/composables/useB24'
 
 export interface MockB24Options {

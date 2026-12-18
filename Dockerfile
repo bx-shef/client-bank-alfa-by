@@ -200,8 +200,7 @@ ENV NUXT_PUBLIC_SITE_URL=$NUXT_PUBLIC_SITE_URL
 # не открывался.
 ARG NUXT_PUBLIC_B24_APP_CODE
 ENV NUXT_PUBLIC_B24_APP_CODE=$NUXT_PUBLIC_B24_APP_CODE
-# И флаг локального режима: backend его не применяет, но `envCheck` на старте предупреждает о
-# значении, которое режим не включает. Без строки backend видел пустоту и не предупреждал никогда.
+# Признак локальной сборки нужен для проверки окружения и защиты при старом оверлее без лицензии.
 ARG NUXT_PUBLIC_LOCAL_MODE
 ENV NUXT_PUBLIC_LOCAL_MODE=$NUXT_PUBLIC_LOCAL_MODE
 # Nitro's node-server output is self-contained (deps bundled) — copy only .output.

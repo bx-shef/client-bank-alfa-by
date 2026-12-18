@@ -19,6 +19,7 @@ function fakeDeps(over: Partial<IngestDeps> = {}): { deps: IngestDeps, enqueued:
   const enqueued: ParseJob[] = []
   const deps: IngestDeps = {
     validateFrame: async () => 'user-42',
+    licenseAllows: async () => true,
     memberIdByDomain: async () => 'MEMBER-1',
     enqueueParse: async (job) => {
       enqueued.push(job)
@@ -213,4 +214,10 @@ describe('handleImportUpload — предусловие «моя компани�
     expect(r.status).toBe(403)
     expect(asked).toBe(false)
   })
+})
+
+it('отказывает до постановки файла в очередь без лицензии', async () => {
+  const { deps, enqueued } = fakeDeps({ licenseAllows: async () => false })
+  expect(await handleImportUpload(deps, input)).toMatchObject({ status: 402, body: { reason: 'license_required' } })
+  expect(enqueued).toHaveLength(0)
 })

@@ -13,8 +13,6 @@
  */
 import { ref, shallowRef, computed, onMounted, onBeforeUnmount } from 'vue'
 import type { ECharts } from 'echarts/core'
-import PlayLIcon from '@bitrix24/b24icons-vue/outline/PlayLIcon'
-import PauseLIcon from '@bitrix24/b24icons-vue/outline/PauseLIcon'
 import {
   QUEUE_META,
   bucketSnapshot,
@@ -405,7 +403,7 @@ onBeforeUnmount(() => {
         </h3>
         <div class="flex flex-wrap items-center gap-2">
           <B24Button
-            :icon="isReload ? PauseLIcon : PlayLIcon"
+            :icon="isReload ? 'i-bx24-outline-pause-l' : 'i-bx24-outline-play-l'"
             :label="isReload ? 'Пауза' : 'Запуск'"
             color="air-tertiary-no-accent"
             size="sm"

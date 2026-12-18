@@ -1,12 +1,5 @@
 <script setup lang="ts">
 import QRCode from 'qrcode'
-import PhoneAddIcon from '@bitrix24/b24icons-vue/solid/PhoneAddIcon'
-import TelegramIcon from '@bitrix24/b24icons-vue/social/TelegramIcon'
-import CrossLIcon from '@bitrix24/b24icons-vue/outline/CrossLIcon'
-import CheckLIcon from '@bitrix24/b24icons-vue/outline/CheckLIcon'
-import FingerprintIcon from '@bitrix24/b24icons-vue/outline/FingerprintIcon'
-import CopyIcon from '@bitrix24/b24icons-vue/outline/CopyIcon'
-import ReceiptIcon from '@bitrix24/b24icons-vue/outline/ReceiptIcon'
 import { B24_BOOKING_URL } from '~/utils/booking'
 
 const props = defineProps<{ open: boolean }>()
@@ -246,7 +239,10 @@ function triggerDownload(blob: Blob, filename: string) {
               aria-label="Закрыть"
               @click="emit('close')"
             >
-              <CrossLIcon class="size-4" />
+              <B24Icon
+                name="i-bx24-outline-cross-l"
+                class="size-4"
+              />
             </button>
 
             <!-- Mobile QR overlay — виден только пока удерживается кнопка снизу. -->
@@ -404,7 +400,8 @@ function triggerDownload(blob: Blob, filename: string) {
                         class="flex items-center justify-center size-8 rounded-lg shrink-0"
                         style="background: rgba(var(--color-accent-primary-ch)/0.12);"
                       >
-                        <TelegramIcon
+                        <B24Icon
+                          name="i-bx24-social-telegram"
                           class="size-4"
                           :style="{ color: 'rgb(var(--color-accent-primary-ch))' }"
                         />
@@ -474,8 +471,8 @@ function triggerDownload(blob: Blob, filename: string) {
                       style="background: rgb(var(--color-accent-primary-ch)); color: #0a1220; border-left: 1px solid rgba(10,18,30,0.4);"
                       @click="copyCallLink"
                     >
-                      <component
-                        :is="linkCopied ? CheckLIcon : CopyIcon"
+                      <B24Icon
+                        :name="linkCopied ? 'i-bx24-outline-check-l' : 'i-bx24-outline-copy'"
                         class="size-4"
                       />
                     </button>
@@ -487,7 +484,7 @@ function triggerDownload(blob: Blob, filename: string) {
                     class="w-full"
                   >
                     <B24Button
-                      :icon="contactAdded ? CheckLIcon : PhoneAddIcon"
+                      :icon="contactAdded ? 'i-bx24-outline-check-l' : 'i-bx24-solid-phone-add'"
                       :label="contactAdded ? 'Готово' : 'Контакт'"
                       color="air-tertiary-no-accent"
                       aria-label="Добавить в контакты (vCard)"
@@ -495,7 +492,7 @@ function triggerDownload(blob: Blob, filename: string) {
                       @click="downloadVCard"
                     />
                     <B24Button
-                      :icon="ReceiptIcon"
+                      icon="i-bx24-outline-receipt"
                       label="Реквизиты"
                       color="air-tertiary-no-accent"
                       :to="card.requisitesUrl"
@@ -521,7 +518,8 @@ function triggerDownload(blob: Blob, filename: string) {
                       @pointercancel="stopQr"
                       @contextmenu.prevent
                     >
-                      <FingerprintIcon
+                      <B24Icon
+                        name="i-bx24-outline-fingerprint"
                         class="size-8"
                         :style="{ color: 'rgb(var(--color-accent-primary-ch))' }"
                       />

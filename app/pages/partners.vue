@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ArrowRightLIcon from '@bitrix24/b24icons-vue/outline/ArrowRightLIcon'
 import {
   PARTNERS_TITLE,
   PARTNERS_DESCRIPTION,
@@ -64,7 +63,10 @@ const model = PARTNERS_MODEL
             @click="reachGoal('partner_cta')"
           >
             <template #trailing>
-              <ArrowRightLIcon class="size-5" />
+              <B24Icon
+                name="i-bx24-outline-arrow-right-l"
+                class="size-5"
+              />
             </template>
           </B24Button>
           <B24Button

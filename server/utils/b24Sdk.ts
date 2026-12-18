@@ -1,4 +1,4 @@
-// Adapter: a per-portal Bitrix24 OAuth client (@bitrix24/b24jssdk) exposed as our
+// Adapter: a per-portal Bitrix24 OAuth client (@bxshefby/b24jssdk) exposed as our
 // `RestCall` (#191). The SDK ships a RestrictionManager — a PER-INSTANCE leaky-bucket
 // rate limiter (default 2 req/s, burst 50) with adaptive delay and retry-backoff on
 // QUERY_LIMIT_EXCEEDED / 429 / 5xx, enabled by default — this per-portal bucket IS the #191
@@ -28,12 +28,12 @@
 // (`oauthParamsFromToken`/`tokenFromOAuthParams`) and the REST wrapper (`makeSdkRestCall`,
 // which takes a STRUCTURAL client) stay unit-testable with a fake — no live portal needed.
 // Typing the constructed client as `OAuthCallClient` also acts as the compile-time drift
-// guard: if a `@bitrix24/b24jssdk` minor/patch (Dependabot) renames/removes `actions` or
+// guard: if a `@bxshefby/b24jssdk` minor/patch (Dependabot) renames/removes `actions` or
 // `setCallbackRefreshAuth`, `typecheck:server` fails at that assignment rather than only
 // on the live smoke-test.
 
-import { B24OAuth, ParamsFactory } from '@bitrix24/b24jssdk'
-import type { AuthData, B24OAuthParams, B24OAuthSecret, CallbackRefreshAuth, CustomRefreshAuth } from '@bitrix24/b24jssdk'
+import { B24OAuth, ParamsFactory } from '@bxshefby/b24jssdk'
+import type { AuthData, B24OAuthParams, B24OAuthSecret, CallbackRefreshAuth, CustomRefreshAuth } from '@bxshefby/b24jssdk'
 import type { BatchCommand, RestBatch, RestCall } from './companyLookup'
 import { getToken, markGrantRevoked, markSubscriptionEnded, updatePortalTokenSecrets, type PortalToken, type QueryFn } from './tokenStore'
 import { assertPortalHost } from './b24Rest'
@@ -166,7 +166,7 @@ export function buildRefreshPersist(save: (t: PortalToken) => Promise<void>): Ca
  *  returning an error object) keeps the contract our lookups rely on — a failed call
  *  fails the crm-sync job for a clean retry, same as the hand-rolled `callRest`.
  *  REACTIVE REFRESH is the SDK's, not ours: `AbstractHttp._makeRequestWithAuthRetry`
- *  (node_modules/@bitrix24/b24jssdk .../core/http/abstract-http.mjs) catches a `401` with
+ *  (node_modules/@bxshefby/b24jssdk .../core/http/abstract-http.mjs) catches a `401` with
  *  code `expired_token`/`invalid_token` (its `_isAuthError`, the same predicate as our
  *  retired `isExpiredTokenError`), calls `refreshAuth()` and replays the request ONCE —
  *  concurrent 401s coalesce into a single in-flight refresh. So a clock-fresh-but-server-

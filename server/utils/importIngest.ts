@@ -27,6 +27,8 @@ export interface IngestDeps {
   /** Validate the frame token against `domain` via a cheap REST call; resolves the
    *  initiating user id, or THROWS if the token isn't valid for that portal. */
   validateFrame: (domain: string, accessToken: string) => Promise<string>
+  /** Check the license only after frame authentication. */
+  licenseAllows: (memberId: string) => Promise<boolean>
   /** member_id of the portal we hold tokens for, by domain; null if not installed. */
   memberIdByDomain: (domain: string) => Promise<string | null>
   /** Enqueue the parse packet (no-op → false when Redis is absent). */
@@ -80,6 +82,10 @@ export async function handleImportUpload(deps: IngestDeps, input: IngestInput): 
     userId = await deps.validateFrame(domain, accessToken)
   } catch {
     return { status: 403, body: { error: 'invalid frame token for this portal' } }
+  }
+
+  if (!await deps.licenseAllows(memberId)) {
+    return { status: 402, body: { error: 'Для импорта нужна действующая лицензия. Обратитесь к администратору портала.', reason: 'license_required' } }
   }
 
   // «Моя компания» с расчётным счётом — предусловие (#493). Иначе файл разберётся, операции

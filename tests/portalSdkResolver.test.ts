@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { B24OAuth } from '@bitrix24/b24jssdk'
+import { B24OAuth } from '@bxshefby/b24jssdk'
 import type { PortalToken } from '../server/utils/tokenStore'
 import type { SdkPortalDeps } from '../server/utils/b24Sdk'
 import { createPortalSdkResolver, SDK_CLIENT_TTL_MS } from '../server/utils/portalSdkResolver'
 
 // The SDK constructor does only axios.create (no I/O), so mocking it is safe and lets us count
 // how many B24OAuth clients the resolver builds (per-JOB memoisation vs per-resolution).
-vi.mock('@bitrix24/b24jssdk', () => ({
+vi.mock('@bxshefby/b24jssdk', () => ({
   // ⚠ Логгер тоже приходится подменять: с #529 серверные модули тянут `useServerLogger`, а он
   // импортирует эти три экспорта из того же пакета — без них мок «съедает» их и модуль не грузится
   // вовсе (весь файл падает как Failed Suite, а не как красный тест, то есть симптом не по адресу).

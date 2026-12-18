@@ -39,13 +39,13 @@ if (process.env.NUXT_PUBLIC_METRIKA_ID?.trim() && !metrikaId) {
 // Список маршрутов берётся из `SERVICE_ROUTES`, а не набирается руками: разъехавшийся дубль тихо
 // вернул бы счётчик на новую служебную страницу. `ym` не определён → `useMetrikaGoal()` no-op.
 const serviceRoutePattern = SERVICE_ROUTES.map(r => r.replace(/^\//, '')).join('|')
-const metrikaSnippet = `if(window.self===window.top&&!/^\\/(${serviceRoutePattern})(\\/|$)/.test(location.pathname)){(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();for(var j=0;j<e.scripts.length;j++){if(e.scripts[j].src===r){return;}}k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,'script','https://mc.yandex.ru/metrika/tag.js?id=${metrikaId}','ym');ym(${metrikaId},'init',{ssr:true,webvisor:true,clickmap:true,accurateTrackBounce:true,trackLinks:true});}`
+const metrikaSnippet = `if(window.self===window.top&&!/^\\/(${serviceRoutePattern})(\\/|$)/.test(location.pathname)){(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();for(var j=0;j<e.scripts.length;j++){if(e.scripts[j].src===r){return;}}k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,'script','https://mc.yandex.ru/metrika/tag.js?id=${metrikaId}','ym');ym(${metrikaId},'init',{ssr:true,webvisor:false,clickmap:true,accurateTrackBounce:true,trackLinks:true});}`
 
 export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
-    '@bitrix24/b24ui-nuxt',
-    '@bitrix24/b24jssdk-nuxt',
+    '@bxshefby/b24ui-nuxt',
+    '@bxshefby/b24jssdk-nuxt',
     '@vueuse/nuxt'
   ],
 

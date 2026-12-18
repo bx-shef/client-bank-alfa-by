@@ -12,11 +12,12 @@
 # здесь, а заметили бы это по неработающей функции у клиента. Здесь описываются
 # ТОЛЬКО отличия площадки.
 #
-# Отличия от основного прода ровно три:
+# Отличия от основного прода:
 #   1. TLS терминирует nginx самой ВМ, а не общий nginx-proxy → контейнер публикуется
 #      на 127.0.0.1 и наружу не смотрит вовсе;
 #   2. образы тянутся из GHCR клиентского репозитория, а не из нашего;
-#   3. обновляет скрипт по опросу git из cron под bitrix, а не Watchtower.
+#   3. обновляет скрипт по опросу git из cron под bitrix, а не Watchtower;
+#   4. импорт требует лицензию клиентского портала.
 #
 # ⚠ Сеть proxy-net в базовом файле объявлена external и её надо СОЗДАТЬ пустой:
 #     docker network create proxy-net
@@ -36,7 +37,14 @@ services:
     image: ${APP_IMAGE:?set APP_IMAGE (ghcr.io/<владелец>/<репозиторий>:latest)}
 
   backend:
+    environment: &license
+      BANK_LICENSE_MODE: client
+      BANK_LICENSE_PORTAL: ${BANK_LICENSE_PORTAL:-}
+      BANK_LICENSE_KEY: ${BANK_LICENSE_KEY:-}
+      BANK_LICENSE_EULA_VERSION: ${BANK_LICENSE_EULA_VERSION:-}
+      BANK_LICENSE_ACCEPTED_BY: ${BANK_LICENSE_ACCEPTED_BY:-}
     image: ${BACKEND_IMAGE:?set BACKEND_IMAGE (ghcr.io/<владелец>/<репозиторий>-backend:latest)}
 
   worker:
+    environment: *license
     image: ${BACKEND_IMAGE:?set BACKEND_IMAGE (ghcr.io/<владелец>/<репозиторий>-backend:latest)}

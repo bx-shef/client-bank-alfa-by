@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import LoaderWaitIcon from '@bitrix24/b24icons-vue/animated/LoaderWaitIcon'
-import Market1Icon from '@bitrix24/b24icons-vue/main/Market1Icon'
 import { useRoute } from 'vue-router'
 import { useB24 } from '~/composables/useB24'
 import { isPreviewQuery, portalGateState } from '~/utils/inPortalGate'
@@ -96,7 +94,8 @@ onUnmounted(() => {
       data-testid="portal-gate-checking"
     >
       <template v-if="showSpinner">
-        <LoaderWaitIcon
+        <B24Icon
+          name="i-bx24-animated-loader-wait"
           class="size-12"
           aria-hidden="true"
         />
@@ -131,7 +130,7 @@ onUnmounted(() => {
         <B24Button
           label="Установить из Маркета"
           color="air-secondary-accent-2"
-          :icon="Market1Icon"
+          icon="i-bx24-main-market-1"
           :href="LANDING_MARKET_URL"
           target="_blank"
           rel="noopener"

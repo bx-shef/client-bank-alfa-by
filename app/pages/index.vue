@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ArrowRightLIcon from '@bitrix24/b24icons-vue/outline/ArrowRightLIcon'
 import {
   LANDING_TITLE,
   LANDING_META_DESCRIPTION,
@@ -103,6 +102,11 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
             />
           </div>
 
+          <a
+            v-if="!localMode"
+            href="#pricing"
+            class="font-medium text-(--tai-accent) hover:underline"
+          >На своём сервере · {{ LANDING_PRICING.client.price }} ↓</a>
           <p class="text-sm text-(--tai-text-3)">
             {{ LANDING_HERO.otherBanks }}
           </p>
@@ -347,8 +351,11 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
       </div>
     </section>
 
-    <!-- ЦЕНЫ: приложение (подписка Маркета) и внедрение. Сумм нет — тариф в карточке Маркета. -->
-    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
+    <!-- Условия для Маркета и сервера клиента. -->
+    <section
+      id="pricing"
+      class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]"
+    >
       <div class="max-w-[1080px] mx-auto">
         <div :class="EYEBROW">
           Цены
@@ -379,7 +386,28 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
               @click="reachGoal('market_card_click')"
             />
           </div>
-          <div :class="[CARD, 'flex flex-col items-start gap-3']">
+          <div
+            v-if="!localMode"
+            data-testid="pricing-client"
+            :class="[CARD, 'flex flex-col items-start gap-3 ring-1 ring-(--tai-accent)']"
+          >
+            <span class="rounded-full px-3 py-1 text-xs font-medium bg-(--tai-accent-soft) text-(--tai-accent-on-soft)">{{ LANDING_PRICING.client.tag }}</span>
+            <h3 class="text-3xl font-bold text-(--tai-text)">
+              {{ LANDING_PRICING.client.price }}
+            </h3>
+            <p class="text-sm text-(--tai-text-2)">
+              {{ LANDING_PRICING.client.text }}
+            </p>
+            <B24Button
+              label="Запросить лицензию"
+              href="#brief"
+              :external="true"
+              :no-rel="true"
+              color="air-primary"
+              @click="reachGoal('pricing_brief_click')"
+            />
+          </div>
+          <div :class="[CARD, 'flex flex-col items-start gap-3', 'md:col-span-2']">
             <span class="rounded-full px-3 py-1 text-xs font-medium bg-(--tai-surface-2) text-(--tai-text-2)">{{ LANDING_PRICING.service.tag }}</span>
             <h3 class="text-xl font-semibold text-(--tai-text)">
               {{ LANDING_PRICING.service.title }}
@@ -416,7 +444,10 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
           @click="reachGoal('partners_open')"
         >
           <template #trailing>
-            <ArrowRightLIcon class="size-5" />
+            <B24Icon
+              name="i-bx24-outline-arrow-right-l"
+              class="size-5"
+            />
           </template>
         </B24Button>
       </div>

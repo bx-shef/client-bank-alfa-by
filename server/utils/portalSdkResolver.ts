@@ -1,4 +1,4 @@
-// Per-portal RestCall resolver on the @bitrix24/b24jssdk transport (#191). The SDK's
+// Per-portal RestCall resolver on the @bxshefby/b24jssdk transport (#191). The SDK's
 // per-instance RestrictionManager (leaky-bucket rate limiter + retry-backoff on
 // QUERY_LIMIT_EXCEEDED / 429 / 5xx) IS the rate-limiter — this is why we swap the crm-sync
 // transport to it (the neighbouring ai-price-import repo did the same: it abandoned building

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 import { CalendarDate, getLocalTimeZone, today } from '@internationalized/date'
-import CalendarIcon from '@bitrix24/b24icons-vue/outline/CalendarIcon'
 import { isIsoDay, toIsoDay } from '~/utils/dayValue'
 
 // Поле выбора ОДНОГО дня (#592). Наружу — обычная строка `ГГГГ-ММ-ДД` (или пустая), внутрь — тип
@@ -90,7 +89,7 @@ const minValue = computed(() => toCalendar(props.min))
           <B24Button
             color="air-tertiary-no-accent"
             size="sm"
-            :icon="CalendarIcon"
+            icon="i-bx24-outline-calendar"
             aria-label="Выбрать дату в календаре"
             class="min-h-11 min-w-11 justify-center px-0 sm:min-h-0 sm:min-w-0"
             data-testid="day-calendar-open"

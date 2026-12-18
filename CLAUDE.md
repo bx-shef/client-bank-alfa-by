@@ -67,14 +67,14 @@
 
 - **Nuxt 4** (статическая генерация, `nuxt generate`)
 - **Vue 3** — `<script setup lang="ts">`
-- **TypeScript** (строгий), **Tailwind CSS v4**, **Bitrix24 UI** (`b24ui`) —
+- **TypeScript** (строгий), **Tailwind CSS v4**, **Bitrix24 UI** (`@bxshefby/b24ui-nuxt` + `@bxshefby/icons-json`, строки `i-bx24-*`) —
   первоисточник по «как правильно» на b24ui: официальные AI-ресурсы
   [`bitrix24/b24ui/AGENTS.md`](https://github.com/bitrix24/b24ui/blob/main/AGENTS.md)
   (семантические цвет-токены, `useComponentProps()`, чек-лист компонента),
   [`bitrix24/b24ui/skills/`](https://github.com/bitrix24/b24ui/tree/main/skills) и
   [`llms.txt`](https://bitrix24.github.io/b24ui/llms.txt) (LLM-индекс компонентов/composables/тем);
   наш [`docs/PAGE_GUIDE.md`](docs/PAGE_GUIDE.md) — как это ложится на приложение.
-- **Bitrix24 JS SDK** (`@bitrix24/b24jssdk` + `-nuxt`) — встройка в портал (dual-mode, `/install`);
+- **Bitrix24 JS SDK** (`@bxshefby/b24jssdk` 3 + `-nuxt`, вызовы через `actions.v2.call.make`) — встройка в портал (dual-mode, `/install`);
   первоисточник по SDK — [`llms.txt`](https://bitrix24.github.io/b24jssdk/llms.txt) (LLM-индекс:
   `B24Frame`, `callV2/callBatch`, `fetchList`, вебхуки/OAuth, примеры). Точные REST-сигнатуры — официальный клон `.bitrix-docs/b24-rest-docs` или MCP `b24-dev-mcp`, если доступен.
 - **Vitest** — два проекта: `unit` (node, чистые функции) и `nuxt`
@@ -3445,7 +3445,7 @@ UI — в компонентах. Это та же раскладка, что в
 ## Встройка в Bitrix24 (этап 2)
 
 Приложение работает в двух режимах: standalone (публичный лендинг `/`) и как iframe-приложение
-внутри портала (`/app`, `/import`, `/install`). SDK — `@bitrix24/b24jssdk` (+ `-nuxt`).
+внутри портала (`/app`, `/import`, `/install`). SDK — `@bxshefby/b24jssdk` (+ `-nuxt`).
 
 - `useB24().init()` молча no-op вне фрейма (нет `window.name`), но сами in-portal-страницы (`/app`,
   `/import`, `/settings`, `/install`) закрыты общим **`InPortalGate`** (#414): снаружи портала показывается

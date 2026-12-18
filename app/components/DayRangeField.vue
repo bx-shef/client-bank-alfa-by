@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 import { CalendarDate, getLocalTimeZone, today } from '@internationalized/date'
-import CalendarIcon from '@bitrix24/b24icons-vue/outline/CalendarIcon'
 import { isIsoDay, toIsoDay } from '~/utils/dayValue'
 
 // Период из двух дней одним полем (#592), штатная пара `B24InputDate range` + `B24Calendar range`
@@ -92,7 +91,7 @@ function clear(): void {
           <B24Button
             color="air-tertiary-no-accent"
             size="sm"
-            :icon="CalendarIcon"
+            icon="i-bx24-outline-calendar"
             aria-label="Выбрать период в календаре"
             class="min-h-11 min-w-11 justify-center px-0 sm:min-h-0 sm:min-w-0"
             data-testid="day-range-calendar-open"

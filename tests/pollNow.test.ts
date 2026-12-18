@@ -14,6 +14,7 @@ const deps = (over: Partial<PollNowDeps> = {}): PollNowDeps => ({
   enabled: true,
   cooldownSec: 60,
   lookbackDays: 1,
+  licenseAllows: async () => true,
   memberIdByDomain: async () => 'm1',
   validateFrame: async () => ({ userId: '7', isAdmin: true }),
   listAccounts: async () => ACCOUNTS,
@@ -232,4 +233,12 @@ describe('#19 забор адресуется КОНКРЕТНОМУ подкл�
     })
     expect(r.status).toBe(404)
   })
+})
+
+it('отказывает до опроса и расхода лимита без лицензии', async () => {
+  const claimSlot = vi.fn(async () => true)
+  const enqueue = vi.fn(async () => {})
+  expect(await handlePollNow(deps({ licenseAllows: async () => false, claimSlot, enqueue }), input)).toMatchObject({ status: 402 })
+  expect(claimSlot).not.toHaveBeenCalled()
+  expect(enqueue).not.toHaveBeenCalled()
 })

@@ -8,8 +8,6 @@
 // sample-normalizer demo buttons is planned. The landing holds no bank credentials —
 // the live OAuth fetch is designed for the backend per portal, a roadmap item.)
 import { computed, ref } from 'vue'
-import ArrowTopSIcon from '@bitrix24/b24icons-vue/outline/ArrowTopSIcon'
-import ArrowDownSIcon from '@bitrix24/b24icons-vue/outline/ArrowDownSIcon'
 import {
   ACCEPTED_EXTENSIONS,
   MAX_UPLOAD_FILES,
@@ -422,8 +420,8 @@ function reset() {
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="flex items-center gap-2">
-                    <component
-                      :is="op.direction === 'credit' ? ArrowTopSIcon : ArrowDownSIcon"
+                    <B24Icon
+                      :name="op.direction === 'credit' ? 'i-bx24-outline-arrow-top-s' : 'i-bx24-outline-arrow-down-s'"
                       class="size-4 shrink-0"
                       :class="op.direction === 'credit' ? 'text-(--tai-success)' : 'text-(--tai-text-3)'"
                     />
