@@ -121,3 +121,10 @@ describe('handleRecentOperations: период', () => {
     expect(res.status).toBe(401)
   })
 })
+
+it('недоступность OAuth-клиента не означает, что реестр не создан', async () => {
+  const result = await handleRecentOperations(deps({
+    loadOperations: async () => { throw new Error('portal SDK unavailable') }
+  }), input)
+  expect(result).toEqual({ status: 502, body: { error: 'operations unavailable' } })
+})

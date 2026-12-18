@@ -95,7 +95,7 @@ export function buildAppUriLink(
 ): string | null {
   const host = (portalDomain ?? '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '')
   // Хост портала — только имя: со слэшем внутри это уже не хост, а чужой путь.
-  if (!host || /[/\\?#\s]/.test(host)) return null
+  if (!host || /[@/\\?#\s]/.test(host)) return null
   const path = buildAppUriPath(code, params)
   return path ? `https://${host}${path}` : null
 }

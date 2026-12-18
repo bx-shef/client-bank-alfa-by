@@ -29,7 +29,7 @@ function liveDeps(): RecentOperationsDeps {
     },
     loadOperations: async (memberId, range) => {
       const call = await livePortalSdkCall(memberId)
-      if (!call) return null
+      if (!call) throw new Error('portal SDK unavailable')
       const cf = parsePortalSettings(pickAppOption(await call('app.option.get', {}), SETTINGS_KEY)).recognition.configFields
       const paymentRef = paymentSpRef(cf)
       if (!paymentRef) return null // СП «Платежи» не создан → витрина покажет пустое состояние

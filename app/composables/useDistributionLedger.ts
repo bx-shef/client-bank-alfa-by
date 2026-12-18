@@ -48,8 +48,15 @@ export function useDistributionLedger() {
     enabled.value = frameAuth() !== null
   }
 
+  let sequence = 0
+
   /** Load the ledger. Sets `cards`/`provisioned` on success, `error` on any failure. */
   async function load(): Promise<void> {
+    const current = ++sequence
+    cards.value = []
+    loaded.value = false
+    loading.value = false
+    provisioned.value = false
     const a = frameAuth()
     enabled.value = a !== null
     error.value = ''
@@ -60,17 +67,19 @@ export function useDistributionLedger() {
     loading.value = true
     try {
       const res = await $fetch<LedgerResponse>('/api/distribution/ledger', { headers: authHeaders(a) })
+      if (current !== sequence) return
       provisioned.value = res?.provisioned !== false
       cards.value = res?.cards ?? []
       loaded.value = true
     } catch (e) {
+      if (current !== sequence) return
       const status = (e as { statusCode?: number, status?: number })?.statusCode ?? (e as { status?: number })?.status
       if (status === 404) error.value = 'Распределение сейчас отключено.'
       else if (status === 403) error.value = 'Просмотр распределения доступен только администратору портала.'
       else if (status === 409) error.value = 'Приложение не установлено на портал.'
       else error.value = frameFetchError(e, 'Не удалось загрузить распределение')
     } finally {
-      loading.value = false
+      if (current === sequence) loading.value = false
     }
   }
 

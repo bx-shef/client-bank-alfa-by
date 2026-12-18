@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const body = await readBody<Record<string, unknown>>(event).catch(() => null)
   const result = await bankSupport({
     member: host => getMemberIdByDomain(dbQuery, host),
-    profile: async (host, auth) => (await frameRestCall(host, auth, 'profile', {}))?.result as { ADMIN?: unknown, ID?: unknown },
+    profile: async (host, auth) => (await frameRestCall(host, auth, 'profile', {}))?.result as { ADMIN?: unknown, ID?: unknown, NAME?: unknown, LAST_NAME?: unknown },
     licensed: member => checkBankLicense(member),
     request: fetch,
     env: process.env

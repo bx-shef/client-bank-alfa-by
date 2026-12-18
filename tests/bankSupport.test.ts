@@ -20,14 +20,24 @@ describe('bankSupport', () => {
     expect((await bankSupport(deps, domain, 'token', { ...body, consent: false })).status).toBe(400)
     expect((await bankSupport(deps, domain, 'token', { ...body, message: 'a'.repeat(2001) })).status).toBe(400)
     expect(deps.member).not.toHaveBeenCalled()
-    deps.profile.mockResolvedValueOnce({ ADMIN: false, ID: '17' })
-    expect((await bankSupport(deps, domain, 'token', { ...body, ADMIN: true })).status).toBe(403)
+    deps.profile.mockResolvedValueOnce({ ADMIN: false, ID: '' })
+    expect((await bankSupport(deps, domain, 'token', { ...body, ADMIN: true })).status).toBe(401)
     expect(deps.licensed).not.toHaveBeenCalled()
     deps.licensed.mockResolvedValueOnce(false)
     expect((await bankSupport(deps, domain, 'token', body)).status).toBe(402)
     deps.env.BANK_LICENSE_MODE = ''
     expect((await bankSupport(deps, domain, 'token', body)).status).toBe(404)
     expect(deps.request).not.toHaveBeenCalled()
+  })
+
+  it('сотрудник пишет от своего имени даже при подмене роли и автора в теле', async () => {
+    const deps = setup()
+    const profile = { ADMIN: false, ID: '21', NAME: 'Анна', LAST_NAME: 'Тест' }
+    deps.profile.mockResolvedValueOnce(profile)
+    deps.request.mockResolvedValueOnce(Response.json({ ok: true, ticket: 'S-261218-0002' }))
+    expect((await bankSupport(deps, domain, 'token', { ...body, sender: { role: 'admin', id: 1, name: 'Чужое' } })).status).toBe(200)
+    expect(JSON.parse(String(deps.request.mock.calls[0]![1]?.body)).sender)
+      .toEqual({ role: 'employee', id: 21, name: 'Анна Тест', email: body.email })
   })
 
   it('повторяет обрыв с тем же ключом, без выписки и токена фрейма', async () => {

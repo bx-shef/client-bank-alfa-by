@@ -52,6 +52,8 @@
 | GET | `/api/app-rating` | F | нет | 200 (сбой → `{show:false}`), 400, 403, 409 | — |
 | POST | `/api/app-rating` | F | нет | 200, 400, 403, 409 | — |
 | GET | `/api/feedback` | P (булев `{enabled}`) | — | 200 | `import` |
+| GET | `/api/import/operations` | F | нет | 200, 400, 401, 403, 409, 502 | — |
+| POST | `/api/bank-support` | F + лицензия клиентской версии, обращение передаётся на сервер лицензий | нет | 200, 400, 401, 402, 404, 413, 429, 502, 503 | `import` |
 | POST | `/api/feedback` | F | нет | 200, 202 (outbox), 400, 403, 409, 502, 503 | `import` |
 | GET | `/api/ops/queues` | S | — | 200, 401 | — |
 | GET | `/api/ops/bank-health` | S | — | 200, 401, 503 | — |
