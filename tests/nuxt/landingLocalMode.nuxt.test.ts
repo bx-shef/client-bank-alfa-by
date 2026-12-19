@@ -16,6 +16,7 @@ describe('публичный лендинг в обоих режимах', () =>
       local.value = mode
       const page = await mountSuspended(IndexPage)
       const layout = await mountSuspended(LandingLayout)
+      expect(layout.text()).toContain('shef.bankimport')
       for (const wrapper of [page, layout]) {
         expect(wrapper.findAll('a').map(a => a.attributes('href'))).not.toContainEqual(expect.stringMatching(/\/apps\/app\//))
         expect(wrapper.text()).not.toMatch(/Установить из Маркета|В Маркете Bitrix24|Операторам|Партнёрам|Справка/)
