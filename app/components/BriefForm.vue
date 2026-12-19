@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { buildB24FormSrc, resolveB24Form } from '~/utils/b24Form'
+import { buildB24FormSrc, DEFAULT_B24_FORM, resolveB24Form } from '~/utils/b24Form'
 
 // Embedded Bitrix24 CRM web-form. The form itself lives in a dedicated
 // same-origin document (`/public/b24-form.html`) served with a form-scoped CSP;
@@ -7,12 +7,17 @@ import { buildB24FormSrc, resolveB24Form } from '~/utils/b24Form'
 // event to Metrika. Which form: `resolveB24Form` — the configured one, else ours
 // outside local mode; nothing ⇒ a placeholder slot.
 const config = useRuntimeConfig()
+const localMode = useLocalMode()
 const form = resolveB24Form({
   scriptUrl: config.public.b24FormScriptUrl,
   formId: config.public.b24FormId,
   formSecret: config.public.b24FormSecret
-}, useLocalMode())
-const src = buildB24FormSrc(form.scriptUrl, form.formId, form.formSecret)
+}, localMode)
+const base = buildB24FormSrc(form.scriptUrl, form.formId, form.formSecret)
+
+const trial = !localMode && form.scriptUrl === DEFAULT_B24_FORM.scriptUrl
+  && form.formId === DEFAULT_B24_FORM.formId && form.formSecret === DEFAULT_B24_FORM.formSecret
+const src = base && trial ? base + '&product=shef.bankimport&type=trial' : base
 
 // The goal goes through the single `ym` call site, which resolves the counter id
 // the same way the snippet does (a raw config read went silent after #701).
@@ -45,7 +50,7 @@ onUnmounted(() => window.removeEventListener('message', onFrameMessage))
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-2xl border border-(--tai-border) bg-(--tai-surface) backdrop-blur-sm">
+  <div class="overflow-hidden rounded-2xl bg-(--tai-surface) backdrop-blur-sm">
     <div
       v-if="src && !formShown"
       class="flex min-h-[400px] flex-col items-center justify-center gap-4 px-6 text-center"

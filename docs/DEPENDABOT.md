@@ -1,6 +1,6 @@
 # Dependabot — как работать
 
-> Last reviewed: 2026-06-29
+> Last reviewed: 2026-12-19
 
 Как у нас устроены автообновления зависимостей и что с ними делать день в день.
 Извлечено из базы знаний `ai-agent` (`docs/08_git-ci-di/03_repo_protection_ci.md`,

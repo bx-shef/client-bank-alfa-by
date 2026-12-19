@@ -35,15 +35,19 @@ const shaHref = computed(() => commitUrl(commitSha as string, repoUrl as string)
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 text-xs text-(--tai-text-3)">
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+  <div class="grid gap-6 py-8 sm:grid-cols-3 text-sm text-(--tai-text-3)">
+    <div class="flex flex-col items-start gap-2">
+      <strong>Разработчик</strong>
       <!-- `data-testid` — якорь для маски визуальных регресс-тестов (#3): год берётся из системных
            часов, то есть 1 января все снимки лендинга покраснели бы по календарной причине. -->
       <span data-testid="footer-year">© {{ new Date().getFullYear() }} {{ legal.short }}</span>
       <span class="font-mono">{{ legal.unp }}</span>
       <span>{{ legal.city }}</span>
     </div>
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+    <div class="flex flex-col items-start gap-2">
+      <strong>Контакты и документы</strong>
+      <a href="https://license.bx-shef.by/eula/shef.bankimport">Лицензионное соглашение</a>
+      <a href="https://license.bx-shef.by/offer/shef.bankimport">Публичная оферта</a>
       <a
         :href="`mailto:${legal.email}`"
         class="hover:text-(--tai-text) hover:underline"
@@ -80,8 +84,8 @@ const shaHref = computed(() => commitUrl(commitSha as string, repoUrl as string)
         class="font-mono text-(--tai-text-3) hover:text-(--tai-text) hover:underline"
       >сборка {{ sha || 'dev' }}</a>
     </div>
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-      <span class="uppercase tracking-[0.14em] text-(--tai-text-3) font-mono text-[10px]">Бесплатные инструменты</span>
+    <div class="flex flex-col items-start gap-2 pt-1">
+      <span class="font-bold">Бесплатные инструменты</span>
       <a
         v-for="t in tools"
         :key="t.id"

@@ -12,11 +12,13 @@ const localMode = useLocalMode()
 const navItems = [
   [
     {
-      label: 'Клиентам',
+      label: 'Главная',
       icon: 'i-bx24-outline-home',
       to: '/'
     },
-    ...(!localMode ? [{ label: 'Цены', icon: 'i-bx24-outline-receipt', to: '/#pricing' }] : []),
+    { label: 'Демо', active: false, to: '/#demo' },
+    ...(!localMode ? [{ label: 'Цены', icon: 'i-bx24-outline-receipt', active: false, to: '/#price' }] : []),
+    { label: 'Вопросы', active: false, to: '/#faq' },
     {
       label: 'Документация',
       icon: 'i-bx24-main-open-book',
@@ -64,6 +66,11 @@ useHead({
       <B24NavigationMenu :items="navItems" />
 
       <template #right>
+        <a
+          v-if="!localMode"
+          class="trial-link"
+          href="#brief"
+        >Тест 15 дней</a>
         <!-- Визитка ООО «БэИксШефБай» — НАШ брендинг; в локальном режиме форка кнопка скрыта (#39). -->
         <B24Button
           v-if="!localMode"
@@ -114,3 +121,8 @@ useHead({
     </ClientOnly>
   </B24App>
 </template>
+
+<style scoped>
+.trial-link { background:var(--tai-iris-fill); color:white; border-radius:999px; padding:9px 16px; font-size:14px; font-weight:600; white-space:nowrap; }
+@media(max-width: 640px) { .trial-link { display:none; } }
+</style>

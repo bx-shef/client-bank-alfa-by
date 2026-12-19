@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-> Last reviewed: 2026-11-21
+> Last reviewed: 2026-12-19
 
 These rules apply to every change, including one-line fixes. Section 0 decides
 language for everything; sections 1–4 govern how work reaches `main`; sections
