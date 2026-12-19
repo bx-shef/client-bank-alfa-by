@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDistributionEnabled } from '~/composables/useDistributionEnabled'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useB24 } from '~/composables/useB24'
 import { useIsAdmin } from '~/composables/useIsAdmin'
@@ -45,8 +46,8 @@ const paymentEtid = computed(() =>
 const distributionEtid = computed(() =>
   freshDistribution.value ?? distributionSpEtid(chatSettings.settings.recognition?.configFields))
 
-/** Оба на месте — настраивать нечего. */
-const ready = computed(() => paymentEtid.value !== null && distributionEtid.value !== null)
+const distributionEnabled = useDistributionEnabled()
+const ready = computed(() => paymentEtid.value !== null && (!distributionEnabled || distributionEtid.value !== null))
 
 // Адрес строится через `slider.getUrl` — он даёт АБСОЛЮТНЫЙ адрес портала. Относительный путь
 // браузер отрезолвил бы на домен приложения (bank-import…), а не портала, и ссылка вела бы в 404.
@@ -55,7 +56,7 @@ const links = computed(() => [
   { label: 'Платежи', etid: paymentEtid.value },
   { label: 'Распределения', etid: distributionEtid.value }
 ]
-  .filter((l): l is { label: string, etid: number } => l.etid !== null)
+  .filter((l): l is { label: string, etid: number } => l.etid !== null && (distributionEnabled || l.label === 'Платежи'))
   .map(l => ({ ...l, href: slider.resolveUrl(smartProcessListPath(l.etid)) })))
 
 onMounted(async () => {
@@ -101,7 +102,7 @@ async function openSp(event: MouseEvent, etid: number, href: string) {
     <template #header>
       <div class="flex items-baseline gap-3 flex-wrap">
         <h2 class="font-semibold">
-          Смарт-процессы распределения
+          Реестр платежей
         </h2>
         <!-- Вопрос «что это вообще создаст в моей CRM» задают, глядя на кнопку, а не в оглавлении
              справки — тем более что откатить создание смарт-процессов кнопкой нельзя. -->
@@ -114,7 +115,7 @@ async function openSp(event: MouseEvent, etid: number, href: string) {
       <template v-if="ready">
         <B24Alert
           color="air-primary-success"
-          description="Смарт-процессы для учёта распределения платежей настроены. Приложение хранит разнесение оплат в них."
+          description="Смарт-процессы настроены. Операции выписки сохраняются в реестре платежей."
           data-testid="provision-ready"
         />
         <div class="flex flex-wrap items-center gap-3 text-sm">
@@ -151,8 +152,7 @@ async function openSp(event: MouseEvent, etid: number, href: string) {
 
       <template v-else>
         <p class="text-sm text-(--ui-color-base-2)">
-          Создать два служебных смарт-процесса для учёта распределения платежей — «платежи» и
-          «распределения». Приложение хранит в них разнесение оплат вместо своей базы.
+          Приложение создаст реестр платежей и служебный смарт-процесс в CRM.
           Действие идемпотентно: повторный запуск ничего не дублирует.
         </p>
 

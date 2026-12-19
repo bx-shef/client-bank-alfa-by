@@ -210,7 +210,7 @@ async function onHandOverAgain() {
   <!-- Withhold until the admin check resolves (no fail-open flash to a non-admin). -->
   <p
     v-if="!adminChecked"
-    class="text-sm text-(--ui-color-base-3)"
+    class="text-lg text-(--ui-color-base-3)"
     role="status"
     aria-live="polite"
     data-testid="checking"
@@ -233,8 +233,8 @@ async function onHandOverAgain() {
   >
     <template #header>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-semibold">
-          Подключение банка
+        <h2 class="text-xl font-semibold">
+          Банковские счета
         </h2>
         <!-- ОДНО главное действие раздела (#797). ⚠ Ведёт ТОЛЬКО к отправке инструкции владельцу
              счёта: самостоятельного подключения администратором нет (решение владельца 2026-09-17).
@@ -266,7 +266,7 @@ async function onHandOverAgain() {
       <!-- ОДНА лёгкая пометка предпросмотра на раздел (#797), без сплошной заливки. -->
       <p
         v-if="!enabled"
-        class="rounded-md border border-(--ui-color-design-tinted-na-stroke) px-3 py-2 text-xs text-(--ui-color-base-3)"
+        class="rounded-md border border-(--ui-color-design-tinted-na-stroke) px-3 py-2 text-base text-(--ui-color-base-3)"
         data-testid="preview-note"
       >
         Предпросмотр: подключение выполняется внутри портала Bitrix24.
@@ -281,7 +281,7 @@ async function onHandOverAgain() {
       />
 
       <!-- Длинное объяснение — за «Подробнее», а не на экране (#797). -->
-      <p class="text-xs text-(--ui-color-base-3)">
+      <p class="text-base text-(--ui-color-base-3)">
         Подключает владелец счёта: приложение отправит ему инструкцию в чат. Один счёт — один
         Bitrix24.
         <HelpLink

@@ -1,3 +1,4 @@
+import { distributionEnabled } from '../../../app/utils/distributionEnabled'
 // GET /api/distribution/ledger — the portal's distribution ledger (payment carriers + their rows)
 // for the «Распределение» UI (#109 §9.3 #4). Auth = the B24 FRAME access token (Authorization:
 // Bearer) + X-B24-Domain, admin-gated. Thin I/O over the pure handler (server/utils/ledgerRequest.ts); the SP read runs
@@ -39,6 +40,7 @@ function liveLedgerDeps(): LedgerRequestDeps {
 // Outer http-route span (телеметрия, DEFAULT OFF): latency + PII-safe outcome + hashed portal id;
 // the inner `ledger-read` span carries the SP read. The ledger payload never touches a span.
 export default defineEventHandler(async (event) => {
+  if (!distributionEnabled(process.env.NUXT_PUBLIC_DISTRIBUTION_ENABLED)) throw createError({ statusCode: 404 })
   const token = bearerToken(getHeader(event, 'authorization'))
   const domain = (getHeader(event, 'x-b24-domain') || '').trim()
   return withFrameRouteSpan(

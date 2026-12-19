@@ -89,7 +89,7 @@ describe('проводка снятия таймера', () => {
     // сервера нельзя. Поведение самого планировщика проверено выше вызовом.
     const { readFileSync } = await import('node:fs')
     const src = readFileSync(new URL('../server/plugins/queue.ts', import.meta.url), 'utf8')
-    const hook = src.slice(src.indexOf('hooks.hook(\'close\''))
+    const hook = src.slice(src.lastIndexOf('hooks.hook(\'close\''))
     expect(hook.slice(0, 600), 'beatTimer не снимается — таймер переживёт closeQueues()')
       .toContain('clearInterval(beatTimer)')
   })

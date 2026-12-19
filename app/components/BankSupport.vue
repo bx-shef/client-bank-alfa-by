@@ -79,12 +79,12 @@ async function send() {
         />
       </label>
       <label class="block">Что произошло?
-        <textarea
+        <B24Textarea
           v-model="message"
           required
-          rows="4"
-          maxlength="2000"
-          class="mt-1 block w-full rounded-md border border-gray-300 p-2"
+          :rows="4"
+          :maxlength="2000"
+          class="mt-1 w-full"
           :disabled="sending"
           aria-describedby="support-warning"
         />

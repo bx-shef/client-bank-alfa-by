@@ -1,3 +1,4 @@
+import { distributionEnabled, settingsForImport } from '../../app/utils/distributionEnabled'
 // BullMQ worker runtime: binds each queue to its pure handler with live deps.
 // Started once on server boot by server/plugins/queue.ts (only when REDIS_URL is
 // set). For horizontal scale-out the same startWorkers() can run in a dedicated
@@ -344,7 +345,9 @@ export function liveHandlerDeps(): HandlerDeps {
       // A TRANSIENT error (non-auth REST) still throws out of `call` → fails the job BEFORE
       // any activity is written (this runs before the loop) → clean retry recovers the writes
       // and announcements. An expired_token is absorbed by the resolver's retry, not thrown.
-      return parsePortalSettings(await readAppSettingVia(call, SETTINGS_KEY))
+      const settings = parsePortalSettings(await readAppSettingVia(call, SETTINGS_KEY))
+      // Только копия для обработки. Сохраняем configFields реестра и исходные настройки портала.
+      return settingsForImport(settings, process.env.NUXT_PUBLIC_DISTRIBUTION_ENABLED)
     },
     // Recognition intent (§4, #109) — LOG-ONLY this slice: record what was recognized in
     // the purpose and where each identifier would route, so coverage is observable on the
@@ -1077,6 +1080,7 @@ export function startTriggerWorker(deps: TriggerFireJobDeps): Worker {
     'portal.hash': portalHash(job.data.memberId)
   }, async () => {
     await requireLicense(job.data.memberId, true)
+    if (!distributionEnabled(process.env.NUXT_PUBLIC_DISTRIBUTION_ENABLED)) return
     return handleTriggerFireJob(job.data, deps)
   }), { connection: connectionOptions() })
 }
@@ -1271,6 +1275,7 @@ export function liveDeletionDeps(): DeletionReconcileDeps {
   return {
     portalInstalled: async memberId => (await getApplicationToken(dbQuery, memberId)).length > 0,
     loadSpConfig: async (memberId) => {
+      // Удаления требуют сверки уже записанной истории и оповещения даже при выключенном распределении.
       const call = await livePortalSdkCall(memberId)
       if (!call) return {}
       const cf = parsePortalSettings(await readAppSettingVia(call, SETTINGS_KEY)).recognition.configFields
