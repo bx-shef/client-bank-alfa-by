@@ -59,7 +59,7 @@ curl -sS $D/ | grep -o '<meta property="og:image"[^>]*>'
 
 Ожидаемое: `Disallow: /api/` и строка `Sitemap:`; по одному `<loc>` на каждый маршрут из
 `PUBLIC_ROUTES` (`app/config/routes.ts`), все с прод-доменом; `404`; `content="noindex, nofollow"`;
-`content="https://bank-import.bx-shef.by/og.png"`.
+`content="https://bank-import.bx-shef.by/og.png?v=2"`.
 
 ⚠ Ожидаемые литералы здесь — производные от кода (`app/utils/seo.ts`, `app/config/routes.ts`), а не
 самостоятельный контракт. Разошлись — верить коду и править этот файл.
@@ -134,3 +134,11 @@ grep -o '<meta name="robots"[^>]*>' .output/public/app/index.html
 - [`DEPLOY.md`](DEPLOY.md) — выкат, build-args (`NUXT_PUBLIC_BUILD_DATE` для `<lastmod>`).
 - [`PAGE_GUIDE.md`](PAGE_GUIDE.md) — добавляя страницу, впишите её в `app/config/routes.ts`:
   публичная попадёт в sitemap, служебная получит `noindex`. Тест упадёт, если забыть.
+
+## Публичные данные для поиска и ИИ
+
+После выкладки проверьте главную без выполнения JavaScript. В начале HTML должны быть абсолютные адреса для Open Graph и Twitter. При смене картинки обновите параметр версии в `ogImageUrl`, чтобы сервисы могли получить новый файл. Сами сервисы могут кэшировать карточку страницы.
+
+В JSON-LD приложения указан годовой тариф для Беларуси. В клиентской сборке предложение скрыто. Вопросы и ответы FAQPage должны совпадать с раскрывающимися строками сайта. Обновляя цену и условия, сверяйте также [Markdown-версию](../public/index.md). Публичные изменения записывайте в [журнал](../public/changelog.txt).
+
+Проверьте ответы для `/llms.txt`, `/index.md`, `/changelog.txt` и `/THIRD_PARTY_NOTICES.txt` с кодом 200 и кодировкой UTF-8. Эти файлы помогают читать публичные данные и сами по себе не гарантируют индексацию или цитирование.

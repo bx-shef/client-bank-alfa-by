@@ -11,7 +11,7 @@ export const LANDING_TITLE = 'Импорт выписки клиент-банк�
  * Длину стережёт тест.
  */
 export const LANDING_META_DESCRIPTION
-  = 'Выписка Альфа-Банка Беларуси и Приорбанка в Bitrix24: контрагент, дела и уведомления — онлайн или файлом.'
+  = 'shef.bankimport переносит выписки Альфа-Банка и Приорбанка в CRM Битрикс24. Импорт онлайн и из файлов 1С, поиск контрагента и уведомления в чате.'
 
 /** Hero лендинга v2 (#801, макет docs/design/v2/bankimport-landing.html). Заголовок разбит на две
  *  части: вторая рисуется перелив-текстом. `LANDING_TITLE` остаётся заголовком для выдачи (SEO). */
@@ -41,9 +41,10 @@ export const LANDING_SECURITY: readonly LandingFeature[] = [
 ]
 
 /** Условия оферты shef.bankimport, пункты 5 и 6. */
+const annualPrice = 400
 export const LANDING_PRICING = {
   trial: { tag: 'Сначала', title: 'Тест', price: '0 BYN', period: '15 дней', text: 'Один тест для организации на одном портале после одобрения заявки.', cta: 'Тест 15 дней' },
-  client: { tag: 'Приложение', title: 'shef.bankimport', price: '400 BYN', period: 'в год', text: 'Импорт выписок, запись операций в CRM и уведомления в чате. Банковские ключи хранятся на вашем сервере.', cta: 'Тестировать' }
+  client: { tag: 'Приложение', title: 'shef.bankimport', amount: annualPrice, price: `${annualPrice} BYN`, period: 'в год', text: 'Импорт выписок, запись операций в CRM и уведомления в чате. Банковские ключи хранятся на вашем сервере.', cta: 'Тестировать' }
 } as const
 
 export const LANDING_QUESTIONS = [

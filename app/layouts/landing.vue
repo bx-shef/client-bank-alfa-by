@@ -93,24 +93,7 @@ useHead({
       <slot />
     </B24Main>
 
-    <B24Separator icon="i-bx24-common-service-bitrix24" />
-
-    <B24Footer>
-      <template #left>
-        <SiteFooter />
-      </template>
-      <template #right>
-        <B24Button
-          to="https://github.com/IgorShevchik"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="GitHub"
-          color="air-tertiary-no-accent"
-          icon="i-bx24-social-github"
-          size="sm"
-        />
-      </template>
-    </B24Footer>
+    <SiteFooter />
 
     <ClientOnly>
       <BusinessCardModal

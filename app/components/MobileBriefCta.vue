@@ -1,9 +1,6 @@
 <script setup lang="ts">
 // Sticky-CTA для мобильных: главный призыв «Оставить заявку» всегда под пальцем.
-// Появляется, когда hero ушёл из вида, и прячется, когда форма на экране
-// (иначе кнопка перекрывала бы саму форму, к которой ведёт).
-// Параметризован, чтобы работать и на лендинге (#brief), и на /partners
-// (#partner-brief) — обе страницы дают hero элементу id="hero".
+// Скрываем кнопку у формы и в подвале, чтобы она не перекрывала ссылки.
 const props = withDefaults(defineProps<{
   briefId?: string
   label?: string
@@ -18,12 +15,12 @@ const show = ref(false)
 const { reachGoal } = useMetrikaGoal()
 
 let pastHero = false
-let briefInView = false
+const visibleSections = new Set<Element>()
 let heroObs: IntersectionObserver | null = null
 let briefObs: IntersectionObserver | null = null
 
 function update() {
-  show.value = pastHero && !briefInView
+  show.value = pastHero && visibleSections.size === 0
 }
 
 onMounted(() => {
@@ -44,11 +41,15 @@ onMounted(() => {
 
   if (brief) {
     briefObs = new IntersectionObserver((entries) => {
-      const e = entries[0]
-      if (e) briefInView = e.isIntersecting
+      for (const entry of entries) {
+        if (entry.isIntersecting) visibleSections.add(entry.target)
+        else visibleSections.delete(entry.target)
+      }
       update()
     })
     briefObs.observe(brief)
+    const footer = document.querySelector('footer.site-footer')
+    if (footer) briefObs.observe(footer)
   }
 })
 

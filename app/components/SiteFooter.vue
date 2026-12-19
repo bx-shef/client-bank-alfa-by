@@ -1,99 +1,80 @@
-<script setup lang="ts">
-import { shortSha, commitUrl } from '~/utils/build'
-
-// Уведомления о сторонних open-source компонентах (Apache-2.0 ECharts NOTICE,
-// OFL-шрифты, BSD zrender и пр.) — обязательная атрибуция. Файл отдаётся САМИМ
-// сайтом (public/ → бандл), чтобы уведомление ехало вместе с артефактом (Apache §4 /
-// OFL требуют, чтобы лицензия сопровождала код и шрифты), а не только ссылкой на GitHub.
-const licensesUrl = '/THIRD_PARTY_NOTICES.txt'
-
-// Реквизиты компании. Ссылки на реквизиты/политику ведут на основной сайт
-// offer.bx-shef.by (у этого лендинга нет своих /legal, /privacy).
-const { public: { commitSha, repoUrl } } = useRuntimeConfig()
-
-const legal = {
-  short: 'ООО «БэИксШефБай»',
-  unp: 'УНП 194058497',
-  email: 'offer@bx-shef.by',
-  city: 'Минск, Беларусь'
-}
-
-interface ToolLink {
-  id: string
-  label: string
-  href: string
-}
-
-// Бесплатные мини-инструменты — крючок/доверие, держим вне зоны конверсии.
-const tools: ToolLink[] = [
-  { id: 'currency', label: 'Конвертер валют', href: 'https://currency-converter.bx-shef.by/' },
-  { id: 'bbcode', label: 'BBCode ↔ Markdown', href: 'https://bx-shef.github.io/app-convert-bbocode-md/' }
-]
-
-const sha = computed(() => shortSha(commitSha as string))
-const shaHref = computed(() => commitUrl(commitSha as string, repoUrl as string))
-</script>
-
 <template>
-  <div class="grid gap-6 py-8 sm:grid-cols-3 text-sm text-(--tai-text-3)">
-    <div class="flex flex-col items-start gap-2">
-      <strong>Разработчик</strong>
-      <!-- `data-testid` — якорь для маски визуальных регресс-тестов (#3): год берётся из системных
-           часов, то есть 1 января все снимки лендинга покраснели бы по календарной причине. -->
-      <span data-testid="footer-year">© {{ new Date().getFullYear() }} {{ legal.short }}</span>
-      <span class="font-mono">{{ legal.unp }}</span>
-      <span>{{ legal.city }}</span>
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="columns">
+        <div>
+          <h3>Разработчик</h3>
+          <p>ООО «БэИксШефБай»</p>
+          <p>УНП 194058497</p>
+          <p>220045, г. Минск, пр-т Дзержинского, 127-488</p>
+        </div>
+        <div>
+          <h3>Контакты</h3>
+          <p><a href="mailto:offer@bx-shef.by">offer@bx-shef.by</a></p>
+          <p><a href="tel:+375297360126">+375&nbsp;29&nbsp;736-01-26</a></p>
+          <p><a href="https://offer.bx-shef.by/">offer.bx-shef.by</a> — все решения разработчика</p>
+          <p>
+            <a href="https://offer.bx-shef.by/legal/">Реквизиты</a> ·
+            <a href="https://license.bx-shef.by/privacy">Политика конфиденциальности</a> ·
+            <a href="https://license.bx-shef.by/cookies">Политика cookie</a> ·
+            <button
+              type="button"
+              data-cookie-settings
+            >
+              Настроить cookie
+            </button>
+          </p>
+        </div>
+        <div>
+          <h3>Сайт</h3>
+          <p>
+            <a href="https://cowork.bx-shef.by/toolsai">shef.toolsai — свой AI в коробке →</a> ·
+            <a href="/changelog.txt">Что нового</a> ·
+            <a href="/index.md">Markdown-версия</a> ·
+            <a href="/llms.txt">llms.txt</a>
+          </p>
+          <p>
+            <a href="https://license.bx-shef.by/eula/shef.bankimport">Лицензионное соглашение</a> ·
+            <a href="https://license.bx-shef.by/offer/shef.bankimport">Публичная оферта</a> ·
+            <a href="/THIRD_PARTY_NOTICES.txt">Лицензии сторонних компонентов</a>
+          </p>
+        </div>
+      </div>
+      <p class="legal">
+        ООО «БэИксШефБай» — партнёр «Битрикс24». Программы разработаны партнёром и не являются продуктами компании «1С-Битрикс».
+        «Битрикс24» и «1С-Битрикс» — товарные знаки их правообладателя.
+        © <span data-testid="footer-year">{{ new Date().getFullYear() }}</span> ООО «БэИксШефБай»
+      </p>
     </div>
-    <div class="flex flex-col items-start gap-2">
-      <strong>Контакты и документы</strong>
-      <a href="https://license.bx-shef.by/eula/shef.bankimport">Лицензионное соглашение</a>
-      <a href="https://license.bx-shef.by/offer/shef.bankimport">Публичная оферта</a>
-      <a
-        :href="`mailto:${legal.email}`"
-        class="hover:text-(--tai-text) hover:underline"
-      >{{ legal.email }}</a>
-      <a
-        href="https://offer.bx-shef.by/legal"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="hover:text-(--tai-text) hover:underline"
-      >Реквизиты</a>
-      <a
-        href="https://offer.bx-shef.by/privacy"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="hover:text-(--tai-text) hover:underline"
-      >Политика конфиденциальности</a>
-      <button
-        type="button"
-        data-cookie-settings
-        class="hover:text-(--tai-text) hover:underline"
-      >
-        Настройки cookie
-      </button>
-      <a
-        :href="licensesUrl"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="hover:text-(--tai-text) hover:underline"
-      >Открытый код</a>
-      <a
-        :href="shaHref"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="font-mono text-(--tai-text-3) hover:text-(--tai-text) hover:underline"
-      >сборка {{ sha || 'dev' }}</a>
-    </div>
-    <div class="flex flex-col items-start gap-2 pt-1">
-      <span class="font-bold">Бесплатные инструменты</span>
-      <a
-        v-for="t in tools"
-        :key="t.id"
-        :href="t.href"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="font-mono hover:text-(--tai-text) hover:underline"
-      >{{ t.label }}</a>
-    </div>
-  </div>
+  </footer>
 </template>
+
+<style scoped>
+.site-footer {
+  background: var(--tai-bg);
+  color: var(--tai-text-3);
+  border-top: 1px solid var(--tai-border);
+  padding: 40px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.wrap { max-width: 1160px; margin: auto; padding: 0 20px; }
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px 32px;
+}
+h3 { margin: 0 0 4px; color: var(--tai-text); font-size: 14px; font-weight: 700; }
+a, button {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--tai-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.legal { border-top: 1px solid var(--tai-border); padding-top: 12px; margin-top: 16px; }
+</style>

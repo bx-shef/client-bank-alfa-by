@@ -78,7 +78,7 @@ describe('canonicalUrl / ogImageUrl', () => {
   it('og:image ВСЕГДА абсолютный — в этом весь смысл', () => {
     // Дефект-первоисточник: относительный `/og.png` в проде ⇒ превью ссылки пустое.
     for (const base of ['', undefined, null, 'мусор', 'https://example.by/']) {
-      expect(ogImageUrl(base as string | undefined)).toBe(`${LANDING_SITE_URL}/og.png`)
+      expect(ogImageUrl(base as string | undefined)).toBe(`${LANDING_SITE_URL}/og.png?v=2`)
     }
   })
 })

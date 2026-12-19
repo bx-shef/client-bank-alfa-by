@@ -304,7 +304,18 @@ export function buildLlmsTxt(siteUrl: string): string {
     ''
   ]
   if (base) {
-    lines.push(`Сайт: ${base}/`, '')
+    lines.push(
+      `Сайт: ${base}/`,
+      'Продукт: shef.bankimport. Разработчик: ООО «БэИксШефБай», Беларусь.',
+      '',
+      '## Публичные материалы',
+      `- [Описание и условия лицензии](${base}/index.md)`,
+      `- [Демо импорта](${base}/#demo)`,
+      `- [Вопросы об импорте](${base}/#faq)`,
+      `- [Изменения](${base}/changelog.txt)`,
+      '- [Оферта](https://license.bx-shef.by/offer/shef.bankimport)',
+      ''
+    )
   }
   lines.push('Инструкции доступны на портале клиента в Базе знаний 2.0 «Импорт выписки в CRM».')
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n'

@@ -72,7 +72,7 @@ export function canonicalUrl(route: string, raw?: string | null): string {
 
 /** Абсолютный URL og-картинки. Всегда абсолютный — в этом весь смысл (урок 1). */
 export function ogImageUrl(raw?: string | null): string {
-  return `${siteBaseUrl(raw)}/og.png`
+  return `${siteBaseUrl(raw)}/og.png?v=2`
 }
 
 // ── robots.txt ───────────────────────────────────────────────────────────────────────────────────
