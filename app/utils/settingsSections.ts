@@ -16,6 +16,7 @@ export const SETTINGS_SECTION_IDS = [
   'exclusions',
   'auto',
   'recognition',
+  'license',
   'cleanup'
 ] as const
 
@@ -40,6 +41,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'exclusions', label: 'Исключения' },
   { id: 'auto', label: 'Авто-проведение' },
   { id: 'recognition', label: 'Карта распознавания' },
+  { id: 'license', label: 'Лицензия' },
   // ⚠ ПОСЛЕДНИМ намеренно, и это не «менее важно». Раздел удаляет записи из CRM НЕОБРАТИМО, а
   // порядок здесь — порядок знакомства: человек, впервые открывший настройки, должен дойти до
   // разрушающего действия последним, а не наткнуться на него по дороге к чату.

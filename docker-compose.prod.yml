@@ -87,6 +87,7 @@ services:
       # Прежний ключ — только на время ротации (docs/OPERATIONS.md). Без проброса ротация
       # невозможна: смена ключа осиротила бы все сохранённые refresh-токены.
       B24_TOKEN_ENC_KEY_OLD: ${B24_TOKEN_ENC_KEY_OLD:-}
+      BANK_LICENSE_REQUIRED: ${BANK_LICENSE_REQUIRED:-false}
       # App OAuth creds — refresh portal access token for server-side REST (optional
       # for a just-installed portal, required for long-lived operation).
       B24_CLIENT_ID: ${B24_CLIENT_ID:-}
@@ -234,6 +235,7 @@ services:
       # Прежний ключ — только на время ротации (docs/OPERATIONS.md). Без проброса ротация
       # невозможна: смена ключа осиротила бы все сохранённые refresh-токены.
       B24_TOKEN_ENC_KEY_OLD: ${B24_TOKEN_ENC_KEY_OLD:-}
+      BANK_LICENSE_REQUIRED: ${BANK_LICENSE_REQUIRED:-false}
       B24_CLIENT_ID: ${B24_CLIENT_ID:-}
       B24_CLIENT_SECRET: ${B24_CLIENT_SECRET:-}
       REDIS_URL: redis://redis:6379

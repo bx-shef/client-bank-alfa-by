@@ -23,6 +23,7 @@ const SECTION_ICONS: Record<SettingsSectionId, string> = {
   exclusions: 'i-bx24-outline-filter',
   auto: 'i-bx24-outline-robot',
   recognition: 'i-bx24-outline-search',
+  license: 'i-bx24-outline-key',
   cleanup: 'i-bx24-outline-trashcan'
 }
 

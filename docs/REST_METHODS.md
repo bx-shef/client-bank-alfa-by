@@ -136,6 +136,7 @@ _Новые REST-методы добавляем сюда до внедрени�
 | `placement.unbind` | только билдер | `app/utils/b24PlacementRegister.ts` | Подготовка снятия обработчика при смене адреса. Установка автоматически его не снимает. |
 | `event.get` | `actions.v2.batch.make` | `app/pages/install.vue` | Диагностика: текущие привязки событий. |
 | `app.info` | `actions.v2.batch.make` | `app/pages/install.vue` | Диагностика: метаданные приложения. |
+| `app.info` и `profile` | REST | `server/utils/licenseFrame.ts` | Сверка приложения и профиля перед управлением лицензией и обращением в поддержку. |
 | `scope` | `actions.v2.batch.make` | `app/pages/install.vue` | Диагностика: выданные права. |
 | `note.collection.add` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Создание базы клиентской версии при наличии права `note`. |
 | `note.document.tree.list` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Сверка корневых статей перед добавлением. |

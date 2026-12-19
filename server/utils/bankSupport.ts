@@ -10,6 +10,7 @@ interface SupportDeps {
   member: (domain: string) => Promise<string | null>
   sameApp: (member: string, domain: string, token: string) => Promise<boolean>
   profile: (domain: string, token: string) => Promise<{ ADMIN?: unknown, ID?: unknown, NAME?: unknown, LAST_NAME?: unknown } | undefined>
+  storedKey?: (member: string) => Promise<string | undefined>
   licensed: (memberId: string) => Promise<boolean>
   acceptHosted?: (entry: HostedRequest) => Promise<{ status: number, ticket?: string }>
   request: typeof fetch
@@ -18,10 +19,10 @@ interface SupportDeps {
 
 export async function bankSupport(deps: SupportDeps, domain: string, token: string, body: Record<string, unknown>) {
   const { env } = deps
-  const key = env.BANK_LICENSE_KEY?.trim()
+  let key = env.BANK_LICENSE_KEY?.trim()
   // Не перенаправляем клиентские данные при ошибке настройки лицензии.
   const hosted = !env.BANK_LICENSE_MODE && !key && !env.BANK_LICENSE_PORTAL && !isLocalMode(env.NUXT_PUBLIC_LOCAL_MODE)
-  if (!hosted && (env.BANK_LICENSE_MODE !== 'client' || !key)) return { status: 404 }
+  if (!hosted && (env.BANK_LICENSE_MODE !== 'client' || (!key && !deps.storedKey))) return { status: 404 }
   if (!token || !domain || (!hosted && bankPortalHost(domain) !== bankPortalHost(env.BANK_LICENSE_PORTAL || ''))) return { status: 401 }
   const summary = typeof body.message === 'string' ? body.message.trim() : ''
   const email = typeof body.email === 'string' ? body.email.trim() : ''
@@ -38,7 +39,7 @@ export async function bankSupport(deps: SupportDeps, domain: string, token: stri
   // Автор и квота определяются только ответом портала на profile.
   const role = profile.ADMIN === true ? 'admin' : 'employee'
   const name = [profile.NAME, profile.LAST_NAME].filter(v => typeof v === 'string').join(' ').trim().slice(0, 200)
-  if (!await deps.licensed(member)) return { status: 402 }
+  if (!hosted && !await deps.licensed(member)) return { status: 402 }
   const identity = bankIdentity(member, domain)
   const idem = createHash('sha256').update(JSON.stringify([identity.product, id, body.id, email, summary])).digest('hex')
   if (hosted) {
@@ -46,6 +47,8 @@ export async function bankSupport(deps: SupportDeps, domain: string, token: stri
     return deps.acceptHosted({ member, role, idem, domain, id, name, email, summary, version: identity.version })
       .catch(() => ({ status: 503 }))
   }
+  key = await deps.storedKey?.(member) || key
+  if (!key) return { status: 402 }
   const payload = JSON.stringify({
     ...identity, key, module: identity.product, versions: { [identity.product]: identity.version },
     sender: { role, id, email, ...(name ? { name } : {}) }, summary, archive, idempotency_key: idem
