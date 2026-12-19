@@ -464,7 +464,9 @@ async function runInstall() {
         await installExtras(portalDomain(), installCall($b24), botId, note, eventHandlerUrl.value)
         if (note) guideStatus.value = 'Проверьте права чтения базы «Импорт выписки в CRM». Предоставьте доступ сотрудникам, которые работают с приложением.'
       } catch {
-        guideStatus.value = 'Проверьте настройку бота и доступность справки. При необходимости повторите установку.'
+        guideStatus.value = note
+          ? 'Проверьте настройки бота и базу «Импорт выписки в CRM». Если база уже создана, перед повторной установкой обратитесь в поддержку, чтобы избежать дубликата.'
+          : 'Проверьте настройку бота и повторите установку.'
         log.warning(guideStatus.value)
       }
     }
