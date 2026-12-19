@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useB24 } from '~/composables/useB24'
 import { useIsAdmin } from '~/composables/useIsAdmin'
-import { collectionKey, guideComplete, guideTopics, guideVerified, installCall } from '~/utils/noteGuide'
+import { collectionKey, guideComplete, guideTopics, guideVerified, installCall, missingCollection } from '~/utils/noteGuide'
 
 defineProps<{ fromImport?: boolean }>()
 const { getOrThrow } = useB24()
@@ -21,7 +21,8 @@ onMounted(async () => {
     const options = response.getData() as Record<string, unknown> | undefined
     if (!response.isSuccess || !options) return
     pending.value = isAdmin.value ? !await guideVerified(installCall(frame), options) : !guideComplete(options)
-  } catch {
+  } catch (error) {
+    if (isAdmin.value && error instanceof Error && error.message === missingCollection) pending.value = true
     // Отказ чтения параметров не доказывает, что установка не завершена.
   }
 })

@@ -2,7 +2,7 @@
 import { useB24 } from '~/composables/useB24'
 import { useIsAdmin } from '~/composables/useIsAdmin'
 import { finishGuide, GUIDE_NAME } from '~/utils/installGuide'
-import { collectionKey, guideVerified, installCall } from '~/utils/noteGuide'
+import { collectionKey, guideVerified, installCall, missingCollection } from '~/utils/noteGuide'
 import { pageTitle } from '~/utils/landing'
 
 definePageMeta({ layout: 'portal' })
@@ -15,7 +15,7 @@ const b24 = useB24()
 const route = useRoute()
 const { check, inPortal, isAdmin } = useIsAdmin()
 const state = ref<'checking' | 'denied' | 'ready' | 'working' | 'done' | 'error'>('checking')
-const noBinding = ref(false)
+const noBinding = ref(true)
 const errorText = ref('')
 const fromImport = computed(() => route.query.from === 'import')
 
@@ -23,6 +23,11 @@ function fail(error: unknown) {
   const code = error instanceof Error ? error.message : ''
   if (code === 'admin') {
     state.value = 'denied'
+    return
+  }
+  if (code === missingCollection) {
+    errorText.value = 'Битрикс24 не нашёл привязанную базу. Проверьте её наличие и права доступа с поддержкой. Приложение не создаст вторую базу.'
+    state.value = 'error'
     return
   }
   errorText.value = code === 'note-scope'
@@ -103,7 +108,7 @@ async function finish() {
             </h2>
             <p>В базе «{{ GUIDE_NAME }}» появятся четыре инструкции по загрузке выписок, подключению банков, поиску платежей и решению проблем.</p>
             <p>Сохраним ваши правки в статьях. Подключения банков, настройки CRM и лицензия останутся без изменений.</p>
-            <p v-if="noBinding && state === 'ready'">
+            <p v-if="noBinding && state !== 'working'">
               Перед запуском проверьте список баз на портале. Если «{{ GUIDE_NAME }}» уже есть, обратитесь в поддержку для привязки существующей базы.
             </p>
             <p>Запускайте настройку с одного устройства. Дождитесь завершения, прежде чем закрыть окно.</p>
