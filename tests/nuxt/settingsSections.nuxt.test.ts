@@ -64,6 +64,7 @@ const ANCHOR: Record<SettingsSectionId, string> = {
   exclusions: '[data-testid="exclude-counterparty"]',
   auto: '[data-testid="auto-distribute"]',
   recognition: '[data-testid="recognition-map"]',
+  license: '[data-testid="license-settings"]',
   cleanup: '[data-testid="erase-activities"]'
 }
 
@@ -73,7 +74,7 @@ describe('разделы настроек — проводка (#530)', () => {
     // уменьшаются вместе. А исчезнувший раздел — это недостижимая настройка, то есть ровно та
     // болезнь, ради которой #530 и делался. Список закрыт так же, как каналы лога и цели Makefile.
     expect([...SETTINGS_SECTIONS.map(s => s.id)].sort())
-      .toEqual(['auto', 'bank', 'chats', 'cleanup', 'distribution', 'exclusions', 'recognition'])
+      .toEqual(['auto', 'bank', 'chats', 'cleanup', 'distribution', 'exclusions', 'license', 'recognition'])
   })
 
   it.each(SETTINGS_SECTIONS.map(s => [s.label, s.id] as const))(

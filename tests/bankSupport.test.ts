@@ -115,3 +115,12 @@ describe('поддержка в обычной сборке', () => {
     expect(await bankSupport(deps, domain, 'token', body)).toEqual({ status: 503 })
   })
 })
+
+it('клиентская поддержка использует активированный ключ даже без ключа в окружении', async () => {
+  const deps = setup()
+  deps.env.BANK_LICENSE_KEY = ''
+  deps.request.mockResolvedValueOnce(Response.json({ ok: true, ticket: 'S-261219-0001' }))
+  const res = await bankSupport({ ...deps, storedKey: async () => 'stored-test' }, domain, 'token', body)
+  expect(res.status).toBe(200)
+  expect(JSON.parse(String(deps.request.mock.calls[0]![1]?.body)).key).toBe('stored-test')
+})

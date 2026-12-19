@@ -171,6 +171,10 @@ async function cancel(): Promise<void> {
                монтировании сверяет счета, а сверка ходит В БАНК. Без кэша каждое переключение
                вкладки туда-обратно било бы по лимитам банка запросом, которого никто не просил.
                Кэшировать `KeepAlive` умеет только КОМПОНЕНТЫ — отсюда и вынос разделов в файлы. -->
+          <SettingsLicense
+            v-if="section === 'license'"
+            data-testid="license-settings"
+          />
           <KeepAlive>
             <SettingsSectionBank v-if="section === 'bank'" />
             <SettingsSectionChats v-else-if="section === 'chats'" />
@@ -232,7 +236,7 @@ async function cancel(): Promise<void> {
            ⚠ Распорка `h-24` выше по-прежнему нужна: без неё панель накрывает последние ~41 px
            содержимого раздела. -->
       <div
-        v-if="enabled"
+        v-if="enabled && section !== 'license'"
         class="sticky inset-x-0 bottom-0 z-10 base-mode bg-default flex items-center justify-center gap-2.5 border-t border-t-(--ui-color-divider-less) shadow-top-md py-3.25 px-3.25"
       >
         <B24Button

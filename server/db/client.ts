@@ -37,6 +37,9 @@ CREATE TABLE IF NOT EXISTS portal_tokens (
 );
 
 ALTER TABLE portal_tokens ADD COLUMN IF NOT EXISTS bank_license JSONB;
+-- Только установки, существовавшие до выпуска формы, могут работать без ключа.
+ALTER TABLE portal_tokens ADD COLUMN IF NOT EXISTS bank_legacy_import BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE portal_tokens ALTER COLUMN bank_legacy_import SET DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS bank_support_inbox (
   ticket TEXT PRIMARY KEY,
