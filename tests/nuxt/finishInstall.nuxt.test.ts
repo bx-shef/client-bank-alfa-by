@@ -20,6 +20,8 @@ const call = vi.fn(async ({ method, params }) => {
       break
     case 'note.collection.add': result = { item: { id: 12 } }
       break
+    case 'note.document.tree.list': result = { items: call.mock.calls.flatMap(([c], index) => c.method === 'note.document.add' ? [{ id: index + 1 }] : []) }
+      break
     case 'note.document.add': result = { item: { id: call.mock.calls.length } }
       break
     default: throw new Error(method)

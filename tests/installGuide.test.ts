@@ -227,3 +227,33 @@ it('после потери ответа при создании базы не �
   await expect(finishGuide('portal', interrupted)).rejects.toThrow('check-collection')
   expect(call.mock.calls.filter(([method]) => method === 'note.collection.add')).toHaveLength(1)
 })
+
+it('после явного запрета создания можно повторить, сверяет фактическое наличие статей', async () => {
+  const { call, options, pages } = portal()
+  let deny = true
+  const admin: InstallCall = async (method, params) => {
+    if (method === 'profile') return { ADMIN: true }
+    if (method === 'scope') return ['note'] as unknown as Record<string, unknown>
+    if (method === 'note.collection.add' && deny) throw new Error('creation-denied')
+    return call(method, params)
+  }
+  await expect(finishGuide('portal', admin)).rejects.toThrow('creation-denied')
+  expect(options.cb_note_collection).toBe('retry')
+  deny = false
+  await finishGuide('portal', admin)
+  expect(pages).toHaveLength(4)
+  pages.pop()
+  await finishGuide('portal', admin)
+  expect(pages).toHaveLength(4)
+  expect(call.mock.calls.filter(([method]) => method === 'note.collection.add')).toHaveLength(1)
+})
+
+it('распознаёт только явный отказ REST v3 в создании базы', async () => {
+  const make = vi.fn(() => ({
+    isSuccess: false,
+    getData: () => null,
+    getErrors: () => [{ code: 'BITRIX_REST_V3_EXCEPTION_ACCESSDENIEDEXCEPTION' }]
+  }))
+  const call = installCall({ actions: { v3: { call: { make } } }, getHttpClient: () => undefined } as never)
+  await expect(call('note.collection.add', {})).rejects.toThrow('creation-denied')
+})

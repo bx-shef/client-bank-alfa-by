@@ -1,4 +1,4 @@
-import { collectionKey, guideBinding, guideComplete, guideTopics, missingCollection, type InstallCall } from './noteGuide'
+import { collectionKey, guideBinding, guideVerified, guideTopics, missingCollection, type InstallCall } from './noteGuide'
 import { FAQ, FAQ_INTRO } from './faq'
 import { buildBotProfileUpdateCall } from './b24BotRegister'
 import { B24_CHAT_BOT } from '../config/b24'
@@ -69,7 +69,7 @@ export async function publishGuide(call: InstallCall, repair = false) {
   const options = await call('app.option.get', {})
   let collectionId = Number(options[collectionKey])
   let tree: Data = { items: [] }
-  let create = !(collectionKey in options)
+  let create = !(collectionKey in options) || options[collectionKey] === 'retry'
   if (!create) {
     if (!Number.isSafeInteger(collectionId) || collectionId <= 0) throw new Error(collectionKey)
     try {
@@ -83,7 +83,12 @@ export async function publishGuide(call: InstallCall, repair = false) {
   if (create) {
     // Если ответ потеряется, новая попытка должна остановиться до сверки с администратором.
     if (repair) await call('app.option.set', { options: { [collectionKey]: 'creating' } })
-    const created = await call('note.collection.add', { fields: { name: GUIDE_NAME } })
+    const created = await call('note.collection.add', { fields: { name: GUIDE_NAME } }).catch(async (error) => {
+      if (repair && error instanceof Error && error.message === 'creation-denied') {
+        await call('app.option.set', { options: { [collectionKey]: 'retry' } })
+      }
+      throw error
+    })
     collectionId = Number((created.item as Data)?.id)
     if (!Number.isSafeInteger(collectionId) || collectionId <= 0) throw new Error('note.collection.add')
     await call('app.option.set', { options: { [collectionKey]: String(collectionId) } })
@@ -175,12 +180,12 @@ export async function finishGuide(domain: string, call: InstallCall) {
     const profile = await call('profile', {})
     if (profile.ADMIN !== true) throw new Error('admin')
     const options = await call('app.option.get', {})
-    if (guideComplete(options)) return
+    if (await guideVerified(call, options)) return
     if (options[collectionKey] === 'creating') throw new Error('check-collection')
     const scopes = await call('scope', {})
     if (!Array.isArray(scopes) || !scopes.includes('note')) throw new Error('note-scope')
     await publishGuide(call, true)
-    if (!guideComplete(await call('app.option.get', {}))) throw new Error('incomplete')
+    if (!await guideVerified(call, await call('app.option.get', {}))) throw new Error('incomplete')
   }
   const locks = globalThis.navigator?.locks
   return locks ? locks.request('bank-install-' + domain, run) : run()
