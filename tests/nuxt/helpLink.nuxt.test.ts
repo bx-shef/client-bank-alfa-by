@@ -53,3 +53,16 @@ it('при отсутствии доступа объясняет, к кому �
   expect(w.find('a').exists()).toBe(false)
   expect(openPath).not.toHaveBeenCalled()
 })
+
+it('при молчании портала возвращает кнопку и ссылку на ту же статью', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    openPath.mockReturnValue(new Promise(() => {}))
+    const w = await click('exclusions')
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(w.get('button').attributes('disabled')).toBeUndefined()
+    expect(w.get('a').attributes('href')).toBe('https://portal.example/note/document/123/')
+  } finally {
+    vi.useRealTimers()
+  }
+})

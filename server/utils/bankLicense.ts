@@ -41,7 +41,7 @@ export function bankIdentity(memberId: string, portal: string) {
 
 /** Клиентский стек обслуживает один портал. Маркет использует собственную подписку.
  * Домен берём только из установленного портала, сверяем с настройкой владельца до активации. */
-export async function bankLicenseAllows(query: QueryFn, memberId: string, env = process.env, request = fetch, verifier = publicKey): Promise<boolean> {
+export async function bankLicenseAllows(query: QueryFn, memberId: string, env = process.env, request = fetch, verifier = publicKey, onUnavailable?: () => void): Promise<boolean> {
   const version = env.BANK_LICENSE_EULA_VERSION?.trim()
   const key = env.BANK_LICENSE_KEY?.trim()
   const by = env.BANK_LICENSE_ACCEPTED_BY?.trim()
@@ -51,11 +51,14 @@ export async function bankLicenseAllows(query: QueryFn, memberId: string, env = 
   const tag = sha(JSON.stringify([key, fp, version, by]))
   const [row] = await query('SELECT domain, bank_license FROM portal_tokens WHERE member_id = $1', [memberId])
   if (!row || bankPortalHost(String(row.domain)) !== domain) return false
-  const saved = row.bank_license as { tag: string, cert: string, next: number, pending?: boolean } | null
+  const saved = row.bank_license as { tag: string, cert: string, next: number, pending?: boolean, unavailable?: boolean } | null
   const cache = saved?.tag === tag ? saved : null
   const now = () => Math.floor(Date.now() / 1000)
   const valid = (cert: string) => validBankCertificate(cert, fp, domain, now(), verifier)
-  if (cache && cache.next > now() && (!cache.cert || valid(cache.cert))) return !!cache.cert
+  if (cache && cache.next > now() && (!cache.cert || valid(cache.cert))) {
+    if (!cache.cert && cache.unavailable) onUnavailable?.()
+    return !!cache.cert
+  }
 
   const action = cache?.cert ? 'renew' : 'activate'
   const payload = { ...identity, key, fp_ver: 2,
@@ -79,10 +82,11 @@ export async function bankLicenseAllows(query: QueryFn, memberId: string, env = 
   }
   // Сбой сети не обрывает действующий сертификат. Явный отказ сбрасывает кэш.
   if (retry && cache && valid(cache.cert)) cert = cache.cert
-  const state = { tag, cert, pending, next: now() + (!cert ? 60 : retry ? 3600 : 86400) }
+  const state = { tag, cert, pending, unavailable: retry && !cert, next: now() + (!cert ? 60 : retry ? 3600 : 86400) }
   const updated = await query(
     'UPDATE portal_tokens SET bank_license = $1 WHERE member_id = $2 AND domain = $3 AND bank_license IS NOT DISTINCT FROM $4::jsonb RETURNING member_id',
     [state, memberId, row.domain, saved ?? null]
   )
+  if (updated.length && state.unavailable) onUnavailable?.()
   return updated.length > 0 && !!cert && valid(cert)
 }

@@ -8,7 +8,7 @@ import { dbQuery } from '../db/client'
 export default defineEventHandler(async (event) => {
   const token = bearerToken(getHeader(event, 'authorization'))
   const domain = (getHeader(event, 'x-b24-domain') || '').trim().toLowerCase()
-  if (Number(getHeader(event, 'content-length')) > 16384) {
+  if (Number(getHeader(event, 'content-length')) > 16384 || ((await readRawBody(event, false))?.length ?? 0) > 16384) {
     setResponseStatus(event, 413)
     return {}
   }

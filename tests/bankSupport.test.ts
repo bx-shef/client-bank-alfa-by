@@ -64,3 +64,15 @@ describe('bankSupport', () => {
     expect(deps.request).toHaveBeenCalledTimes(1)
   })
 })
+
+it('повтор той же заявки в новом запросе сохраняет ключ, новая заявка получает другой', async () => {
+  const deps = setup()
+  deps.request.mockImplementation(async () => Response.json({ ok: true, ticket: 'S-261218-0001' }))
+  for (const id of [body.id, body.id, '20000000-0000-4000-a000-000000000000']) {
+    await bankSupport(deps, domain, 'token', { ...body, id })
+  }
+  const keys = deps.request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).idempotency_key)
+  expect(keys).toHaveLength(3)
+  expect(keys[0]).toBe(keys[1])
+  expect(keys[2]).not.toBe(keys[0])
+})

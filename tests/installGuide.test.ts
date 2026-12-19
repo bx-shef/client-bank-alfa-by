@@ -130,3 +130,30 @@ it('каждая подсказка ведёт именно к статье со
   pages[0]!.id = '../settings'
   await expect(guidePath(call, '')).rejects.toThrow()
 })
+
+it.each([
+  ['BITRIX_REST_V3_EXCEPTION_ENTITYNOTFOUNDEXCEPTION', true],
+  ['BITRIX_REST_V3_EXCEPTION_ACCESSDENIEDEXCEPTION', false]
+] as const)('обрабатывает ответ SDK о коллекции %s', async (code, deleted) => {
+  const { call, options, pages } = portal()
+  options.cb_note_collection = '8'
+  const make = async ({ method, params }: { method: string, params: Record<string, unknown> }) => {
+    if (method === 'note.document.tree.list') {
+      return { isSuccess: false, getData: () => null, getErrors: () => [{ code }] }
+    }
+    const result = await call(method, params)
+    return { isSuccess: true, getData: () => ({ result }) }
+  }
+  const api = { call: { make } }
+  const setRestrictionManagerParams = vi.fn(async () => {})
+  const getHttpClient = () => ({ getRestrictionManagerParams: () => ({ maxRetries: 3 }), setRestrictionManagerParams })
+  const publish = publishGuide(installCall({ getHttpClient, actions: { v2: api, v3: api } } as never))
+  if (deleted) await publish
+  else await expect(publish).rejects.toThrow('note.document.tree.list')
+  expect(options.cb_note_collection).toBe(deleted ? '27' : '8')
+  expect(pages).toHaveLength(deleted ? 4 : 0)
+  if (deleted) {
+    expect(setRestrictionManagerParams).toHaveBeenNthCalledWith(1, { maxRetries: 1 })
+    expect(setRestrictionManagerParams).toHaveBeenLastCalledWith({ maxRetries: 3 })
+  }
+})

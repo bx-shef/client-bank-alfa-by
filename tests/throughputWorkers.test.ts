@@ -8,7 +8,8 @@ import type { HandlerDeps } from '../server/queue/handlers'
 process.env.REDIS_URL = 'redis://localhost:6379'
 
 type Processor = (job: { data: { memberId: string, providerId: string } }) => Promise<unknown>
-vi.mock('../server/utils/checkBankLicense', () => ({ checkBankLicense: async () => false }))
+const check = vi.hoisted(() => vi.fn(async (_id: string, _env: unknown, _notify: () => void) => false))
+vi.mock('../server/utils/checkBankLicense', () => ({ checkBankLicense: check }))
 const workerCalls: Array<{ name: string, run: Processor, opts: Record<string, unknown> }> = []
 vi.mock('bullmq', () => ({
   UnrecoverableError: class extends Error {},
@@ -88,5 +89,23 @@ it('без лицензии не обращается к Альфе, Приор�
   for (const name of [Q_FETCH, Q_FETCH_PRIOR, Q_CRM]) {
     const processor = workerCalls.find(c => c.name === name)!.run
     await expect(processor({ data: { memberId: 'test', providerId: name === Q_FETCH_PRIOR ? 'prior-by' : 'alfa-by' } })).rejects.toThrow('license_required')
+  }
+})
+
+it('дозаписи повторяют только временный сбой лицензирования и не выполняют работу без допуска', async () => {
+  const { startRegistryWorker, startBindingsWorker, startTriggerWorker } = await import('../server/queue/worker')
+  const { UnrecoverableError } = await import('bullmq')
+  for (const start of [startRegistryWorker, startBindingsWorker, startTriggerWorker]) {
+    start({} as never)
+    const { run } = workerCalls.at(-1)!
+    const job = { data: { memberId: 'test', providerId: 'test' } }
+    check.mockImplementationOnce(async (_id, _env, notify) => {
+      notify()
+      return false
+    })
+    const error = await run(job).catch((e: unknown) => e)
+    expect(error).toMatchObject({ message: 'license_unavailable' })
+    expect(error).not.toBeInstanceOf(UnrecoverableError)
+    await expect(run(job)).rejects.toBeInstanceOf(UnrecoverableError)
   }
 })

@@ -816,8 +816,14 @@ export function crmLockTuning(): { lockDuration: number, stalledInterval: number
   }
 }
 
-async function requireLicense(memberId: string) {
-  if (!await checkBankLicense(memberId)) throw new UnrecoverableError('license_required')
+async function requireLicense(memberId: string, retryOutage = false) {
+  let unavailable = false
+  const allowed = await checkBankLicense(memberId, process.env, () => {
+    unavailable = true
+  })
+  if (allowed) return
+  if (retryOutage && unavailable) throw new Error('license_unavailable')
+  throw new UnrecoverableError('license_required')
 }
 
 /** The throughput workers (fetch/parse/crm-sync) — safe to run on N scaled replicas
@@ -1038,7 +1044,7 @@ export function startRegistryWorker(deps: RegistryWriteJobDeps): Worker {
     'job.queue': 'registry-write',
     'portal.hash': portalHash(job.data.memberId)
   }, async () => {
-    await requireLicense(job.data.memberId)
+    await requireLicense(job.data.memberId, true)
     return handleRegistryWriteJob(job.data, deps)
   }), { connection: connectionOptions() })
 }
@@ -1050,7 +1056,7 @@ export function startBindingsWorker(deps: ActivityBindJobDeps): Worker {
     'job.queue': 'activity-bind',
     'portal.hash': portalHash(job.data.memberId)
   }, async () => {
-    await requireLicense(job.data.memberId)
+    await requireLicense(job.data.memberId, true)
     return handleActivityBindJob(job.data, deps)
   }), { connection: connectionOptions() })
 }
@@ -1070,7 +1076,7 @@ export function startTriggerWorker(deps: TriggerFireJobDeps): Worker {
     'job.queue': 'trigger-fire',
     'portal.hash': portalHash(job.data.memberId)
   }, async () => {
-    await requireLicense(job.data.memberId)
+    await requireLicense(job.data.memberId, true)
     return handleTriggerFireJob(job.data, deps)
   }), { connection: connectionOptions() })
 }

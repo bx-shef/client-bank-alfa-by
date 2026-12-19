@@ -69,3 +69,30 @@ describe('Лицензия импорта', () => {
     expect(state.cert).toBe('')
   })
 })
+
+it('не разрешает импорт при изменении записи портала за время активации', async () => {
+  const query: QueryFn = async sql => sql.startsWith('UPDATE') ? [] : [{ domain, bank_license: null }]
+  const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ok: true, certificate: certificate() }))
+  expect(await bankLicenseAllows(query, 'member', env, request, publicKey)).toBe(false)
+  expect(request).toHaveBeenCalledOnce()
+})
+
+it('отличает временный сбой и его кэш от окончательного отказа лицензии', async () => {
+  let state: { next: number } | undefined
+  const query: QueryFn = async (sql, params) => {
+    if (sql.startsWith('UPDATE')) state = params![0] as typeof state
+    return [{ domain, bank_license: state }]
+  }
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+  const unavailable = vi.fn()
+  const check = () => bankLicenseAllows(query, 'member', env, request, publicKey, unavailable)
+  expect(await check()).toBe(false)
+  expect(await check()).toBe(false)
+  expect(unavailable).toHaveBeenCalledTimes(2)
+  expect(request).toHaveBeenCalledOnce()
+  state!.next = 0
+  expect(await check()).toBe(false)
+  expect(await check()).toBe(false)
+  expect(unavailable).toHaveBeenCalledTimes(2)
+})

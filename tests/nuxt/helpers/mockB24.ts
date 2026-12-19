@@ -72,6 +72,10 @@ export function makeMockB24(opts: MockB24Options = {}): ReturnType<typeof useB24
       isAdmin: opts.isAdmin ?? true
     },
     parent: { setTitle: opts.setTitle ?? vi.fn(async () => {}), fitWindow: vi.fn(async () => {}) },
+    getHttpClient: () => ({
+      getRestrictionManagerParams: () => ({ maxRetries: 3 }),
+      setRestrictionManagerParams: async () => {}
+    }),
     actions: { v3: { call: { make: opts.callMake } }, v2: {
       batch: { make: opts.batchMake ?? vi.fn(async () => ({ getData: () => ({}) })) },
       call: { make: opts.callMake ?? vi.fn(async () => ({ isSuccess: true, getData: () => ({ result: true }), getErrorMessages: () => [] as string[] })) }

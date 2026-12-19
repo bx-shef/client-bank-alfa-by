@@ -462,13 +462,13 @@ async function runInstall() {
       caption.value = note ? 'Добавляем инструкции в Базу знаний…' : 'Настраиваем уведомления…'
       try {
         await installExtras(portalDomain(), installCall($b24), botId, note, eventHandlerUrl.value)
-        if (note) guideStatus.value = 'Готово'
+        if (note) guideStatus.value = 'Проверьте права чтения базы «Импорт выписки в CRM». Предоставьте доступ сотрудникам, которые работают с приложением.'
       } catch {
         guideStatus.value = 'Проверьте настройку бота и доступность справки. При необходимости повторите установку.'
         log.warning(guideStatus.value)
       }
     }
-    if (!guideStatus.value && localMode && !note) guideStatus.value = 'Нет права «База знаний». Справка доступна в приложении.'
+    if (!guideStatus.value && localMode && !note) guideStatus.value = 'Для справки предоставьте приложению право «База знаний» и повторите установку.'
 
     // Обработчик ССЫЛКИ на экраны приложения (#19). Стоит последним из best-effort шагов: он
     // ничего не доставляет и ничего не открывает сам — лишь позволяет открыть приложение ссылкой
@@ -628,7 +628,7 @@ onMounted(runInstall)
         </div>
 
         <B24Alert
-          v-if="guideStatus && guideStatus !== 'Готово'"
+          v-if="guideStatus"
           color="air-primary-warning"
           :title="guideStatus"
           class="w-full"

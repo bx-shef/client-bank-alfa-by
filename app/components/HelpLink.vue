@@ -30,7 +30,13 @@ async function open(): Promise<void> {
     clearTimeout(timer)
     const url = frame.slider.getUrl(path)
     link.value = url.href
-    const result = await frame.slider.openPath(url, 950)
+    // SDK может ждать закрытия слайдера бессрочно. Дадим открыть ту же статью напрямую.
+    const result = await Promise.race([
+      frame.slider.openPath(url, 950),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('slider timeout')), 10000)
+      })
+    ])
     failed.value = !result.isOpenAtNewWindow && !result.isClose
   } catch {
     failed.value = true

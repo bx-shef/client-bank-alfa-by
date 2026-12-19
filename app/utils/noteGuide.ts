@@ -1,4 +1,4 @@
-import type { B24Frame } from '@bxshefby/b24jssdk'
+import { ApiVersion, type B24Frame } from '@bxshefby/b24jssdk'
 
 export const collectionKey = 'cb_note_collection'
 export const guideTopics = {
@@ -16,14 +16,24 @@ export const missingCollection = 'BITRIX_REST_V3_EXCEPTION_ENTITYNOTFOUNDEXCEPTI
 export function installCall(frame: B24Frame): InstallCall {
   return async (method, params) => {
     const api = method.startsWith('note.') ? frame.actions.v3 : frame.actions.v2
-    const response = await api.call.make<Data>({ method, params })
+    // Повтор POST после потери ответа создаст вторую базу или статью.
+    // Только на время добавления в установочном фрейме ограничиваем v3 одной попыткой.
+    const http = method === 'note.collection.add' || method === 'note.document.add'
+      ? frame.getHttpClient(ApiVersion.v3)
+      : undefined
+    const previous = http?.getRestrictionManagerParams().maxRetries
+    if (http) await http.setRestrictionManagerParams({ maxRetries: 1 })
+    const send = async () => api.call.make<Data>({ method, params })
+    const response = await send().finally(async () => {
+      if (http && previous !== undefined) await http.setRestrictionManagerParams({ maxRetries: previous })
+    })
     const result = response.getData()?.result
     if (!response.isSuccess || !result) {
       const errors = Array.from(response.getErrors?.() ?? [])
       if (errors.length === 1 && (errors[0] as { code?: unknown })?.code === missingCollection) throw new Error(missingCollection)
       throw new Error(method)
     }
-    return result
+    return typeof result === 'object' ? result : {}
   }
 }
 
