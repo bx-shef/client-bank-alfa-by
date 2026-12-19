@@ -1,4 +1,4 @@
-import { collectionKey, guideTopics, missingCollection, type InstallCall } from './noteGuide'
+import { collectionKey, guideBinding, guideTopics, missingCollection, type InstallCall } from './noteGuide'
 import { FAQ, FAQ_INTRO } from './faq'
 import { buildBotProfileUpdateCall } from './b24BotRegister'
 import { B24_CHAT_BOT } from '../config/b24'
@@ -39,6 +39,11 @@ export const articles = [
   }
 ]
 
+async function revision(markdown: string) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(markdown))
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('')
+}
+
 /** Привязка к коллекции своей установки. Не ищем по общему названию и не переписываем клиентские статьи. */
 export async function publishGuide(call: InstallCall) {
   const options = await call('app.option.get', {})
@@ -62,9 +67,30 @@ export async function publishGuide(call: InstallCall) {
     await call('app.option.set', { options: { [collectionKey]: String(collectionId) } })
   }
   if (!Array.isArray(tree.items) || tree.truncated || tree.items.some(item => typeof item?.title !== 'string')) throw new Error('note.document.tree.list')
-  const titles = new Set(tree.items.map(item => item.title))
   for (const article of articles) {
-    if (!titles.has(article.title)) await call('note.document.add', { fields: { collectionId, ...article } })
+    const binding = guideBinding(options, collectionId, article.title)
+    const bound = binding.id && tree.items.find(item => item.id === binding.id)
+    const matches = tree.items.filter(item => item.title === article.title)
+    if (!bound && matches.length > 1) throw new Error('ambiguous document')
+    let id = (bound || matches[0])?.id
+    const digest = await revision(article.markdown)
+    if (!bound && !matches.length) {
+      const added = await call('note.document.add', { fields: { collectionId, ...article } })
+      id = (added.item as Data)?.id
+    } else if (bound && binding.digest === digest) {
+      continue
+    } else {
+      if (!Number.isSafeInteger(id) || id <= 0) throw new Error('document')
+      const { item } = await call('note.document.content.get', { id }) as { item: Data }
+      // При миграции и после ручной правки только привязываем статью.
+      // Точная замена защищает от параллельного редактирования между чтением и записью.
+      if (bound && item?.id === id && item.lossless === true && typeof item.markdown === 'string'
+        && await revision(item.markdown) === binding.digest) {
+        await call('note.document.content.edit', { id, edits: [{ old: item.markdown, new: article.markdown }] })
+      }
+    }
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error('document')
+    await call('app.option.set', { options: { [binding.key]: [collectionId, id, digest].join(':') } })
   }
 }
 

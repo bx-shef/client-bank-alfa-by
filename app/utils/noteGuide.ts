@@ -37,6 +37,18 @@ export function installCall(frame: B24Frame): InstallCall {
   }
 }
 
+export function guideBinding(options: Data, collectionId: number, title: string) {
+  const topic = Object.entries(guideTopics).find(([, entry]) => entry.title === title)
+  if (!topic) throw new Error('topic')
+  const key = 'cb_note_' + topic[0]
+  const raw = options[key]
+  if (raw === undefined) return { key }
+  const [collection, id, digest] = String(raw).split(':')
+  if (collection !== String(collectionId)) return { key }
+  if (!Number.isSafeInteger(Number(id)) || Number(id) <= 0 || !digest) throw new Error(key)
+  return { key, id: Number(id), digest }
+}
+
 // Читаем только коллекцию этой установки с правами текущего сотрудника.
 export async function guidePath(call: InstallCall, anchor: string): Promise<string> {
   const topic = anchor
@@ -48,7 +60,8 @@ export async function guidePath(call: InstallCall, anchor: string): Promise<stri
   if (!Number.isSafeInteger(collectionId) || collectionId <= 0) throw new Error(collectionKey)
   const tree = await call('note.document.tree.list', { collectionId })
   if (!Array.isArray(tree.items) || tree.truncated) throw new Error('tree')
-  const matches = tree.items.filter(item => item?.title === topic.title)
+  const binding = guideBinding(options, collectionId, topic.title)
+  const matches = tree.items.filter(item => binding.id ? item?.id === binding.id : item?.title === topic.title)
   const id = matches[0]?.id
   if (matches.length !== 1 || !Number.isSafeInteger(id) || id <= 0) throw new Error('document')
   return `/note/document/${id}/`

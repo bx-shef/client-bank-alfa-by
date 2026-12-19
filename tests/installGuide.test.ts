@@ -13,8 +13,16 @@ function portal() {
         return {}
       case 'note.collection.add': return { item: { id: 27 } }
       case 'note.document.tree.list': return { items: pages, truncated: false }
-      case 'note.document.add': pages.push(params.fields as Record<string, unknown>)
+      case 'note.document.add': pages.push({ ...params.fields as Record<string, unknown>, id: pages.length + 1 })
         return { item: { id: pages.length } }
+      case 'note.document.content.get': return { item: { ...pages[Number(params.id) - 1], lossless: true } }
+      case 'note.document.content.edit': {
+        const page = pages[Number(params.id) - 1]!
+        const [edit] = params.edits as [{ old: string, new: string }]
+        if (page.markdown !== edit.old) throw new Error('changed')
+        page.markdown = edit.new
+        return {}
+      }
       case 'imbot.v2.Bot.update': return {}
       default: throw new Error(method)
     }
@@ -125,7 +133,7 @@ it('каждая подсказка ведёт именно к статье со
   }
   await expect(guidePath(call, '../settings')).rejects.toThrow()
   pages.push({ ...pages[0], id: 99 })
-  await expect(guidePath(call, '')).rejects.toThrow()
+  expect(await guidePath(call, '')).toBe('/note/document/1/')
   pages.pop()
   pages[0]!.id = '../settings'
   await expect(guidePath(call, '')).rejects.toThrow()
@@ -155,5 +163,26 @@ it.each([
   if (deleted) {
     expect(setRestrictionManagerParams).toHaveBeenNthCalledWith(1, { maxRetries: 1 })
     expect(setRestrictionManagerParams).toHaveBeenLastCalledWith({ maxRetries: 3 })
+  }
+})
+
+it('сохраняет переименование и правки, доставляет новую редакцию по ID', async () => {
+  const { call, pages } = portal()
+  await publishGuide(call)
+  const article = articles[0]!
+  const original = article.markdown
+  pages[0]!.title = 'Наша инструкция'
+  try {
+    article.markdown += ' Новое'
+    await publishGuide(call)
+    expect(pages[0]?.markdown).toBe(article.markdown)
+    expect(await guidePath(call, '')).toBe('/note/document/1/')
+    pages[0]!.markdown = 'Редакция клиента'
+    article.markdown += ' Ещё'
+    await publishGuide(call)
+    expect(pages[0]?.markdown).toBe('Редакция клиента')
+    expect(pages).toHaveLength(4)
+  } finally {
+    article.markdown = original
   }
 })
