@@ -42,6 +42,9 @@ ALTER TABLE portal_tokens ADD COLUMN IF NOT EXISTS bank_legacy_import BOOLEAN NO
 ALTER TABLE portal_tokens ALTER COLUMN bank_legacy_import SET DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS bank_deletion_audit (
+  audit_id BIGSERIAL PRIMARY KEY,
+  claimed_at TIMESTAMPTZ,
+  notified_at TIMESTAMPTZ,
   portal_hash TEXT NOT NULL,
   provider TEXT NOT NULL,
   connection_id BIGINT NOT NULL,

@@ -43,10 +43,10 @@ export function guideBinding(options: Data, collectionId: number, title: string)
   const key = 'cb_note_' + topic[0]
   const raw = options[key]
   if (raw === undefined) return { key }
-  const [collection, id, digest] = String(raw).split(':')
+  const [collection, id, digest, pending] = String(raw).split(':')
   if (collection !== String(collectionId)) return { key }
   if (!Number.isSafeInteger(Number(id)) || Number(id) <= 0 || !digest) throw new Error(key)
-  return { key, id: Number(id), digest }
+  return { key, id: Number(id), digest, pending }
 }
 
 // Читаем только коллекцию этой установки с правами текущего сотрудника.

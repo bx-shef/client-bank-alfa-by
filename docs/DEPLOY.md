@@ -1,6 +1,6 @@
 # Деплой (фронтенд-лендинг + backend B24)
 
-> Last reviewed: 2026-10-21
+> Last reviewed: 2026-12-19
 
 Фронтенд — статика (`nuxt generate`), раздаётся nginx. Схема та же, что у соседнего
 `currency-converter`: **GHCR + Watchtower за общим nginx-proxy** (TLS — Let's Encrypt).
@@ -136,7 +136,7 @@ Watchtower.
 
 ## Образ
 
-Multi-stage `Dockerfile`: `node:22-alpine` (сборка `pnpm generate`) → `nginx/nginx-unprivileged:1.31.9-alpine`
+Multi-stage `Dockerfile`: `node:22-alpine` (сборка `pnpm generate`) → `nginx/nginx-unprivileged` с тегом из стадии `runner` в [Dockerfile](../Dockerfile)
 (раздача статики). Образ non-root, слушает `:8080`.
 
 `scripts/csp-hashes.mjs` на этапе сборки считает sha256-хэши inline-скриптов Nuxt из собранного

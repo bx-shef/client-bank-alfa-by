@@ -186,3 +186,29 @@ it('сохраняет переименование и правки, доста�
     article.markdown = original
   }
 })
+
+it('обновляет старую установку и продолжает после потери подтверждения записи', async () => {
+  const { call, pages, options } = portal()
+  await publishGuide(call)
+  delete options.cb_note_upload
+  const article = articles[0]!
+  const original = article.markdown
+  try {
+    article.markdown = 'Обновление 1'
+    await publishGuide(call)
+    expect(pages[0]?.markdown).toBe(article.markdown)
+    article.markdown = 'Обновление 2'
+    let changed = false
+    await expect(publishGuide(async (method, params) => {
+      if (method === 'app.option.set' && changed) throw new Error('timeout')
+      if (method === 'note.document.content.edit') changed = true
+      return call(method, params)
+    })).rejects.toThrow('timeout')
+    article.markdown = 'Обновление 3'
+    await publishGuide(call)
+    expect(pages[0]?.markdown).toBe(article.markdown)
+    expect(pages).toHaveLength(4)
+  } finally {
+    article.markdown = original
+  }
+})

@@ -1,4 +1,3 @@
-import { deletionAlerts, type deletionCounts } from './bankDeletionAudit'
 import { evaluateQueueHealth, holdTransientFailures } from './queueAlert'
 import { evaluateBankHealth, evaluateKeepAlivePulse } from './bankHealthAlert'
 import type { BankHealthRow } from '../../app/utils/bankHealthOverview'
@@ -44,7 +43,7 @@ export interface QueueHealthTickDeps {
    * пишущую в тот же чат, — то есть удвоение всей механики ради данных, которые меняются РЕЖЕ
    * очередей. Отказ чтения не должен гасить проверку конвейера, поэтому изолирован.
    */
-  deletions?: () => ReturnType<typeof deletionCounts>
+  deletions?: (members: string[], push: QueueHealthTickDeps['push'], warn: QueueHealthTickDeps['warn'], url?: string | null) => Promise<void>
   bankRows?: () => Promise<BankHealthRow[]>
   /**
    * Пульс продления банковских токенов и его каденция (#504). Необязательна.
@@ -115,7 +114,7 @@ export async function runQueueHealthTick(
       try {
         const rows = await deps.bankRows()
         alerts.push(...evaluateBankHealth(rows, deps.now()))
-        if (deps.deletions) alerts.push(...deletionAlerts(await deps.deletions(), rows.map(row => row.memberId)))
+        await deps.deletions?.(rows.map(row => row.memberId), deps.push, deps.warn, deps.queuesUrl)
       } catch (err) {
         deps.error(`bank health read failed: ${(err as Error)?.message}`)
       }

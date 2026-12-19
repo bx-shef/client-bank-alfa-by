@@ -28,7 +28,7 @@ const SECTION_ICONS: Record<SettingsSectionId, string> = {
   cleanup: 'i-bx24-outline-trashcan'
 }
 
-provideSettingsOverview()
+const finishOverview = provideSettingsOverview()
 const log = useLogger('settings')
 
 // Активный раздел.
@@ -91,7 +91,9 @@ const NAV_CARD_UI = {
 // Активная вкладка мобильной полосы прокручивается в видимую область: раздел из адреса
 // (`?section=cleanup`) иначе оставался бы за правым краем, и человек не видел бы, где он.
 const tabsEl = ref<HTMLElement | null>(null)
-watch(section, async () => {
+let readyForChanges = false
+watch(section, async (_, previous) => {
+  if (previous !== undefined && readyForChanges) finishOverview()
   await nextTick()
   try {
     tabsEl.value?.querySelector<HTMLElement>('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
@@ -155,6 +157,8 @@ onMounted(async () => {
   // открывала раздел по умолчанию.
   const requested = resolveSettingsSection(route.query.section)
   section.value = sections.some(s => s.id === requested) ? requested : DEFAULT_SETTINGS_SECTION
+  await nextTick()
+  readyForChanges = true
 })
 
 /** Закрыть экран так, как он был открыт: слайдер — свернуть, иначе увести на обзор.

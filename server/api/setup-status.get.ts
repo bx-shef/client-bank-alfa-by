@@ -1,3 +1,4 @@
+import { BANK_CONTACT_KEY, parseBankContact } from '../../app/utils/bankContact'
 // GET /api/setup-status — server-side half of the setup-readiness checklist (#409/#405): how many
 // bank accounts are connected, whether automatic polling is on and with what period, and when the
 // last run finished. Auth = B24 frame token + X-B24-Domain, admin-only (same model as the bank
@@ -145,12 +146,14 @@ async function readSettings(domain: string, accessToken: string, wantFields: boo
     return chat ?? { value: dialogId, label: 'Название чата недоступно' }
   }))
   return { status: 200, body: {
+    invite: { contact: parseBankContact(pickAppOption(raw, BANK_CONTACT_KEY)) },
     setup: setup.body, bank: accounts.body, settings, chats: chats.filter(Boolean),
     feedback: { enabled: !!resolveFeedbackConfig() }
   } }
 }
 
 export default defineEventHandler(async (event) => {
+  setResponseHeader(event, 'Cache-Control', 'private, no-store')
   const token = bearerToken(getHeader(event, 'authorization'))
   const domain = (getHeader(event, 'x-b24-domain') || '').trim()
   // Дорогая проверка полей СП (#46) — только по явному запросу того экрана, который её показывает.

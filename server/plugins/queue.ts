@@ -21,7 +21,7 @@ import { enqueueFetch } from '../queue/producers'
 import { accountsForPolling, buildDemoFetchJobs, cronIntervalMs, demoTickMs, planFetches, pollSkipReason, pollWindow } from '../queue/cron'
 import { clampSaturationThreshold, fetchBacklogSaturation, type FetchQueueCounts } from '../queue/saturation'
 import { estimateProviderCycles, formatPollCycle, providerRequestBudget } from '../queue/pollCapacity'
-import { deletionCounts } from '../utils/bankDeletionAudit'
+import { deliverDeletions } from '../utils/bankDeletionAudit'
 import { deleteBankToken, deleteBankTokenById, deleteBankTokensForPortal, listAllBankAccountInfo, listBankAccountInfoForPortal } from '../utils/bankTokenStore'
 import { queueRuntimeConfig, envFlag } from '../queue/runtime'
 import { keepAliveIntervalMs, runTokenKeepAlive, selectTokensNearExpiry } from '../utils/tokenKeepAlive'
@@ -691,7 +691,7 @@ export default defineNitroPlugin((nitroApp) => {
             // Умирающие банковские подключения — в тот же канал (#497 §3). Карточку на `/queues`
             // надо ОТКРЫТЬ, а refresh Альфы умирает под утро (#488), когда на экран никто не
             // смотрит: пул-дашборд закрыть критерий «МЫ видим его проблемы» не может.
-            deletions: () => deletionCounts(dbQuery),
+            deletions: (...args) => deliverDeletions(dbQuery, ...args),
             bankRows: () => listAllBankAccountInfo(dbQuery),
             // Пульс продления (#504). Каденция берётся ТА ЖЕ, что у самого таймера, — иначе
             // оператор, разредивший продление через env, получал бы ложную тревогу на каждом тике.

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { readFileSync, globSync } from 'node:fs'
-import { deleteWithAudit, deletionAlerts } from '../server/utils/bankDeletionAudit'
+import { deleteWithAudit, deletionAlerts, deliverDeletions } from '../server/utils/bankDeletionAudit'
 import { portalHash } from '../server/utils/telemetryAttributes'
 
 it('записывает только удалённые подключения и не сохраняет номер счёта или ID сотрудника', async () => {
@@ -29,4 +29,15 @@ it('молчит при явном отключении и предупрежд�
   const members = Array.from({ length: 12 }, (_, i) => String(i))
   expect(deletionAlerts(rows, [...members, 'one']).map(a => a.queue)).toEqual(['expired', 'mass'])
   expect(deletionAlerts(rows, [...members, 'other']).map(a => a.queue)).toEqual(['expired'])
+})
+
+it('подтверждает только доставленную партию, новые события той же причины не теряются', async () => {
+  const push = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true)
+  const query = vi.fn().mockResolvedValue([])
+  for (const audit_id of [1, 1, 2]) {
+    query.mockResolvedValueOnce([{ audit_id, portal_hash: 'hash', reason: 'expired' }])
+    await deliverDeletions(query, [], push, vi.fn())
+  }
+  expect(push).toHaveBeenCalledTimes(3)
+  expect(query.mock.calls.filter(([sql]) => sql.includes('SET notified_at')).map(([, ids]) => ids)).toEqual([[[1]], [[2]]])
 })

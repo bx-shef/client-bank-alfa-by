@@ -1,7 +1,7 @@
 // GET /api/ready — public READINESS probe (closes the OPERATIONS.md liveness gap; queue-depth
 // telemetry is the separate #78 follow-up). Unlike /api/health (process liveness only,
 // which stays green even when Postgres/Redis are down — see docs/OPERATIONS.md), this actually
-// PROBES the backend's hard dependencies: a Postgres `SELECT 1` and, when queues are enabled,
+// PROBES the backend's hard dependencies: a Postgres schema check and, when queues are enabled,
 // a Redis PING. Returns 200 `{ready:true,…}` when the app can actually work, else 503
 // `{ready:false,…}` so an uptime monitor / on-call responder can tell "process up" from "app
 // unable to serve". Booleans only — NO secrets, NO queue depth (that's the
@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
 
   const result = await evaluateReadiness({
     checkDb: async () => {
-      await dbQuery('SELECT 1')
+      await dbQuery('SELECT r.all_unmatched, a.notified_at, a.claimed_at, a.audit_id FROM import_result r, bank_deletion_audit a LIMIT 0')
       return true
     },
     redisConfigured: queueEnabled,
