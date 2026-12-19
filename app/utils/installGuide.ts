@@ -1,11 +1,11 @@
-import type { B24Frame } from '@bxshefby/b24jssdk'
+import { collectionKey, guideTopics, missingCollection, type InstallCall } from './noteGuide'
 import { FAQ, FAQ_INTRO } from './faq'
 import { buildBotProfileUpdateCall } from './b24BotRegister'
 import { B24_CHAT_BOT } from '../config/b24'
 import { BOT_AVATAR_BASE64 } from '../config/botAvatar'
 
 export const GUIDE_NAME = 'Импорт выписки в CRM'
-const collectionKey = 'cb_note_collection'
+type Data = Record<string, unknown>
 const help = (...ids: string[]) => ids.map((id) => {
   const entry = FAQ.find(item => item.id === id)!
   return ['## ' + entry.question, ...entry.answer].join('\n\n')
@@ -14,47 +14,28 @@ const help = (...ids: string[]) => ids.map((id) => {
 /** Только публичная справка. В Note не попадают реквизиты, настройки и данные портала. */
 export const articles = [
   {
-    title: 'Как загрузить выписку и передать ссылку коллеге',
+    title: guideTopics.upload.title,
     markdown: [FAQ_INTRO,
       '1. Выгрузите выписку за нужный период в интернет-банке.\n2. Откройте «Загрузка выписки» в приложении и выберите файл. Сверьте операции в предпросмотре, нажмите «Записать в CRM» и дождитесь обработки. Проверьте результат обработки в CRM.\n3. Чтобы поручить импорт коллеге, на главной найдите «Ссылка на импорт для сотрудника». Нажмите «Скопировать ссылку» и отправьте её в личный чат. Коллеге нужен доступ к приложению.',
-      help('file-formats', 'access', 'volume')].join('\n\n')
+      help(...guideTopics.upload.ids)].join('\n\n')
   },
   {
-    title: 'Как подключить банк и настроить уведомления',
+    title: guideTopics.bank.title,
     markdown: ['В настройках откройте «Подключение банка» → «Добавить подключение». Выберите банк и владельца счёта. Проверьте имя и нажмите «Отправить инструкцию». Не пересылайте ключи и пароли в чат.',
       'В разделе «Уведомления в чат» выберите чаты по названию и сохраните настройки. Для общего чата выберите его и для приходов, и для расходов. Без чата включённые направления продолжают обрабатываться в CRM. Для ошибок есть отдельное поле.',
-      help('many-accounts', 'one-portal', 'pause-gap')].join('\n\n')
+      help(...guideTopics.bank.ids)].join('\n\n')
   },
   {
-    title: 'Где искать платежи и как проверить контрагента',
-    markdown: help('smart-process', 'registry-history', 'my-company', 'no-client', 'exclusions')
+    title: guideTopics.crm.title,
+    markdown: help(...guideTopics.crm.ids)
   },
   {
-    title: 'Что делать, если операции пропали или повторились',
-    markdown: [help('not-working', 'erased-returned', 'auto-erase'),
+    title: guideTopics.errors.title,
+    markdown: [help(...guideTopics.errors.ids),
       '## Как обратиться в поддержку',
       'На главной или на странице загрузки откройте «Написать в поддержку». Укажите время, шаги и текст ошибки без банковских реквизитов. Проверьте почту для ответа и согласие на передачу данных. Не прикладывайте выписку, пароли или ключи.'].join('\n\n')
   }
 ]
-
-type Data = Record<string, unknown>
-export type InstallCall = (method: string, params: Data) => Promise<Data>
-
-const missingCollection = 'BITRIX_REST_V3_EXCEPTION_ENTITYNOTFOUNDEXCEPTION'
-
-export function installCall(frame: B24Frame): InstallCall {
-  return async (method, params) => {
-    const api = method.startsWith('note.') ? frame.actions.v3 : frame.actions.v2
-    const response = await api.call.make<Data>({ method, params })
-    const result = response.getData()?.result
-    if (!response.isSuccess || !result) {
-      const errors = Array.from(response.getErrors?.() ?? [])
-      if (errors.length === 1 && (errors[0] as { code?: unknown })?.code === missingCollection) throw new Error(missingCollection)
-      throw new Error(method)
-    }
-    return result
-  }
-}
 
 /** Привязка к коллекции своей установки. Не ищем по общему названию и не переписываем клиентские статьи. */
 export async function publishGuide(call: InstallCall) {

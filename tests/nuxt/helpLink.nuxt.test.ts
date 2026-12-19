@@ -1,51 +1,55 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import HelpLink from '~/components/HelpLink.vue'
-import { APP_SLIDER_WIDTH } from '~/config/b24'
+import { guideTopics } from '~/utils/noteGuide'
 
-// Контекстная ссылка в справку (#576 п.2). Логика короткая, но обе её половины отказывают ТИХО:
-// не открылся слайдер — кнопка «ничего не делает»; открылся не на том якоре — человек попадает не
-// туда, где ответ на его вопрос.
+const { getOrThrow, openPath, tree } = vi.hoisted(() => ({
+  getOrThrow: vi.fn(), openPath: vi.fn(), tree: vi.fn()
+}))
+vi.mock('~/composables/useB24', () => ({ useB24: () => ({ getOrThrow }) }))
 
-const openAppSlider = vi.hoisted(() => vi.fn(async () => true))
-const navigateSpy = vi.hoisted(() => vi.fn(async () => 'navigated'))
-
-vi.mock('~/composables/useB24', () => ({ useB24: () => ({ openAppSlider }) }))
-vi.mock('#app/composables/router', async (orig) => {
-  const actual = await orig<Record<string, unknown>>()
-  return { ...actual, navigateTo: navigateSpy }
+beforeEach(() => {
+  vi.resetAllMocks()
+  const ok = (result: unknown) => ({ isSuccess: true, getData: () => ({ result }) })
+  tree.mockResolvedValue(ok({ items: [
+    { title: guideTopics.crm.title, id: 123 },
+    { title: guideTopics.upload.title, id: 456 }
+  ] }))
+  getOrThrow.mockReturnValue({
+    actions: {
+      v2: { call: { make: async () => ok({ cb_note_collection: '27' }) } },
+      v3: { call: { make: tree } }
+    },
+    slider: { getUrl: (path: string) => new URL(path, 'https://portal.example'), openPath }
+  })
+  openPath.mockResolvedValue({ isClose: true, isOpenAtNewWindow: false })
 })
 
-afterEach(() => {
-  openAppSlider.mockClear().mockResolvedValue(true)
-  navigateSpy.mockClear()
+async function click(anchor = '') {
+  const w = await mountSuspended(HelpLink, { props: { anchor } })
+  await w.get('button').trigger('click')
+  await flushPromises()
+  return w
+}
+
+it('открывает статью по теме на текущем портале', async () => {
+  const w = await click('exclusions')
+  expect(tree).toHaveBeenCalledWith({ method: 'note.document.tree.list', params: { collectionId: 27 } })
+  expect(openPath).toHaveBeenCalledWith(new URL('https://portal.example/note/document/123/'), 950)
+  expect(w.find('[role="status"]').exists()).toBe(false)
 })
 
-describe('HelpLink', () => {
-  it('открывает справку слайдером портала на своём якоре', async () => {
-    const w = await mountSuspended(HelpLink, { props: { anchor: 'exclusions' } })
-    await w.find('[data-testid="help-link"]').trigger('click')
-    expect(openAppSlider).toHaveBeenCalledWith('app-help-exclusions', {
-      width: APP_SLIDER_WIDTH,
-      title: 'Справка'
-    })
-    // Слайдер открылся — второй навигации быть не должно, иначе фрейм уедет из настроек.
-    expect(navigateSpy).not.toHaveBeenCalled()
-  })
+it('при отказе слайдера оставляет прямую ссылку на вводную статью', async () => {
+  openPath.mockRejectedValue(new Error('slider'))
+  const w = await click()
+  expect(w.get('a').attributes('href')).toBe('https://portal.example/note/document/456/')
+})
 
-  it('портал отказал во вложенном слайдере — уходим обычной навигацией', async () => {
-    // ⚠ Без фолбэка кнопка молча ничего не делала бы: справку зовут из УЖЕ открытого слайдера,
-    // и отказ во вложенном — штатный ответ портала, а не поломка.
-    openAppSlider.mockResolvedValue(false)
-    const w = await mountSuspended(HelpLink, { props: { anchor: 'not-working' } })
-    await w.find('[data-testid="help-link"]').trigger('click')
-    expect(navigateSpy).toHaveBeenCalledWith({ path: '/help', hash: '#not-working' })
-  })
-
-  it('подпись по умолчанию и своя', async () => {
-    const def = await mountSuspended(HelpLink, { props: { anchor: 'my-company' } })
-    expect(def.text()).toBe('Что это значит?')
-    const own = await mountSuspended(HelpLink, { props: { anchor: 'my-company', label: 'Почему так?' } })
-    expect(own.text()).toBe('Почему так?')
-  })
+it('при отсутствии доступа объясняет, к кому обратиться', async () => {
+  tree.mockRejectedValue(new Error('access'))
+  const w = await click('my-company')
+  expect(w.text()).toContain('администратора')
+  expect(w.find('a').exists()).toBe(false)
+  expect(openPath).not.toHaveBeenCalled()
 })

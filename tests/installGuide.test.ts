@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { FAQ, FAQ_AGENT_PROMPT, FAQ_INTRO } from '../app/utils/faq'
-import { articles, installCall, installExtras, publishGuide, type InstallCall } from '../app/utils/installGuide'
+import { articles, installExtras, publishGuide } from '../app/utils/installGuide'
+import { guidePath, installCall, type InstallCall } from '../app/utils/noteGuide'
 
 function portal() {
   const options: Record<string, string> = {}
@@ -110,4 +111,22 @@ it('прекращает ожидание зависшего Note и не зап
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('каждая подсказка ведёт именно к статье со своим ответом', async () => {
+  const { call, pages } = portal()
+  await publishGuide(call)
+  pages.forEach((page, i) => {
+    page.id = i + 1
+  })
+  for (const entry of FAQ) {
+    const index = pages.findIndex(page => String(page.markdown).includes(entry.question))
+    expect(await guidePath(call, entry.id)).toBe(`/note/document/${index + 1}/`)
+  }
+  await expect(guidePath(call, '../settings')).rejects.toThrow()
+  pages.push({ ...pages[0], id: 99 })
+  await expect(guidePath(call, '')).rejects.toThrow()
+  pages.pop()
+  pages[0]!.id = '../settings'
+  await expect(guidePath(call, '')).rejects.toThrow()
 })
