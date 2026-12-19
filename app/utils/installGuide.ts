@@ -1,4 +1,4 @@
-import { collectionKey, guideBinding, guideTopics, missingCollection, type InstallCall } from './noteGuide'
+import { collectionKey, guideBinding, guideComplete, guideTopics, missingCollection, type InstallCall } from './noteGuide'
 import { FAQ, FAQ_INTRO } from './faq'
 import { buildBotProfileUpdateCall } from './b24BotRegister'
 import { B24_CHAT_BOT } from '../config/b24'
@@ -65,7 +65,7 @@ async function revision(markdown: string) {
 }
 
 /** Привязка к коллекции своей установки. Не ищем по общему названию и не переписываем клиентские статьи. */
-export async function publishGuide(call: InstallCall) {
+export async function publishGuide(call: InstallCall, repair = false) {
   const options = await call('app.option.get', {})
   let collectionId = Number(options[collectionKey])
   let tree: Data = { items: [] }
@@ -76,11 +76,13 @@ export async function publishGuide(call: InstallCall) {
       tree = await call('note.document.tree.list', { collectionId })
     } catch (error) {
       // Только явное отсутствие коллекции. При потере доступа создавать вторую базу нельзя.
-      if (!(error instanceof Error) || error.message !== missingCollection) throw error
+      if (repair || !(error instanceof Error) || error.message !== missingCollection) throw error
       create = true
     }
   }
   if (create) {
+    // Если ответ потеряется, новая попытка должна остановиться до сверки с администратором.
+    if (repair) await call('app.option.set', { options: { [collectionKey]: 'creating' } })
     const created = await call('note.collection.add', { fields: { name: GUIDE_NAME } })
     collectionId = Number((created.item as Data)?.id)
     if (!Number.isSafeInteger(collectionId) || collectionId <= 0) throw new Error('note.collection.add')
@@ -164,4 +166,22 @@ export async function installExtras(domain: string, call: InstallCall, botId: st
   } finally {
     clearTimeout(timer)
   }
+}
+
+// Доустановка внутри действующего приложения. Не запускает installFinish,
+// регистрацию событий, создание смарт-процессов или настройку банков.
+export async function finishGuide(domain: string, call: InstallCall) {
+  const run = async () => {
+    const profile = await call('profile', {})
+    if (profile.ADMIN !== true) throw new Error('admin')
+    const options = await call('app.option.get', {})
+    if (guideComplete(options)) return
+    if (options[collectionKey] === 'creating') throw new Error('check-collection')
+    const scopes = await call('scope', {})
+    if (!Array.isArray(scopes) || !scopes.includes('note')) throw new Error('note-scope')
+    await publishGuide(call, true)
+    if (!guideComplete(await call('app.option.get', {}))) throw new Error('incomplete')
+  }
+  const locks = globalThis.navigator?.locks
+  return locks ? locks.request('bank-install-' + domain, run) : run()
 }

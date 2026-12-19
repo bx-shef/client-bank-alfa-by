@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { FAQ, FAQ_AGENT_PROMPT, FAQ_INTRO } from '../app/utils/faq'
-import { articles, installExtras, publishGuide } from '../app/utils/installGuide'
+import { articles, finishGuide, installExtras, publishGuide } from '../app/utils/installGuide'
 import { guidePath, installCall, type InstallCall } from '../app/utils/noteGuide'
 
 function portal() {
@@ -211,4 +211,19 @@ it('обновляет старую установку и продолжает �
   } finally {
     article.markdown = original
   }
+})
+
+it('после потери ответа при создании базы не создаёт вторую', async () => {
+  const { call, options } = portal()
+  const interrupted: InstallCall = async (method, params) => {
+    if (method === 'profile') return { ADMIN: true }
+    if (method === 'scope') return ['note'] as unknown as Record<string, unknown>
+    const response = await call(method, params)
+    if (method === 'note.collection.add') throw new Error('timeout')
+    return response
+  }
+  await expect(finishGuide('portal', interrupted)).rejects.toThrow('timeout')
+  expect(options.cb_note_collection).toBe('creating')
+  await expect(finishGuide('portal', interrupted)).rejects.toThrow('check-collection')
+  expect(call.mock.calls.filter(([method]) => method === 'note.collection.add')).toHaveLength(1)
 })

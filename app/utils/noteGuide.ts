@@ -66,3 +66,22 @@ export async function guidePath(call: InstallCall, anchor: string): Promise<stri
   if (matches.length !== 1 || !Number.isSafeInteger(id) || id <= 0) throw new Error('document')
   return `/note/document/${id}/`
 }
+
+// Состояние общее для портала. Сотруднику не нужно право на чтение чужих статей,
+// чтобы отличить незавершённую публикацию от ограничения доступа к готовой базе.
+export function guideComplete(options: Data): boolean {
+  const collection = Number(options[collectionKey])
+  if (!Number.isSafeInteger(collection) || collection <= 0) return false
+  const ids = new Set<number>()
+  for (const topic of Object.values(guideTopics)) {
+    let binding
+    try {
+      binding = guideBinding(options, collection, topic.title)
+    } catch {
+      return false
+    }
+    if (!binding.id || binding.pending || !/^(custom|[a-f0-9]{64})$/.test(binding.digest ?? '')) return false
+    ids.add(binding.id)
+  }
+  return ids.size === Object.keys(guideTopics).length
+}
