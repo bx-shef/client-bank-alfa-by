@@ -139,6 +139,13 @@ const adminChecked = ref(false)
 const denied = computed(() => adminChecked.value && inPortal.value && !isAdmin.value)
 
 onMounted(async () => {
+  // ⚠ Раздел из адреса разбираем ВНЕ try: он не зависит ни от портала, ни от `setTitle`. Внутри
+  // блока отказ `setTitle` глотал и его — и глубокая ссылка (её даёт экран готовности) молча
+  // открывала раздел по умолчанию.
+  const requested = resolveSettingsSection(route.query.section)
+  section.value = sections.some(s => s.id === requested) ? requested : DEFAULT_SETTINGS_SECTION
+  await nextTick()
+  readyForChanges = true
   try {
     await init()
     checkAdmin()
@@ -152,13 +159,6 @@ onMounted(async () => {
   } finally {
     adminChecked.value = true
   }
-  // ⚠ Раздел из адреса разбираем ВНЕ try: он не зависит ни от портала, ни от `setTitle`. Внутри
-  // блока отказ `setTitle` глотал и его — и глубокая ссылка (её даёт экран готовности) молча
-  // открывала раздел по умолчанию.
-  const requested = resolveSettingsSection(route.query.section)
-  section.value = sections.some(s => s.id === requested) ? requested : DEFAULT_SETTINGS_SECTION
-  await nextTick()
-  readyForChanges = true
 })
 
 /** Закрыть экран так, как он был открыт: слайдер — свернуть, иначе увести на обзор.

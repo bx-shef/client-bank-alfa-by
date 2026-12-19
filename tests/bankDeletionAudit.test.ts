@@ -35,9 +35,10 @@ it('подтверждает только доставленную партию,
   const push = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true)
   const query = vi.fn().mockResolvedValue([])
   for (const audit_id of [1, 1, 2]) {
-    query.mockResolvedValueOnce([{ audit_id, portal_hash: 'hash', reason: 'expired' }])
+    query.mockResolvedValueOnce([{ audit_id, deleted_at: '2026-09-10T13:00:00Z', portal_hash: 'hash', reason: 'expired' }])
     await deliverDeletions(query, [], push, vi.fn())
   }
   expect(push).toHaveBeenCalledTimes(3)
+  expect(push).toHaveBeenCalledWith(expect.stringContaining('2026-09-10T13:00:00'))
   expect(query.mock.calls.filter(([sql]) => sql.includes('SET notified_at')).map(([, ids]) => ids)).toEqual([[[1]], [[2]]])
 })

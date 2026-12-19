@@ -63,21 +63,32 @@ export function deletionAlerts(rows: Group[], members: string[], day?: string[])
 // Событие удаления необратимо. Оно не должно закрываться сообщением о восстановлении.
 // Конкурирующие процессы не заберут одну партию. При сбое повторим через пять минут.
 export async function deliverDeletions(query: QueryFn, members: string[], push: (text: string) => Promise<boolean>, warn: (text: string) => void, url?: string | null) {
-  const rows = await query(`WITH batch AS (
-    SELECT audit_id FROM bank_deletion_audit
+  const rows = await query(`WITH oldest AS (
+    SELECT min(deleted_at) AS start_at FROM bank_deletion_audit
     WHERE notified_at IS NULL AND reason = ANY($1::text[])
       AND (claimed_at IS NULL OR claimed_at < now() - interval '5 minutes')
       AND deleted_at >= now() - interval '90 days'
-    ORDER BY audit_id LIMIT 1000 FOR UPDATE SKIP LOCKED
+  ), batch AS (
+    SELECT audit_id FROM bank_deletion_audit
+    WHERE notified_at IS NULL AND reason = ANY($1::text[])
+      AND (claimed_at IS NULL OR claimed_at < now() - interval '5 minutes')
+      AND deleted_at >= (SELECT start_at FROM oldest)
+      AND deleted_at < (SELECT start_at FROM oldest) + interval '24 hours'
+    ORDER BY deleted_at, audit_id LIMIT 1000 FOR UPDATE SKIP LOCKED
   )
   UPDATE bank_deletion_audit a SET claimed_at = now() FROM batch
-  WHERE a.audit_id = batch.audit_id RETURNING a.audit_id, a.portal_hash, a.reason`, [automatic])
+  WHERE a.audit_id = batch.audit_id RETURNING a.audit_id, a.portal_hash, a.reason, a.deleted_at`, [automatic])
   if (!rows.length) return
+  const times = rows.map(r => new Date(String(r.deleted_at)).getTime())
+  const start = new Date(Math.min(...times)).toISOString()
+  const end = new Date(Math.max(...times)).toISOString()
   const day = await query(`SELECT DISTINCT portal_hash FROM bank_deletion_audit
-    WHERE deleted_at >= now() - interval '24 hours' AND reason = ANY($1::text[])`, [automatic])
+    WHERE deleted_at > (SELECT max(deleted_at) FROM bank_deletion_audit WHERE audit_id = ANY($2::bigint[])) - interval '24 hours'
+      AND deleted_at <= (SELECT max(deleted_at) FROM bank_deletion_audit WHERE audit_id = ANY($2::bigint[]))
+      AND reason = ANY($1::text[])`, [automatic, rows.map(r => r.audit_id)])
   const alerts = deletionAlerts(rows.map(r => ({ portal: String(r.portal_hash), reason: r.reason as Reason, total: 1 })),
     members, day.map(r => String(r.portal_hash)))
-  const text = ['⚠️ shef.bankimport. Автоматические отключения банков', ...alerts.map(a => a.text), url ?? 'Проверьте журнал на /queues.'].join('\n')
+  const text = ['⚠️ shef.bankimport. Автоматические отключения банков', start === end ? start : `${start} — ${end}`, ...alerts.map(a => a.text), url ?? 'Проверьте журнал на /queues.'].join('\n')
   warn(text)
   if (await push(text)) {
     await query('UPDATE bank_deletion_audit SET notified_at = now() WHERE audit_id = ANY($1::bigint[])', [rows.map(r => r.audit_id)])

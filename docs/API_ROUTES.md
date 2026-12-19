@@ -27,7 +27,7 @@
 |---|---|---|---|---|---|
 | POST | `/api/b24/events` | AT + `bindInstallMember` | — | 200, 400, 403, 503 | — |
 | GET | `/api/health` | P (liveness) | — | 200 | — |
-| GET | `/api/ready` | P (PG `SELECT 1` + Redis `PING`) | — | 200, 503 | `import` |
+| GET | `/api/ready` | P (проверка схемы PostgreSQL + Redis `PING`) | — | 200, 503 | `import` |
 | POST | `/api/auth/login` | P | — | 200, 400, 401, 429 | зона `login` 10r/m |
 | POST | `/api/auth/logout` | S | — | 200 | — |
 | GET | `/api/auth/session` | S | — | 200 | — |
