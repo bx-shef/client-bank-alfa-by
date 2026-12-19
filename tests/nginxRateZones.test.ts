@@ -33,6 +33,7 @@ const READS = [
  * запись в CRM клиента. Общий с чтениями потолок был бы либо тесен для чтений, либо широк для них.
  */
 const ACTIONS = [
+  '/api/bank-license',
   '/api/bank-support',
   '/api/import', '/api/poll-now', '/api/bank/connect', '/api/bank/connect-key',
   '/api/bank/disconnect', '/api/bank/set-account', '/api/bank/add-account', '/api/bank/pause',

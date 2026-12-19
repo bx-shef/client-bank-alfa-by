@@ -258,7 +258,10 @@ export default defineNitroPlugin((nitroApp) => {
       // rather than a mystery backlog (docs/OPERATIONS.md). Threshold clamped so an env typo
       // can't silence it. Runs only here (single cron instance) → no duplicate warnings.
       const satThreshold = clampSaturationThreshold(Number(process.env.QUEUE_FETCH_SATURATION_THRESHOLD ?? NaN))
+      let polling = false
       const poll = async () => {
+        if (polling) return
+        polling = true
         try {
           // Cron root span (#78) — groups the poll's pg scan + Redis enqueues under one trace
           // (otherwise they float as orphan child spans). No-op when telemetry off.
@@ -270,10 +273,16 @@ export default defineNitroPlugin((nitroApp) => {
             // ни разу. Цена отказа от неё названа и принята: лишние переиздания пары, которые
             // Альфа переживает сама (переспрашивание токена на 401 + пауза перед повтором).
             const rows = await listAllBankAccountInfo(dbQuery)
+            const candidates = accountsForPolling(rows)
             const byPortal = []
-            for (const portal of accountsForPolling(rows)) {
-              if (await checkBankLicense(portal.memberId)) byPortal.push(portal)
-              else fetchLog.warning('license_required — опрос пропущен до продления лицензии')
+            // До трёх параллельных проверок. Сбой одного портала не прерывает общий опрос.
+            for (let i = 0; i < candidates.length; i += 3) {
+              const batch = candidates.slice(i, i + 3)
+              const allowed = await Promise.all(batch.map(portal => checkBankLicense(portal.memberId).catch(() => false)))
+              for (const [index, portal] of batch.entries()) {
+                if (allowed[index]) byPortal.push(portal)
+                else fetchLog.warning('license_required — проверьте лицензию портала и доступность сервера')
+              }
             }
             if (byPortal.length === 0) {
               // ⚠ НЕ МОЛЧА (#488). Прежде здесь стоял голый `return`, и на боевом стенде это дало
@@ -341,6 +350,8 @@ export default defineNitroPlugin((nitroApp) => {
           })
         } catch (err) {
           log.error(`real poll tick failed: ${(err as Error)?.message}`)
+        } finally {
+          polling = false
         }
       }
       pollTimer = setInterval(poll, pollMs)

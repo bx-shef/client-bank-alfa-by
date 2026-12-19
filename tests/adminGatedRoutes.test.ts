@@ -22,6 +22,7 @@ const ADMIN_ONLY = [
   // потому что он раскрывает, сколько дел приложение записало на портале.
   'activities/erasable.get.ts',
   'activities/erase.post.ts',
+  'bank-license.post.ts',
   'bank/accounts.get.ts',
   // ⚠ Добавление счёта к существующему подключению — админское (#23) по тому же доводу, что и
   // подключение: оно расширяет банковский доступ портала на ещё один счёт, не спрашивая банк.
@@ -130,6 +131,7 @@ describe('кто может звать маршруты приложения (#5
     const handlers: Record<string, string> = {
       'activities/erasable.get.ts': 'eraseRequest',
       'activities/erase.post.ts': 'eraseRequest',
+      'bank-license.post.ts': 'licenseAdmin',
       'bank/accounts.get.ts': 'bankAccounts',
       'bank/add-account.post.ts': 'bankAccounts',
       'bank/send-link.post.ts': 'bankInviteSend',

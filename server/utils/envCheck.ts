@@ -162,8 +162,7 @@ export function checkBackendEnv(env: NodeJS.ProcessEnv = process.env, probes: En
   //     ⚠ Значение — через `destr`, как его видит сборка фронта: иначе `"1"` в кавычках или `1.0`
   //     здесь давали бы предупреждение, а статика при этом была бы локальной. ---
   if (env.BANK_LICENSE_MODE === 'client' || isLocalMode(destr(env.NUXT_PUBLIC_LOCAL_MODE || ''))) {
-    if (env.BANK_LICENSE_MODE !== 'client' || !env.BANK_LICENSE_KEY?.trim() || !env.BANK_LICENSE_PORTAL?.trim()
-      || !env.BANK_LICENSE_EULA_VERSION?.trim() || !env.BANK_LICENSE_ACCEPTED_BY?.trim()) {
+    if (env.BANK_LICENSE_MODE !== 'client' || !env.BANK_LICENSE_PORTAL?.trim()) {
       warnings.push('license_required — проверьте оверлей BitrixVM и переменные BANK_LICENSE_*. Импорт закрыт.')
     }
   }
