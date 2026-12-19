@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { provideSettingsOverview } from '~/composables/useSettingsOverview'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { NavigationMenuItem } from '@bxshefby/b24ui-nuxt'
 import { useDistributionEnabled } from '~/composables/useDistributionEnabled'
@@ -27,6 +28,7 @@ const SECTION_ICONS: Record<SettingsSectionId, string> = {
   cleanup: 'i-bx24-outline-trashcan'
 }
 
+provideSettingsOverview()
 const log = useLogger('settings')
 
 // Активный раздел.

@@ -1,3 +1,4 @@
+import type { useInitialOverview } from './useSettingsOverview'
 import { reactive, ref, watch, type Ref } from 'vue'
 import { frameAuth, frameAuthHeaders, frameFetchError } from '~/composables/useFrameAuth'
 import { useSettingsSync } from '~/composables/useSettingsSync'
@@ -113,7 +114,7 @@ function create() {
     if (opt.label !== unavailable) settings[key].title = opt.label
   }
 
-  async function load() {
+  async function load(initial?: ReturnType<typeof useInitialOverview>) {
     const a = frameAuth()
     enabled.value = a !== null
     if (!a) {
@@ -125,7 +126,8 @@ function create() {
     loading.value = true
     error.value = ''
     try {
-      const res = await $fetch<PortalSettings>('/api/chat-settings', { headers: frameAuthHeaders(a) })
+      const snapshot = await initial?.(a)
+      const res = snapshot?.settings ?? await $fetch<PortalSettings>('/api/chat-settings', { headers: frameAuthHeaders(a) })
       Object.assign(settings, res)
       // Снимаем признак только ПОСЛЕ того, как серверная копия применена: повторное чтение,
       // упавшее после удачного, обязано вернуть запрет, а удачное — снять его.
@@ -134,7 +136,7 @@ function create() {
       // is cold path). A failure here must not break loading the settings.
       let recent: ChatOption[] = []
       try {
-        recent = (await chatFetcher('', 0)).items
+        recent = snapshot?.chats ?? (await chatFetcher('', 0)).items
       } catch { /* запросим названия у портала */ }
       notifyOption.value = seedOption(settings.chat.dialogId, settings.chat.title, recent)
       errorOption.value = seedOption(settings.errorChat.dialogId, settings.errorChat.title, recent)

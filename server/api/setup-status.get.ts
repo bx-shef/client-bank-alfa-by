@@ -3,13 +3,15 @@
 // last run finished. Auth = B24 frame token + X-B24-Domain, admin-only (same model as the bank
 // routes). Thin I/O over the pure handler (server/utils/setupStatus.ts).
 //
-// Portal settings are deliberately NOT echoed here — the client already has them; duplicating them
-// would create a second source of truth that can disagree with the settings form.
+// Только при открытии настроек объединяем чтения в одном запросе администратора.
+import { handleListBankAccounts } from '../utils/bankAccounts'
+import { resolveChatOption } from '../utils/chatSearch'
+import { resolveFeedbackConfig } from '../utils/feedbackConfig'
 
 import { handleSetupStatus, type SetupStatusDeps } from '../utils/setupStatus'
 import { findMyCompanyAccounts, myCompanyGate } from '../utils/myCompanyRequisites'
 import { bearerToken } from '../utils/settingsHandler'
-import { frameRestCall, livePortalSdkCall } from '../utils/liveDeps'
+import { frameSettingsBatch, frameRestCall, livePortalSdkCall } from '../utils/liveDeps'
 import { getMemberIdByDomain } from '../utils/tokenStore'
 import { listBankAccountInfoForPortal } from '../utils/bankTokenStore'
 import { getImportResult, getRecognitionMisconfig } from '../utils/importResultStore'
@@ -24,17 +26,27 @@ import { pickAppOption } from '../utils/appSettings'
 import { SETTINGS_KEY, parsePortalSettings } from '../../app/utils/settings'
 import { paymentSpRef } from '../../app/config/distributionSp'
 
-function liveDeps(): SetupStatusDeps {
+function liveDeps(overview: boolean) {
+  // Кэш существует только на время одного запроса к одному порталу.
+  let options: Record<string, unknown> | undefined
+  let rowsPromise: ReturnType<typeof listBankAccountInfoForPortal> | undefined
+  const list = (memberId: string) => rowsPromise ??= listBankAccountInfoForPortal(dbQuery, memberId)
+  let member: Promise<string | null> | undefined
+  let profile: Promise<{ userId: string, isAdmin: boolean }> | undefined
+  async function validate(domain: string, accessToken: string) {
+    const [res, settings] = overview
+      ? await frameSettingsBatch(domain, accessToken)
+      : [await frameRestCall(domain, accessToken, 'profile', {})]
+    const result = res?.result as { ID?: unknown, ADMIN?: unknown } | undefined
+    options = settings
+    return { userId: result?.ID != null ? String(result.ID) : '', isAdmin: result?.ADMIN === true }
+  }
   let result: ReturnType<typeof getImportResult> | undefined
   const latest = (memberId: string) => result ??= getImportResult(dbQuery, memberId)
   const interval = Number(process.env.CRON_INTERVAL_MIN ?? NaN)
-  return {
-    memberIdByDomain: domain => getMemberIdByDomain(dbQuery, domain),
-    validateFrame: async (domain, accessToken) => {
-      const res = await frameRestCall(domain, accessToken, 'profile', {})
-      const result = res?.result as { ID?: unknown, ADMIN?: unknown } | undefined
-      return { userId: result?.ID != null ? String(result.ID) : '', isAdmin: result?.ADMIN === true }
-    },
+  const deps: SetupStatusDeps = {
+    memberIdByDomain: domain => member ??= getMemberIdByDomain(dbQuery, domain),
+    validateFrame: (domain, accessToken) => profile ??= validate(domain, accessToken),
     // Подключения без выбранного счёта (#407) НЕ считаются: с них ничего не забрать, а зелёная
     // строка «банк подключён» на таком портале — ровно та ложная галочка, ради которой экран и
     // существует.
@@ -47,7 +59,7 @@ function liveDeps(): SetupStatusDeps {
     // константу, не уронив ни одного теста. Всё считает `summarizeBankHealth` — то самое ядро,
     // которым живёт экран оператора, и оно же само выносит ожидающие подключения из состояний.
     countAccounts: async (memberId) => {
-      const rows = await listBankAccountInfoForPortal(dbQuery, memberId)
+      const rows = await list(memberId)
       const o = summarizeBankHealth(rows, Date.now())
       return {
         connected: o.total.connections - o.pending.connections,
@@ -104,7 +116,7 @@ function liveDeps(): SetupStatusDeps {
     spFieldNames: async (memberId) => {
       const call = await livePortalSdkCall(memberId)
       if (!call) return null
-      const cf = parsePortalSettings(pickAppOption(await call('app.option.get', {}), SETTINGS_KEY)).recognition.configFields
+      const cf = parsePortalSettings(pickAppOption(options ?? await call('app.option.get', {}), SETTINGS_KEY)).recognition.configFields
       const ref = paymentSpRef(cf)
       if (!ref) return null // СП не создан — про поля говорить нечего, строка и так красная
       const res = await call('crm.item.fields', { entityTypeId: ref.entityTypeId, useOriginalUfNames: 'N' })
@@ -114,6 +126,28 @@ function liveDeps(): SetupStatusDeps {
       return names.length > 0 ? names : null
     }
   }
+  return { deps, list, options: () => options }
+}
+
+async function readSettings(domain: string, accessToken: string, wantFields: boolean, overview: boolean) {
+  const { deps, list, options } = liveDeps(overview)
+  const input = { domain, accessToken }
+  const setup = await handleSetupStatus(deps, { ...input, wantFields: overview || wantFields })
+  if (!overview || setup.status !== 200) return setup
+  const raw = options()
+  if (!raw?.result || typeof raw.result !== 'object') return { status: 502, body: { error: 'settings unavailable' } }
+  const accounts = await handleListBankAccounts({ ...deps, list }, input)
+  if (accounts.status !== 200) return accounts
+  const settings = parsePortalSettings(pickAppOption(raw, SETTINGS_KEY))
+  const chats = await Promise.all([settings.chat, settings.errorChat, settings.debitChat].map(async ({ dialogId, title }) => {
+    if (!dialogId || (title && title !== dialogId && title !== 'Название чата недоступно')) return null
+    const chat = await resolveChatOption((method, params) => frameRestCall(domain, accessToken, method, params), dialogId).catch(() => null)
+    return chat ?? { value: dialogId, label: 'Название чата недоступно' }
+  }))
+  return { status: 200, body: {
+    setup: setup.body, bank: accounts.body, settings, chats: chats.filter(Boolean),
+    feedback: { enabled: !!resolveFeedbackConfig() }
+  } }
 }
 
 export default defineEventHandler(async (event) => {
@@ -124,7 +158,7 @@ export default defineEventHandler(async (event) => {
   return withFrameRouteSpan(
     { name: 'http.setup-status.get', method: 'GET', op: 'setup.status', domain },
     async (span) => {
-      const { status, body } = await handleSetupStatus(liveDeps(), { accessToken: token, domain, wantFields })
+      const { status, body } = await readSettings(domain, token, wantFields, getQuery(event).overview === '1')
       span.outcome = httpOutcomeForStatus(status)
       setResponseStatus(event, status)
       return body

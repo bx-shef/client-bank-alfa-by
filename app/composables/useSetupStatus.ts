@@ -1,3 +1,4 @@
+import { useInitialOverview } from './useSettingsOverview'
 import { ref } from 'vue'
 import { frameAuth, frameAuthHeaders as authHeaders, frameFetchError } from '~/composables/useFrameAuth'
 import { AUTO_ERASE_MIN_DAYS } from '~/utils/autoEraseActivities'
@@ -50,6 +51,7 @@ const DEFAULTS: SetupStatus = {
 }
 
 export function useSetupStatus() {
+  const initial = useInitialOverview()
   const status = ref<SetupStatus>({ ...DEFAULTS })
   /** Whether we are inside the portal frame (a token exists). Resolved by `load()` from OUR OWN
    *  frameAuth rather than borrowed from useChatSettings — that one only flips its flag after ITS
@@ -86,7 +88,7 @@ export function useSetupStatus() {
     loading.value = true
     error.value = ''
     try {
-      const res = await $fetch<Partial<SetupStatus>>('/api/setup-status', {
+      const res = (await initial(a))?.setup ?? await $fetch<Partial<SetupStatus>>('/api/setup-status', {
         headers: authHeaders(a),
         ...(opts.fields ? { query: { fields: '1' } } : {})
       })

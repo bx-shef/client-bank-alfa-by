@@ -1,3 +1,4 @@
+import { useInitialOverview } from './useSettingsOverview'
 import { ref } from 'vue'
 import type { BankProviderId } from '~/types/statement'
 import { frameAuth, frameAuthHeaders as authHeaders, frameFetchError } from '~/composables/useFrameAuth'
@@ -137,6 +138,7 @@ export const PREVIEW_BANK_ACCOUNTS: ConnectedBankAccount[] = [
 ]
 
 export function useBankAccounts() {
+  const initial = useInitialOverview()
   const accounts = ref<ConnectedBankAccount[]>([])
   const loading = ref(false)
   const removing = ref('')
@@ -175,7 +177,7 @@ export function useBankAccounts() {
     loading.value = true
     error.value = ''
     try {
-      const res = await $fetch<{ accounts?: ConnectedBankAccount[] }>('/api/bank/accounts', { headers: authHeaders(a) })
+      const res = (await initial(a))?.bank ?? await $fetch<{ accounts?: ConnectedBankAccount[] }>('/api/bank/accounts', { headers: authHeaders(a) })
       accounts.value = Array.isArray(res?.accounts) ? res.accounts : []
     } catch (e) {
       error.value = frameFetchError(e, 'Не удалось загрузить список подключений')
