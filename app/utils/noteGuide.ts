@@ -31,6 +31,8 @@ export function installCall(frame: B24Frame): InstallCall {
     if (!response.isSuccess || !result) {
       const errors = Array.from(response.getErrors?.() ?? [])
       if (errors.length === 1 && (errors[0] as { code?: unknown })?.code === missingCollection) throw new Error(missingCollection)
+      if (method === 'note.collection.add' && errors.length === 1
+        && (errors[0] as { code?: unknown })?.code === 'BITRIX_REST_V3_EXCEPTION_ACCESSDENIEDEXCEPTION') throw new Error('creation-denied')
       throw new Error(method)
     }
     return typeof result === 'object' ? result : {}
@@ -65,4 +67,33 @@ export async function guidePath(call: InstallCall, anchor: string): Promise<stri
   const id = matches[0]?.id
   if (matches.length !== 1 || !Number.isSafeInteger(id) || id <= 0) throw new Error('document')
   return `/note/document/${id}/`
+}
+
+// Состояние общее для портала. Сотруднику не нужно право на чтение чужих статей,
+// чтобы отличить незавершённую публикацию от ограничения доступа к готовой базе.
+export function guideComplete(options: Data): boolean {
+  const collection = Number(options[collectionKey])
+  if (!Number.isSafeInteger(collection) || collection <= 0) return false
+  const ids = new Set<number>()
+  for (const topic of Object.values(guideTopics)) {
+    let binding
+    try {
+      binding = guideBinding(options, collection, topic.title)
+    } catch {
+      return false
+    }
+    if (!binding.id || binding.pending || !/^(custom|[a-f0-9]{64})$/.test(binding.digest ?? '')) return false
+    ids.add(binding.id)
+  }
+  return ids.size === Object.keys(guideTopics).length
+}
+
+export async function guideVerified(call: InstallCall, options: Data): Promise<boolean> {
+  if (!guideComplete(options)) return false
+  const collectionId = Number(options[collectionKey])
+  const tree = await call('note.document.tree.list', { collectionId })
+  const items = tree.items
+  if (!Array.isArray(items) || tree.truncated) throw new Error('tree')
+  const ids = new Set(items.map(item => item?.id))
+  return Object.values(guideTopics).every(topic => ids.has(guideBinding(options, collectionId, topic.title).id))
 }

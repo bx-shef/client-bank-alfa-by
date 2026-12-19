@@ -230,6 +230,10 @@ function clearAll() {
 
 <template>
   <div class="space-y-6">
+    <slot
+      v-if="!busy && !batchFiles.length"
+      name="beforeFiles"
+    />
     <!-- Шаги (#796): только индикатор, не навигация — шаг задаёт состояние, а не клик. -->
     <ol
       class="flex flex-wrap items-center gap-2 text-lg"

@@ -54,6 +54,7 @@ export const VISUAL_ROUTES: readonly VisualRoute[] = [
   { slug: 'import', path: '/import?preview=1', themes: ['light', 'dark'], unrolls: false },
   // ⚠ Единственная страница под `B24DashboardGroup` — замеры в `docs/VISUAL_VERIFICATION.md`.
   { slug: 'settings', path: '/settings?preview=1', themes: ['light', 'dark'], unrolls: true },
+  { slug: 'finish-install', path: '/finish-install?preview=1', themes: ['light', 'dark'], unrolls: false },
   { slug: 'install', path: '/install?preview=1', themes: ['light', 'dark'], unrolls: false },
   { slug: 'queues', path: '/queues?preview=1', themes: ['light', 'dark'], unrolls: false },
   { slug: 'login', path: '/login', themes: ['light', 'dark'], unrolls: false },

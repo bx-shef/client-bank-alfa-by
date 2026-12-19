@@ -71,7 +71,14 @@ onMounted(async () => {
 
       <ClientOnly>
         <BankSupport v-if="inPortal" />
-        <StatementUpload class="mt-6" />
+        <StatementUpload class="mt-6">
+          <template #beforeFiles>
+            <InstallBanner
+              v-if="inPortal"
+              from-import
+            />
+          </template>
+        </StatementUpload>
       </ClientOnly>
     </main>
   </InPortalGate>

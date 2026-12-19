@@ -138,6 +138,7 @@ _Новые REST-методы добавляем сюда до внедрени�
 | `app.info` | `actions.v2.batch.make` | `app/pages/install.vue` | Диагностика: метаданные приложения. |
 | `app.info` и `profile` | REST | `server/utils/licenseFrame.ts` | Сверка приложения и профиля перед управлением лицензией и обращением в поддержку. |
 | `scope` | `actions.v2.batch.make` | `app/pages/install.vue` | Диагностика: выданные права. |
+| `profile`, `scope` | `actions.v2.call.make` | `app/pages/finish-install.vue`, `app/utils/installGuide.ts` | Проверка администратора и права note перед добавлением справки. |
 | `note.collection.add` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Создание базы клиентской версии при наличии права `note`. |
 | `note.document.tree.list` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Сверка корневых статей перед добавлением. |
 | `note.document.add` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Публикация отсутствующих статей в Markdown. |

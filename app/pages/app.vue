@@ -1028,6 +1028,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
           </div>
         </div>
 
+        <InstallBanner v-if="inPortal && !isLauncher && !previewMode" />
         <ImportShareLink v-if="inPortal && !isLauncher && !previewMode" />
         <BankSupport v-if="inPortal && !isLauncher && !previewMode" />
 
