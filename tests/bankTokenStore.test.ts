@@ -320,15 +320,15 @@ describe('renameBankTokenAccount', () => {
 describe('deleteBankTokensForPortal', () => {
   it('deletes all of a portal\'s rows and returns the count', async () => {
     const { query, calls } = fakeQuery([{ member_id: 'm1' }, { member_id: 'm1' }])
-    const n = await deleteBankTokensForPortal(query, 'm1')
+    const n = await deleteBankTokensForPortal(query, 'm1', 'uninstall')
     expect(n).toBe(2)
     expect(calls[0]!.sql).toMatch(/DELETE FROM bank_tokens WHERE member_id = \$1 RETURNING/)
-    expect(calls[0]!.params).toEqual(['m1'])
+    expect(calls[0]!.params).toEqual(['m1', expect.stringMatching(/^[0-9a-f]{12}$/), 'uninstall', null])
   })
 
   it('is idempotent — 0 rows when nothing to delete', async () => {
     const { query } = fakeQuery([])
-    expect(await deleteBankTokensForPortal(query, 'm1')).toBe(0)
+    expect(await deleteBankTokensForPortal(query, 'm1', 'uninstall')).toBe(0)
   })
 })
 
@@ -620,7 +620,7 @@ describe('updateBankTokenSecrets — UPDATE-only (#505)', () => {
     // рефреш пытается сохранить токен.
     const q = memStore()
     await saveBankToken(q, token)
-    await deleteBankTokensForPortal(q, 'm1')
+    await deleteBankTokensForPortal(q, 'm1', 'uninstall')
     expect(await updateBankTokenSecrets(q, { ...token, accessToken: 'ACCESS2' })).toBe(false)
     expect(await listBankTokensForPortal(q, 'm1')).toEqual([])
   })
@@ -631,7 +631,7 @@ describe('updateBankTokenSecrets — UPDATE-only (#505)', () => {
     const q = memStore()
     await saveBankToken(q, token)
     await saveBankToken(q, { ...token, accountKey: 'MC_8' })
-    await deleteBankTokensForPortal(q, 'm1')
+    await deleteBankTokensForPortal(q, 'm1', 'uninstall')
     expect(await updateBankTokenSecrets(q, token)).toBe(false)
     expect(await updateBankTokenSecrets(q, { ...token, accountKey: 'MC_8' })).toBe(false)
     expect(await listBankTokensForPortal(q, 'm1')).toEqual([])
@@ -725,7 +725,7 @@ describe('deleteBankTokenById', () => {
     const sqls: { sql: string, params: unknown[] }[] = []
     const query = async (sql: string, params: unknown[] = []) => {
       sqls.push({ sql, params })
-      if (/^DELETE/.test(sql.trim())) {
+      if (/DELETE FROM bank_tokens/.test(sql)) {
         return current !== null && params[2] === current ? [{ member_id: 'm1' }] : []
       }
       return current !== null ? [{ account_key: current }] : []
@@ -735,15 +735,15 @@ describe('deleteBankTokenById', () => {
 
   it('удаляет, когда ключ совпадает с тем, что видел нажавший', async () => {
     const { query, sqls } = fake('BY01')
-    expect(await deleteBankTokenById(query, 'm1', 7, 'BY01')).toBe('removed')
+    expect(await deleteBankTokenById(query, 'm1', 7, 'BY01', 'admin')).toBe('removed')
     // ⚠ Удаление ПЕРВЫМ и единственным: на happy-path диагностика не нужна вовсе.
     expect(sqls).toHaveLength(1)
-    expect(sqls[0]!.sql.trim().startsWith('DELETE')).toBe(true)
+    expect(sqls[0]!.sql.includes('DELETE FROM bank_tokens')).toBe(true)
   })
 
   it('строки нет — `gone`, то есть честная идемпотентность двойного клика', async () => {
     const { query } = fake(null)
-    expect(await deleteBankTokenById(query, 'm1', 7, 'BY01')).toBe('gone')
+    expect(await deleteBankTokenById(query, 'm1', 7, 'BY01', 'admin')).toBe('gone')
   })
 
   it('ключ изменился под пользователем — `stale`, и НИЧЕГО не удалено', async () => {
@@ -751,8 +751,8 @@ describe('deleteBankTokenById', () => {
     // назначить счёт, и оно стало рабочим. Удалить по такому клику значит снести настроенный
     // доступ вместо мусора.
     const { query, sqls } = fake('BY01')
-    expect(await deleteBankTokenById(query, 'm1', 7, '~pending:n1')).toBe('stale')
-    expect(sqls.map(c => c.sql.trim().split(/\s+/)[0])).toEqual(['DELETE', 'SELECT'])
+    expect(await deleteBankTokenById(query, 'm1', 7, '~pending:n1', 'admin')).toBe('stale')
+    expect(sqls.map(c => c.sql.trim().split(/\s+/)[0])).toEqual(['WITH', 'SELECT'])
   })
 
   it('УДАЛЕНИЕ идёт первым — иначе между чтением и удалением влезает переименование', async () => {
@@ -760,8 +760,8 @@ describe('deleteBankTokenById', () => {
     // окно, в которое попадает `renameBankTokenAccount`, и DELETE со старым ключом промахивается —
     // ноль строк читается как «уже отключено», хотя подключение только что стало рабочим.
     const { query, sqls } = fake(null)
-    await deleteBankTokenById(query, 'm1', 7, 'BY01')
-    expect(sqls[0]!.sql.trim().startsWith('DELETE')).toBe(true)
+    await deleteBankTokenById(query, 'm1', 7, 'BY01', 'admin')
+    expect(sqls[0]!.sql.includes('DELETE FROM bank_tokens')).toBe(true)
   })
 
   it('сравнение ТОЧНОЕ: регистр и пробелы не прощаются', async () => {
@@ -769,7 +769,7 @@ describe('deleteBankTokenById', () => {
     // расширило бы «тот же» до «похожий» — и удаление снова стало бы попадать не туда.
     for (const stored of [' BY01', 'BY01 ', 'by01']) {
       const { query } = fake(stored)
-      expect(await deleteBankTokenById(query, 'm1', 7, 'BY01'), stored).toBe('stale')
+      expect(await deleteBankTokenById(query, 'm1', 7, 'BY01', 'admin'), stored).toBe('stale')
     }
   })
 
@@ -777,7 +777,7 @@ describe('deleteBankTokenById', () => {
     // ⚠ `account_key = $3` в самом DELETE — это и есть атомарность проверки: без него удаление шло
     // бы по одному `id`, не глядя, что строка успела стать другой сущностью.
     const { query, sqls } = fake('OTHER')
-    await deleteBankTokenById(query, 'm1', 7, 'BY01')
+    await deleteBankTokenById(query, 'm1', 7, 'BY01', 'admin')
     expect(sqls).toHaveLength(2)
     for (const c of sqls) expect(c.sql).toContain('member_id = $1')
     expect(sqls[0]!.sql).toContain('account_key = $3')

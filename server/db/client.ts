@@ -41,6 +41,16 @@ ALTER TABLE portal_tokens ADD COLUMN IF NOT EXISTS bank_license JSONB;
 ALTER TABLE portal_tokens ADD COLUMN IF NOT EXISTS bank_legacy_import BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE portal_tokens ALTER COLUMN bank_legacy_import SET DEFAULT false;
 
+CREATE TABLE IF NOT EXISTS bank_deletion_audit (
+  portal_hash TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  connection_id BIGINT NOT NULL,
+  reason TEXT NOT NULL,
+  actor_hash TEXT,
+  deleted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bank_deletion_time ON bank_deletion_audit (deleted_at DESC);
+
 CREATE TABLE IF NOT EXISTS bank_support_inbox (
   ticket TEXT PRIMARY KEY,
   member_id TEXT NOT NULL REFERENCES portal_tokens(member_id) ON DELETE CASCADE,

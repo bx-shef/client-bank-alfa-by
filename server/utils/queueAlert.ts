@@ -167,7 +167,7 @@ export function holdTransientFailures(
  *  `bankHealthAlert.ts`). Живёт в этом union потому, что доставку (один раз на эпизод, пол на
  *  переобъявление, «объявлено» = реально доставлено) уже умеет `planAlertDelivery`, и второй такой
  *  механизм означал бы второй набор его ошибок. */
-export type QueueAlertKind = 'stalled' | 'failing' | 'unreadable' | 'bank-dead' | 'keepalive-stale' | 'no-workers'
+export type QueueAlertKind = 'stalled' | 'failing' | 'unreadable' | 'bank-dead' | 'bank-removed' | 'keepalive-stale' | 'no-workers'
 
 export interface QueueAlert {
   kind: QueueAlertKind

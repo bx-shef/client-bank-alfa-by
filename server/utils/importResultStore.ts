@@ -193,8 +193,13 @@ export async function selectAutoErasePortals(query: QueryFn, limit: number): Pro
 // Ветви до findCompany в обработчике взаимоисключающие. Если поиска не было,
 // сохраняем состояние последнего прогона с проверенными контрагентами.
 export function counterpartyStatus(run: {
-  processed: number, directionSkipped: number, excluded: number, nonPayment: number,
-  unreadableAmount: number, skipped: number, unmatched: number
+  processed: number
+  directionSkipped: number
+  excluded: number
+  nonPayment: number
+  unreadableAmount: number
+  skipped: number
+  unmatched: number
 }) {
   const checked = run.processed - run.directionSkipped - run.excluded - run.nonPayment - run.unreadableAmount - run.skipped
   return checked > 0 ? run.unmatched === checked : null

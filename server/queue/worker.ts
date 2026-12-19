@@ -759,7 +759,7 @@ export function liveHandlerDeps(): HandlerDeps {
       // ⚠ Список хранилищ живёт в ОДНОМ месте (`portalPurge.ts`, #654) и здесь не повторяется.
       // Он уже успел разойтись: аварийный путь приёма `ONAPPUNINSTALL` стирал только `portal_tokens`,
       // оставляя банковские креды удалённого приложения — и `bankTokenKeepAlive` их обновлял.
-      await purgePortalStorage(dbQuery, memberId, eventTs, LIVE_PORTAL_PURGE_DEPS)
+      await purgePortalStorage(dbQuery, memberId, eventTs, LIVE_PORTAL_PURGE_DEPS, reason)
       forgetBot(memberId) // кэш чат-бота в памяти процесса (#496) — вместе со всем остальным
       resolvePortalCall.evict(memberId)
     },

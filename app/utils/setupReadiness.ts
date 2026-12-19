@@ -187,13 +187,15 @@ export function buildReadiness(snap: ReadinessSnapshot, distributionEnabled = tr
   const paused = snap.pausedAccounts ?? 0
 
   return [
-    ...(snap.allUnmatched === undefined ? [] : [{
-      key: 'counterparties' as const,
-      title: 'Распознавание контрагентов',
-      ok: !snap.allUnmatched,
-      detail: snap.allUnmatched ? 'никого не нашли при последней проверке' : 'при последней проверке найдены совпадения',
-      hint: snap.allUnmatched ? 'Добавьте расчётные счета в реквизиты компаний в CRM. Статус обновится при обработке новых операций.' : ''
-    }]),
+    ...(snap.allUnmatched === undefined
+      ? []
+      : [{
+          key: 'counterparties' as const,
+          title: 'Распознавание контрагентов',
+          ok: !snap.allUnmatched,
+          detail: snap.allUnmatched ? 'никого не нашли при последней проверке' : 'при последней проверке найдены совпадения',
+          hint: snap.allUnmatched ? 'Добавьте расчётные счета в реквизиты компаний в CRM. Статус обновится при обработке новых операций.' : ''
+        }]),
     // «Моя компания» идёт ПЕРВОЙ, раньше банка, и это порядок действий, а не важности: без неё
     // подключение банка проходит целиком — с паролем от интернет-банка и согласием на доступ к
     // деньгам — и не может создать ни одной записи. На боевом портале это дало «117 обработано,
