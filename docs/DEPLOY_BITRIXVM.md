@@ -1,6 +1,6 @@
 # Деплой на виртуальную машину Битрикс24 (третий таргет)
 
-> Last reviewed: 2026-11-22
+> Last reviewed: 2026-12-19
 
 Развёртывание приложения **рядом с боевым порталом** на виртуальной машине Битрикс24
 (bitrix-env): домен третьего уровня, nginx машины терминирует TLS и проксирует всё в
@@ -320,16 +320,35 @@ docker login ghcr.io -u <github-логин> --password-stdin < ~/bank-app-deploy
 ⚠ Токен читается ИЗ ФАЙЛА, а не передаётся аргументом: аргументы видны в `ps` любому
 пользователю машины.
 
-**4.4. Файлы стека и `.env`:**
+**4.4. Первичная установка стека**
+
+Для действующей ВМ используйте [порядок перехода](CLIENT_VERSION.md#переход-работающей-вм).
+Сохраните действующие ключи и пароль базы. Перед первым запуском замените примеры доменов
+и координаты репозитория. В `PORTAL` укажите хост портала без схемы, порта и пути.
 
 ```bash
+(
+set -eu
 DOMAIN=bank-app.example.by        # ← домен приложения (сайт из шага 1)
+PORTAL=portal.example.by
 OWNER=acme                        # ← владелец клиентского репозитория на GitHub
 REPO=bank                         # ← имя клиентского репозитория
 cd /home/bitrix/bank-import
+for file in .env docker-compose.prod.yml docker-compose.bitrixvm.yml; do
+  if [ -e "$file" ] || [ -L "$file" ]; then
+    echo "Файл $file уже существует. Проверьте установленный стек." >&2
+    exit 1
+  fi
+done
 cp src/docker-compose.prod.yml src/deploy/bitrixvm/docker-compose.bitrixvm.yml .
-docker network create proxy-net 2>/dev/null || true
+docker network inspect proxy-net >/dev/null 2>&1 || docker network create proxy-net
 
+umask 077
+set -C
+B24_TOKEN_ENC_KEY=$(openssl rand -hex 32)
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+SESSION_SECRET=$(openssl rand -hex 32)
+PUBLIC_PAGE_BASIC_AUTH_PASS=$(openssl rand -hex 16)
 cat > .env <<EOF
 COMPOSE_FILE=docker-compose.prod.yml:docker-compose.bitrixvm.yml
 APP_IMAGE=ghcr.io/$OWNER/$REPO:latest
@@ -337,19 +356,34 @@ BACKEND_IMAGE=ghcr.io/$OWNER/$REPO-backend:latest
 APP_BIND_PORT=8080
 DOMAIN=$DOMAIN
 LETSENCRYPT_EMAIL=
-B24_TOKEN_ENC_KEY=$(openssl rand -hex 32)
-POSTGRES_PASSWORD=$(openssl rand -hex 24)
-SESSION_SECRET=$(openssl rand -hex 32)
-PUBLIC_PAGE_BASIC_AUTH_PASS=$(openssl rand -hex 16)
-B24_SELFHOSTED_HOSTS=<домен портала>
+B24_TOKEN_ENC_KEY=$B24_TOKEN_ENC_KEY
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+SESSION_SECRET=$SESSION_SECRET
+PUBLIC_PAGE_BASIC_AUTH_PASS=$PUBLIC_PAGE_BASIC_AUTH_PASS
+B24_SELFHOSTED_HOSTS=$PORTAL
+BANK_LICENSE_PORTAL=$PORTAL
+BANK_LICENSE_KEY=
+BANK_LICENSE_EULA_VERSION=
+BANK_LICENSE_ACCEPTED_BY=
 HOST_CA_BUNDLE=/etc/pki/tls/certs/ca-bundle.crt
 B24_CLIENT_ID=
 B24_CLIENT_SECRET=
 CRON_REAL_POLL=0
 EOF
 chmod 600 .env
+)
+```
 
-docker compose pull && docker compose up -d
+Откройте `/home/bitrix/bank-import/.env` в редакторе на сервере. Сверьте
+`BANK_LICENSE_PORTAL`, внесите ключ и после акцепта укажите редакцию соглашения
+и идентификатор администратора по [инструкции](CLIENT_VERSION.md). Пока эти поля
+пусты, доступна проверка сайта, импорт заблокирован. После заполнения примените
+настройки повторным запуском следующего блока.
+
+```bash
+cd /home/bitrix/bank-import &&
+  docker compose config --quiet &&
+  docker compose pull && docker compose up -d
 ```
 
 ⚠ Секреты генерируются НА МЕСТЕ через `openssl` — в переписку и в историю команд попадает
