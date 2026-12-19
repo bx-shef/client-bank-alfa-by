@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import { FAQ, FAQ_AGENT_PROMPT, FAQ_INTRO } from '../app/utils/faq'
 import { articles, installCall, installExtras, publishGuide, type InstallCall } from '../app/utils/installGuide'
 
 function portal() {
@@ -19,6 +20,21 @@ function portal() {
   })
   return { call, pages, options }
 }
+
+it('передаёт в Note вводный текст и каждый ответ /help ровно один раз без инструкции для ИИ', async () => {
+  const { call, pages } = portal()
+  await publishGuide(call)
+  const texts = pages.map(page => String(page.markdown))
+  const guide = texts.join('\n\n')
+  expect(guide).toContain(FAQ_INTRO)
+  expect(guide).not.toContain(FAQ_AGENT_PROMPT)
+  const sections = texts.flatMap(text => text.split(/^## /m).slice(1))
+  for (const { id, question, answer } of FAQ) {
+    const matches = sections.filter(section => section.startsWith(question + '\n'))
+    expect(matches, id).toHaveLength(1)
+    expect(matches[0]?.trim(), id).toBe([question, ...answer].join('\n\n'))
+  }
+})
 
 it('публикует четыре статьи, дополняет неполную установку, сохраняет правки клиента', async () => {
   const { call, pages } = portal()
