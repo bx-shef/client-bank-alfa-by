@@ -30,6 +30,26 @@ export function useBankInvite() {
   /** Непустое сразу после удачной отправки — подпись «отправлено такому-то». */
   const sentTo = ref('')
 
+  /** Старые контакты и часть ответов диалога содержат только номер сотрудника. */
+  async function resolveName(id: string, label?: string): Promise<string> {
+    const known = label?.trim()
+    if (known && known !== id && known !== 'сотрудник #' + id) return known
+    if (!/^[1-9]\d*$/.test(id)) return ''
+    try {
+      const frame = b24.get()
+      if (!frame) return ''
+      const response = await frame.actions.v2.call.make<{ ID: string, NAME?: string, LAST_NAME?: string }[]>({
+        method: 'user.get', params: { filter: { ID: Number(id), ACTIVE: true } }
+      })
+      const users = response.getData()?.result
+      if (!response.isSuccess || !Array.isArray(users)) return ''
+      const match = users.find(user => String(user.ID) === id)
+      return [match?.NAME, match?.LAST_NAME].filter(Boolean).join(' ').trim()
+    } catch {
+      return ''
+    }
+  }
+
   /**
    * Открыть штатный диалог выбора сотрудника.
    *
@@ -47,7 +67,8 @@ export function useBankInvite() {
       }
       const selected = await frame.dialog.selectUser()
       if (!selected) return null // закрыли диалог — это не ошибка и не повод что-то писать
-      return { id: String(selected.id ?? ''), name: String(selected.name ?? '') }
+      const id = String(selected.id ?? '')
+      return { id, name: await resolveName(id, selected.name) }
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Не удалось открыть выбор сотрудника'
       return null
@@ -59,6 +80,10 @@ export function useBankInvite() {
     const a = frameAuth()
     error.value = ''
     sentTo.value = ''
+    if (!user.name.trim() || user.name.trim() === user.id) {
+      error.value = 'Не удалось проверить имя. Выберите сотрудника заново.'
+      return false
+    }
     if (!a) {
       error.value = 'Отправка доступна только внутри портала Bitrix24'
       return false
@@ -92,11 +117,14 @@ export function useBankInvite() {
   async function loadContact(): Promise<void> {
     const a = frameAuth()
     if (!a) return
+    const previous = contact.value
     try {
       const res = await $fetch<{ contact?: BankContact | null }>('/api/bank/contact', { headers: authHeaders(a) })
-      contact.value = res?.contact ?? null
+      const saved = res?.contact
+      const name = saved ? await resolveName(saved.userId, saved.name) : ''
+      if (contact.value === previous) contact.value = saved ? { userId: saved.userId, name } : null
     } catch {
-      contact.value = null
+      if (contact.value === previous) contact.value = null
     }
   }
 

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ArrowRightLIcon from '@bitrix24/b24icons-vue/outline/ArrowRightLIcon'
 import {
   LANDING_TITLE,
   LANDING_META_DESCRIPTION,
@@ -9,13 +8,11 @@ import {
   LANDING_STEPS,
   LANDING_FEATURES,
   LANDING_SECURITY,
-  LANDING_CASE,
+  LANDING_QUESTIONS,
   LANDING_PRICING,
-  LANDING_INTEGRATORS,
   LANDING_DEMO,
   LANDING_BANK_CONNECT,
-  LANDING_FORMATS,
-  LANDING_MARKET_URL
+  LANDING_FORMATS
 } from '~/utils/landing'
 import { B24_BOOKING_URL } from '~/utils/booking'
 import { useLocalMode } from '~/composables/useLocalMode'
@@ -24,8 +21,7 @@ definePageMeta({ layout: 'landing' })
 
 // SEO лендинга живёт ЗДЕСЬ, а не в корневом `app.vue` (#425): корень применяется и к служебным
 // страницам, и они уносили в выдачу мету главной. Полный набор (canonical, og:url, og:site_name,
-// og:locale, twitter) собирает общий композабл — половину набора легко забыть, что с `/partners`
-// и случилось.
+// og:locale и twitter) собирает общий композабл.
 usePublicPageSeo({
   route: '/',
   title: LANDING_TITLE,
@@ -34,25 +30,21 @@ usePublicPageSeo({
 })
 
 const { reachGoal } = useMetrikaGoal()
-// Локальный режим форка (#39): листинг Маркета — НАШ; на клоне кнопки Маркета скрыты, и главной
-// становится заявка.
 const localMode = useLocalMode()
-
 // Вид v2 (#801): общие классы карточек и подписей — одной строкой, чтобы секции не разъехались.
-const CARD = 'rounded-2xl border border-(--tai-border) bg-(--tai-surface) p-6'
+const CARD = 'bank-card rounded-2xl border border-(--tai-border) bg-(--tai-surface) p-6'
 const EYEBROW = 'text-xs font-semibold uppercase tracking-[0.12em] text-(--tai-accent) mb-2'
 const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
 </script>
 
 <template>
-  <div>
-    <!-- HERO (вид v2, #801): заголовок с перелив-акцентом, ОДНА главная кнопка — установка из
-         Маркета; демо и заявка — второстепенные. Справа — схема пути платежа (синтетика). -->
+  <div class="bank">
+    <!-- HERO -->
     <section
       id="hero"
       class="hero-fade-in px-[22px] lg:px-8 pt-[56px] sm:pt-[88px] pb-[48px] sm:pb-[72px]"
     >
-      <div class="max-w-[1080px] mx-auto flex flex-col lg:flex-row lg:items-center gap-10 lg:gap-12">
+      <div class="max-w-[1120px] mx-auto flex flex-col lg:flex-row lg:items-center gap-10 lg:gap-12">
         <div class="flex flex-col items-start gap-5 flex-1 lg:max-w-[580px]">
           <div class="flex flex-wrap items-center gap-3">
             <span :class="EYEBROW">{{ LANDING_HERO.eyebrow }}</span>
@@ -62,7 +54,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
           <h1 class="text-4xl sm:text-5xl font-bold leading-[1.08] tracking-tight text-(--tai-text)">
             {{ LANDING_HERO.titleLead }}
             <span
-              class="bg-clip-text text-transparent"
+              class="block bg-clip-text text-transparent"
               style="background-image: var(--tai-iris-text)"
             >{{ LANDING_HERO.titleAccent }}</span>
           </h1>
@@ -73,18 +65,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
 
           <div class="flex flex-wrap items-center gap-3">
             <B24Button
-              v-if="!localMode"
-              :label="LANDING_HERO.installCta"
-              :to="LANDING_MARKET_URL"
-              target="_blank"
-              rel="noopener noreferrer"
-              color="air-primary"
-              size="lg"
-              @click="reachGoal('market_click')"
-            />
-            <B24Button
-              v-else
-              label="Оставить заявку"
+              :label="localMode ? 'Оставить заявку' : 'Тест 15 дней'"
               href="#brief"
               :external="true"
               :no-rel="true"
@@ -146,7 +127,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
       </div>
 
       <!-- Банки и форматы — текстом, без логотипов (решение владельца, #802). -->
-      <div class="max-w-[1080px] mx-auto mt-10 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-(--tai-text-3)">
+      <div class="max-w-[1120px] mx-auto mt-10 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-(--tai-text-3)">
         <span class="font-semibold text-(--tai-text-2)">Банки и форматы:</span>
         <span
           v-for="f in LANDING_FORMATS"
@@ -157,7 +138,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
 
     <!-- БЫЛО → СТАЛО (на месте цифр макета: «0 мин» и др. помечены «сверить» и не публикуются). -->
     <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
-      <div class="max-w-[1080px] mx-auto grid gap-4 md:grid-cols-2">
+      <div class="max-w-[1120px] mx-auto grid gap-4 md:grid-cols-2">
         <div :class="CARD">
           <div :class="EYEBROW">
             Было
@@ -181,7 +162,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
 
     <!-- КАК ЭТО РАБОТАЕТ -->
     <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
-      <div class="max-w-[1080px] mx-auto">
+      <div class="max-w-[1120px] mx-auto">
         <div :class="EYEBROW">
           Как это работает
         </div>
@@ -214,7 +195,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
       id="demo"
       class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]"
     >
-      <div class="max-w-[1080px] mx-auto">
+      <div class="max-w-[1120px] mx-auto">
         <div :class="EYEBROW">
           Демо
         </div>
@@ -257,9 +238,10 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
           </p>
           <B24Button
             :label="LANDING_DEMO.customDevCta"
-            href="#brief"
+            :href="B24_BOOKING_URL"
+            target="_blank"
+            rel="noopener noreferrer"
             :external="true"
-            :no-rel="true"
             color="air-secondary-accent"
             size="lg"
             class="shrink-0"
@@ -271,7 +253,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
 
     <!-- БЕЗОПАСНОСТЬ -->
     <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
-      <div class="max-w-[1080px] mx-auto">
+      <div class="max-w-[1120px] mx-auto">
         <div :class="EYEBROW">
           Безопасность и данные
         </div>
@@ -297,7 +279,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
 
     <!-- ПОЧЕМУ МЫ -->
     <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
-      <div class="max-w-[1080px] mx-auto">
+      <div class="max-w-[1120px] mx-auto">
         <div :class="EYEBROW">
           Почему мы
         </div>
@@ -322,140 +304,127 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
       </div>
     </section>
 
-    <!-- КЕЙС — блок оставлен под реальные данные; цифр нет намеренно (#802). -->
-    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
-      <div :class="[CARD, 'max-w-[1080px] mx-auto p-7 sm:p-8 flex flex-col md:flex-row md:items-center gap-6']">
-        <div class="flex-1">
-          <div :class="EYEBROW">
-            {{ LANDING_CASE.eyebrow }}
-          </div>
-          <h2 :class="[H2, 'mb-3']">
-            {{ LANDING_CASE.title }}
-          </h2>
-          <p class="text-base text-(--tai-text-2) leading-relaxed">
-            {{ LANDING_CASE.text }}
-          </p>
-        </div>
-        <div class="md:w-[340px] rounded-xl border border-(--tai-border) bg-(--tai-surface-2) p-4">
-          <div class="text-sm font-semibold text-(--tai-text)">
-            {{ LANDING_CASE.chatTitle }}
-          </div>
-          <div class="text-xs text-(--tai-text-3)">
-            {{ LANDING_CASE.chatText }}
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ЦЕНЫ: приложение (подписка Маркета) и внедрение. Сумм нет — тариф в карточке Маркета. -->
-    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
-      <div class="max-w-[1080px] mx-auto">
-        <div :class="EYEBROW">
-          Цены
-        </div>
-        <h2 :class="[H2, 'mb-8']">
-          {{ LANDING_PRICING.title }}
-        </h2>
-        <div class="grid gap-4 md:grid-cols-2">
-          <!-- Карточка листинга Маркета — НАШ промо-канал, в локальном режиме скрыта (#39). -->
-          <div
-            v-if="!localMode"
-            data-testid="pricing-app"
-            :class="[CARD, 'flex flex-col items-start gap-3']"
-          >
-            <span class="rounded-full px-3 py-1 text-xs font-medium bg-(--tai-accent-soft) text-(--tai-accent-on-soft)">{{ LANDING_PRICING.app.tag }}</span>
-            <h3 class="text-xl font-semibold text-(--tai-text)">
-              {{ LANDING_PRICING.app.title }}
-            </h3>
-            <p class="text-sm text-(--tai-text-3)">
-              {{ LANDING_PRICING.app.text }}
-            </p>
-            <B24Button
-              :label="LANDING_HERO.installCta"
-              :to="LANDING_MARKET_URL"
-              target="_blank"
-              rel="noopener noreferrer"
-              color="air-primary"
-              @click="reachGoal('market_card_click')"
-            />
-          </div>
-          <div :class="[CARD, 'flex flex-col items-start gap-3']">
-            <span class="rounded-full px-3 py-1 text-xs font-medium bg-(--tai-surface-2) text-(--tai-text-2)">{{ LANDING_PRICING.service.tag }}</span>
-            <h3 class="text-xl font-semibold text-(--tai-text)">
-              {{ LANDING_PRICING.service.title }}
-            </h3>
-            <p class="text-sm text-(--tai-text-3)">
-              {{ LANDING_PRICING.service.text }}
-            </p>
-            <B24Button
-              :label="LANDING_PRICING.service.cta"
-              href="#brief"
-              :external="true"
-              :no-rel="true"
-              color="air-secondary-accent"
-              @click="reachGoal('pricing_brief_click')"
-            />
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ИНТЕГРАТОРАМ -->
-    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
-      <div :class="[CARD, 'max-w-[1080px] mx-auto p-7 sm:p-8']">
-        <h2 :class="[H2, 'mb-3']">
-          Интеграторам Bitrix24
-        </h2>
-        <p class="text-base text-(--tai-text-2) max-w-3xl leading-relaxed mb-5">
-          {{ LANDING_INTEGRATORS }}
-        </p>
-        <B24Button
-          label="Условия для партнёров"
-          to="/partners"
-          color="air-secondary-accent"
-          @click="reachGoal('partners_open')"
-        >
-          <template #trailing>
-            <ArrowRightLIcon class="size-5" />
-          </template>
-        </B24Button>
-      </div>
-    </section>
-
-    <!-- ФОРМА ЗАЯВКИ -->
     <section
-      id="brief"
-      class="px-[22px] lg:px-8 py-[40px] sm:py-[64px]"
+      v-if="!localMode"
+      id="pricing"
     >
-      <div :class="[CARD, 'max-w-[1080px] mx-auto p-0 sm:p-0 grid gap-6 md:grid-cols-2 overflow-hidden']">
-        <div class="p-7 sm:p-10 flex flex-col justify-center gap-3">
-          <h2 :class="H2">
-            Нужна доработка или внедрение?
-          </h2>
-          <p class="text-base text-(--tai-text-2)">
-            Ответим в течение рабочего дня. Интеграторам —
-            <NuxtLink
-              to="/partners"
-              class="text-(--tai-accent) underline decoration-(--tai-link-line) underline-offset-2"
-            >условия партнёрства</NuxtLink>.
-          </p>
-          <div>
-            <B24Button
-              label="Назначить созвон"
-              :to="B24_BOOKING_URL"
+      <div
+        id="price"
+        class="wrap"
+      >
+        <h2>Цена</h2>
+        <p class="lead">
+          Годовая лицензия на один портал Битрикс24. Базовая цена для резидентов Беларуси без НДС.
+        </p>
+        <div class="plans">
+          <article
+            v-for="(plan, key) in LANDING_PRICING"
+            :key="key"
+            :data-testid="'pricing-' + key"
+            class="bank-card plan"
+            :class="{ annual: key === 'client' }"
+          >
+            <span class="tag">{{ plan.tag }}</span>
+            <h3>{{ plan.title }}</h3>
+            <div class="amount">
+              {{ plan.price }} <small>{{ plan.period }}</small>
+            </div>
+            <p>{{ plan.text }}</p>
+            <a
+              href="#brief"
+              class="cta"
+              @click="reachGoal('pricing_brief_click')"
+            >{{ plan.cta }}</a>
+          </article>
+        </div>
+        <p class="mt-6">
+          Стандартная установка и первичная настройка входят в тест. Дополнительные работы согласуем отдельно. Итоговая стоимость и налоги указаны в счёте. <a
+            class="underline"
+            href="https://license.bx-shef.by/offer/shef.bankimport"
+          >Публичная оферта</a>
+        </p>
+      </div>
+    </section>
+    <section id="faq">
+      <div class="wrap">
+        <h2>Частые вопросы</h2>
+        <details
+          v-for="[question, answer] in LANDING_QUESTIONS"
+          :key="question"
+        >
+          <summary>{{ question }}</summary>
+          <p>{{ answer }}</p>
+        </details>
+      </div>
+    </section>
+    <section id="brief">
+      <div class="wrap final">
+        <div>
+          <h2>{{ localMode ? 'Оставить заявку' : 'Попробуйте на своей выписке' }}</h2>
+          <template v-if="!localMode">
+            <p class="lead">
+              Оставьте контакты. Мы уточним организацию и адрес портала, поможем оформить заявку и подключить банк.
+            </p>
+            <ul class="list-disc pl-5 mb-6">
+              <li>15 дней бесплатного тестирования</li>
+              <li>Установка на вашем сервере</li>
+              <li>Альфа-Банк и Приорбанк онлайн или импорт из файла</li>
+            </ul>
+            <a
+              class="underline"
+              :href="B24_BOOKING_URL"
               target="_blank"
               rel="noopener noreferrer"
-              color="air-tertiary-accent"
               @click="reachGoal('booking_click')"
-            />
-          </div>
+            >Назначить созвон</a>
+          </template>
         </div>
-        <div class="p-4 sm:p-6 bg-(--tai-surface-2)">
+        <div class="request">
+          <h3>{{ localMode ? 'Заявка' : 'Заявка на тест' }}</h3>
           <BriefForm />
         </div>
       </div>
     </section>
-
     <MobileBriefCta />
   </div>
 </template>
+
+<style scoped>
+.bank { color: var(--tai-text); background: var(--tai-bg); line-height: 1.55; overflow-wrap: anywhere; }
+.bank > section { padding: 72px 20px; scroll-margin-top: 76px; }
+.bank #hero { padding-block: 64px 56px; background: var(--tai-bg-glow); }
+.bank > section:nth-child(even), .bank #brief { background-color: var(--tai-surface-2); }
+.wrap { max-width: 1120px; margin: auto; scroll-margin-top: 88px; }
+.bank h1 { font-size: clamp(32px, 5vw, 56px); line-height: 1.06; letter-spacing: -.03em; }
+.bank h2 { font-size: clamp(26px, 3.4vw, 38px); font-weight: 700; line-height: 1.12; letter-spacing: -.02em; margin-bottom: 16px; }
+.bank h3 { font-size: 19px; font-weight: 700; }
+.bank .bank-card { background-color: var(--tai-surface); border: 1px solid var(--tai-border); border-radius: 20px; padding: 22px; box-shadow: var(--tai-sh-1); }
+.bank-card p, details p { color: var(--tai-text-2); font-size: 15px; }
+.lead, .bank #hero p:first-of-type { font-size: clamp(17px, 2vw, 20px); color: var(--tai-text-2); }
+.lead { margin-bottom: 30px; }
+.bank #hero a, .cta { display:inline-flex; align-items:center; justify-content:center; border-radius:999px; min-height:48px; padding: 0 24px; font-weight:600; font-size:16px; }
+.cta { color: var(--tai-accent-on-soft); border:1px solid var(--tai-border-strong); margin-top:auto; }
+.annual .cta, .bank #hero a[href="#brief"] { background:var(--tai-iris-fill); color:white; box-shadow:var(--tai-sh-fill); border:0; }
+.cta:hover { filter:brightness(.94); }
+.plans, .final { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+#price { max-width: 840px; }
+.plan { display:flex; flex-direction:column; gap:14px; }
+.plan p { margin-bottom:10px; }
+.bank .annual { border:2px solid transparent; background:linear-gradient(white,white) padding-box,linear-gradient(105deg,#6455ff,#42baff,#74ffe2) border-box; }
+.tag { background:var(--tai-accent-soft); color:var(--tai-accent-on-soft); border-radius:99px; padding:3px 10px; font-size:12px; font-weight:600; }
+.amount { font-size:32px; font-weight:700; margin:8px 0; }
+.amount small { font-size:14px; font-weight:500; color:var(--tai-text-3); }
+details { padding:18px 0; border-bottom:1px solid var(--tai-border); }
+summary { cursor:pointer; font-size:18px; font-weight:600; }
+details p { margin-top:10px; max-width:75ch; }
+.final { background:var(--tai-iris-fill); color:white; border-radius:28px; padding:44px; gap:32px; }
+.final h2, .final a, .final .lead { color:white; }
+.request { background:white; color:var(--tai-text); border-radius:20px; padding:20px; min-width:0; }
+@media(max-width: 800px) {
+  .bank > section, .bank #hero { padding:42px 18px; }
+  .plans, .final { grid-template-columns:minmax(0,1fr); }
+  .final { padding:24px 14px 14px; }
+  .request { padding:14px 4px; }
+  .request h3 { padding-left:14px; }
+}
+</style>

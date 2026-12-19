@@ -5,8 +5,6 @@ import { useIsAdmin } from '~/composables/useIsAdmin'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { SETTINGS_SECTIONS, showsChatPreview, type SettingsSectionId } from '~/utils/settingsSections'
 import { SAVE_BLOCKED_MESSAGE, SETTINGS_LOAD_FAILED_TITLE } from '~/utils/settingsLoadFailure'
-import LoaderWaitIcon from '@bitrix24/b24icons-vue/animated/LoaderWaitIcon'
-import SignIcon from '@bitrix24/b24icons-vue/main/SignIcon'
 
 // Форма настроек приложения: навигация по разделам + активный раздел + общие Save/Cancel.
 //
@@ -103,7 +101,8 @@ async function cancel(): Promise<void> {
     class="mx-auto flex min-h-full w-full max-w-lg flex-1 flex-col items-center justify-center gap-3 px-4 text-center"
     data-testid="checking"
   >
-    <LoaderWaitIcon
+    <B24Icon
+      name="i-bx24-animated-loader-wait"
       class="size-12"
       aria-hidden="true"
     />
@@ -127,7 +126,8 @@ async function cancel(): Promise<void> {
     class="mx-auto flex min-h-full w-full max-w-lg flex-1 flex-col items-center justify-center gap-3 px-4 text-center"
     data-testid="loading"
   >
-    <LoaderWaitIcon
+    <B24Icon
+      name="i-bx24-animated-loader-wait"
       class="size-12"
       aria-hidden="true"
     />
@@ -146,7 +146,7 @@ async function cancel(): Promise<void> {
     >
       <B24Alert
         v-if="!enabled"
-        :icon="SignIcon"
+        icon="i-bx24-main-sign"
         color="air-secondary-accent-2"
         title="Режим предпросмотра."
         description="Работа формы возможна только в Bitrix24."

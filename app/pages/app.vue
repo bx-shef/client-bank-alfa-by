@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import SettingsIcon from '@bitrix24/b24icons-vue/outline/SettingsIcon'
-import UploadFileIcon from '@bitrix24/b24icons-vue/outline/UploadFileIcon'
 import { splitByDirection } from '~/utils/statement'
 import { SETTINGS_LOAD_FAILED_TITLE } from '~/utils/settingsLoadFailure'
 import type { OperationDirection, StatementItem } from '~/types/statement'
@@ -11,6 +9,7 @@ import { useSetupStatus } from '~/composables/useSetupStatus'
 import { useRecentOperations } from '~/composables/useRecentOperations'
 import { useActivityImportMetrics } from '~/composables/useActivityImportMetrics'
 import { useSliderRedirect } from '~/composables/useSliderRedirect'
+import { useLocalMode } from '~/composables/useLocalMode'
 import { useIsAdmin } from '~/composables/useIsAdmin'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { useSettingsSync } from '~/composables/useSettingsSync'
@@ -514,7 +513,7 @@ const route = useRoute()
 // под `?preview=1` — синтетический демо-набор для скриншотов и визуальных тестов. Раньше в портале
 // список был жёстко пуст, хотя реестр в настройках уже показывал те же операции своим endpoint'ом.
 const {
-  operations: recentOps, total: recentTotal, truncated: recentTruncated,
+  operations: recentOps, configured: registryConfigured, total: recentTotal, truncated: recentTruncated,
   loading: recentLoading, loaded: recentLoaded, error: recentError, load: loadRecentOps
 } = useRecentOperations()
 
@@ -612,13 +611,14 @@ const totalLabel = computed(() =>
 // `?preview=1&empty=1` — пустой старт без портала (#795): иначе увидеть его глазами и в тестах негде,
 // превью всегда несёт синтетический набор операций.
 const previewEmpty = computed(() => previewMode.value && route.query.empty === '1')
-const items = computed<ShownOperation[]>(() => (previewMode.value ? (previewEmpty.value ? [] : PREVIEW_SHOWN) : recentOps.value))
+const items = computed<ShownOperation[]>(() => (previewMode.value ? (previewEmpty.value ? [] : PREVIEW_SHOWN) : recentLoading.value ? [] : recentOps.value))
 
 /** Фильтр по НАШЕМУ реквизиту (#805) — поверх уже загруженного списка, без запроса. При обрезке
  *  страницей реестра он отбирает только из загруженного, и об этом говорит та же подпись обрезки. */
 const accountOptions = computed(() => accountFilterOptions(items.value))
 const accountFilter = ref('')
-watch(accountOptions, (opts) => {
+watch([accountOptions, recentLoading], ([opts, loading]) => {
+  if (loading) return
   if (accountFilter.value && !opts.some(o => o.value === accountFilter.value)) {
     accountFilter.value = ''
     page.value = 1
@@ -716,6 +716,7 @@ const status = computed<ImportRunSummary>(() =>
     : liveStatus.value)
 
 // Admin gate (drives which setup banner shows). Resolved after useB24().init().
+const localMode = useLocalMode()
 const { inPortal, isAdmin, check: checkAdmin } = useIsAdmin()
 // Кнопка «Настройки» и действие «Проверить настройки» — только тому, кто может настраивать (#775):
 // не-админ попадал в отказ «Настройки доступны только администратору».
@@ -747,7 +748,7 @@ const isLauncher = computed(() => launch.value === 'launcher')
 /** Портал отказал в слайдере — показываем кнопку, а не мёртвую страницу. */
 const sliderFailed = ref(false)
 
-const configured = computed(() => chatSettings.settings.chat.dialogId !== '')
+const configured = computed(() => !!(chatSettings.settings.chat.dialogId || chatSettings.settings.debitChat?.dialogId))
 // Settings are «ready» to decide the view: outside the portal there's nothing to load;
 // inside, only once chatSettings.load() has resolved. Gating on this avoids a flash of the
 // "not configured" banner while the fetch is still in flight for an already-configured portal.
@@ -797,8 +798,11 @@ const opsKnownEmpty = computed(() => previewMode.value ? items.value.length === 
 const setupSaysNothing = computed(() => previewMode.value
   ? (setup.loaded.value ? (setup.error.value !== '' || setup.status.value.connectedAccounts === 0) : true)
   : setup.loaded.value && (setup.error.value !== '' || setup.status.value.connectedAccounts === 0))
+const registryMissing = computed(() => !previewMode.value && recentLoaded.value && !recentError.value
+  && !recentLoading.value && registryConfigured.value === false)
 const showEmptyStart = computed(() =>
-  !settingsFailed.value && statusReady.value && status.value.state === 'never'
+  !registryMissing.value && !recentError.value
+  && !settingsFailed.value && statusReady.value && status.value.state === 'never'
   && opsKnownEmpty.value && setupSaysNothing.value
   && (previewMode.value || (activityMetricsLoaded.value && !activityMetricsFailed.value && !activitiesCreated.value)))
 const showStatusCard = computed(() => statusReady.value && !showEmptyStart.value)
@@ -826,7 +830,9 @@ const { isBitrixMobile } = useDevice()
 // `setTitle('Выписка по счёту')` перекрыл бы уже поставленный заголовок «Настройки», а
 // `fitWindow()` подогнал бы высоту слайдера под вёрстку, которой на экране нет. Плюс три
 // холостых запроса (у не-админа один — заведомый 403) и вспышка чужого экрана.
-const leavingToSlider = computed(() => useSliderRedirect().target.value !== null)
+// При входе из /open с place=app-main главная сама является целью перехода.
+const sliderRedirect = useSliderRedirect()
+const leavingToSlider = computed(() => sliderRedirect.target.value !== null && sliderRedirect.target.value !== '/app')
 
 /** Отметка предыдущего автооткрытия в этой вкладке — страховка от бесконечного открытия. */
 function lastMainSliderAt(): number | null {
@@ -962,7 +968,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
             <!-- Подпись у «Загрузить выписку» есть всегда (#805); у «Настроек» ниже `sm` — только
                  иконка с `aria-label`. -->
             <B24Button
-              :icon="UploadFileIcon"
+              icon="i-bx24-outline-upload-file"
               color="air-primary"
               size="sm"
               aria-label="Загрузить выписку"
@@ -973,7 +979,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
 
             <B24Button
               v-if="canOpenSettings"
-              :icon="SettingsIcon"
+              icon="i-bx24-outline-settings"
               color="air-secondary-no-accent"
               size="sm"
               aria-label="Настройки"
@@ -1024,11 +1030,14 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
           </div>
         </div>
 
+        <ImportShareLink v-if="inPortal && !isLauncher && !previewMode" />
+        <BankSupport v-if="localMode && inPortal && !isLauncher && !previewMode" />
+
         <!-- Ручная загрузка в мобильном — ОТДЕЛЬНОЙ кнопкой в теле, а не в шапке: шапки там нет,
              а загрузка файла с телефона — ровно то, ради чего приложение и открывают в дороге. -->
         <B24Button
           v-if="isBitrixMobile && !isLauncher"
-          :icon="UploadFileIcon"
+          icon="i-bx24-outline-upload-file"
           color="air-primary"
           size="md"
           label="Загрузить выписку"
@@ -1048,14 +1057,13 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
           data-testid="settings-load-failed"
         />
 
-        <!-- App not configured yet (no notification chat chosen). Admins get a call-to-action
-           with a shortcut to the settings; everyone else is told an admin is setting it up. -->
+        <!-- Поля чатов управляют уведомлениями. Доступ к операциям сохраняется и без них. -->
         <template v-if="showSetupBanner">
           <B24Alert
             v-if="isAdmin"
             color="air-primary-warning"
-            title="Приложение не настроено"
-            description="Выберите чат для уведомлений в настройках — после этого приложение начнёт присылать операции и записывать их в CRM."
+            title="Чаты уведомлений не выбраны"
+            description="Выберите чат для каждого направления, по которому нужны уведомления. Запись в CRM работает и без чатов."
             class="mb-5"
           />
           <B24Button
@@ -1068,37 +1076,13 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
           <B24Alert
             v-else
             color="air-secondary-accent"
-            title="Приложение ещё настраивается"
-            description="Администратор портала завершает настройку. Импорт выписок станет доступен после этого."
+            title="Уведомления в чат не настроены"
+            description="Выписки можно загружать. Если нужны уведомления, попросите администратора выбрать чаты."
             class="mb-5"
-          />
-          <B24Card
-            v-if="!previewMode && recentLoaded && activityMetricsLoaded && !activityMetricsFailed"
-            class="w-full mb-5"
-            data-testid="activity-import-summary"
-          >
-            <h2 class="text-lg font-semibold">
-              Сводка импорта
-            </h2>
-            <p class="mt-2">
-              {{ activitiesCreated === null ? 'Нет данных о созданных делах' : `Создано дел: ${activitiesCreated}` }}
-            </p>
-            <p class="mt-2 text-sm text-(--ui-color-base-3)">
-              Накопительные счётчики с последнего сброса; выбранный период на них не влияет. При сбое записи счётчики могут быть неполными.
-            </p>
-          </B24Card>
-          <B24Alert
-            v-if="!previewMode && recentLoaded && activityMetricsFailed"
-            color="air-primary-warning"
-            title="Не удалось загрузить сводку импорта"
-            class="w-full mb-5"
           />
         </template>
 
-        <!-- Real operations view (empty until the backend feed, #5). Shown once settings are
-           ready and the app is configured; hidden while unconfigured (setup banner) or while
-           the in-portal settings fetch is still resolving (avoids a flash either way). -->
-        <template v-else-if="settingsReady">
+        <template v-if="settingsReady">
           <!-- ⚠ Полоса статуса и карточка доработок живут СНАРУЖИ ветки «есть операции»: список
                в портале пуст до бэкенд-фида (#5), и внутри неё они не показались бы НИКОГДА —
                то есть настроенный портал остался бы и без статуса импорта, и без кнопки
@@ -1182,7 +1166,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
               <div class="mt-4 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                 <B24Button
                   v-if="canOpenSettings"
-                  :icon="SettingsIcon"
+                  icon="i-bx24-outline-settings"
                   label="Подключить банк"
                   color="air-primary"
                   class="min-h-11 justify-center sm:min-h-0"
@@ -1190,7 +1174,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
                   @click="openSettings"
                 />
                 <B24Button
-                  :icon="UploadFileIcon"
+                  icon="i-bx24-outline-upload-file"
                   label="Загрузить выписку"
                   :color="canOpenSettings ? 'air-secondary-accent' : 'air-primary'"
                   class="min-h-11 justify-center sm:min-h-0"
@@ -1281,7 +1265,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
                    считает СЕРВЕР по сырой странице (маппер отбрасывает битые элементы, и сравнение
                    с длиной списка объявляло бы обрезку там, где её нет). -->
               <p
-                v-else-if="recentTruncated"
+                v-else-if="!recentLoading && recentTruncated"
                 class="mt-3 text-xs text-(--ui-color-base-3)"
               >
                 В периоде {{ totalLabel }} — загружены последние {{ recentOps.length }}. Более короткий срок покажет остальные; весь реестр целиком — в смарт-процессе «Платежи».{{ accountOptions.length ? ' Фильтр по реквизиту отбирает только из загруженных.' : '' }}
@@ -1296,10 +1280,22 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
 
             <!-- `reserve-rows` держит высоту страницы: последняя страница короче, и без резерва
                  кнопки пагинации прыгали вверх под курсором. -->
-            <!-- ⚠ Пустое состояние называет ПЕРИОД: умолчание «появятся после первой
-                 синхронизации» на портале с полугодом импорта читается как поломка, хотя причина —
-                 выбранный срок. Пока грузим — молчим о причинах вовсе. -->
+            <B24Alert
+              v-if="registryMissing && !periodReversed"
+              color="air-primary"
+              title="Реестр «Платежи» не настроен"
+              :description="canOpenSettings ? 'В настройках приложения нажмите «Настроить смарт-процессы».' : 'Попросите администратора настроить смарт-процессы.'"
+              data-testid="registry-missing"
+            />
+            <p
+              v-else-if="!recentError && !recentLoading && !periodReversed && items.length && !shown.length"
+              class="py-5 text-center"
+              data-testid="operations-filter-empty"
+            >
+              По выбранным фильтрам операций нет. Выберите «Все» в фильтрах над списком.
+            </p>
             <OperationList
+              v-else-if="!recentError && !periodReversed"
               :items="paged"
               :currency-in-header="headerCurrency !== ''"
               :reserve-rows="shown.length > perPage ? perPage : 0"

@@ -1,6 +1,6 @@
 # Наши HTTP-роуты: авторизация и коды
 
-> Last reviewed: 2026-09-30
+> Last reviewed: 2026-12-19
 
 Справочник по **входящим** запросам к нашему backend (`server/api/**`). Не путать с
 [`REST_METHODS.md`](REST_METHODS.md) — там учёт **исходящих** вызовов к Bitrix24.
@@ -35,12 +35,12 @@
 | POST | `/api/chat-settings` | **F+A** | **да** | 200, 400, 403, 502 | — |
 | GET | `/api/chat-search` | F | нет | 200, 400, 502 | — |
 | GET | `/api/setup-status` | **F+A** | **да** | 200, 400, 403, 409 | `import` |
-| POST | `/api/import` | F (multipart) | нет | 202, 400, 403, 409, 503 | `import`, `client_max_body_size 3m` |
+| POST | `/api/import` | F (multipart) | нет | 202, 400, 402 (`license_required`), 403, 409, 503 | `import`, `client_max_body_size 3m` |
 | GET | `/api/import/status` | F | нет | 200, 400, 403, 409 | `import` |
 | GET | `/api/import/batch?ids=` | F (+ скоуп по порталу И сотруднику в WHERE) | нет | 200, 400, 403, 409 | `import` |
 | GET | `/api/import/metrics` | F | нет | 200, 400, 403, 409 | `import` |
 | POST | `/api/import/metrics-reset` | **F+A** | **да** | 200, 400, 403, 409 | `import` |
-| POST | `/api/poll-now` | **F+A** + кулдаун (пер-портальный) | **да** | 200, 400, 403, 409, 429, 503 | `import` |
+| POST | `/api/poll-now` | **F+A** + кулдаун (пер-портальный) | **да** | 200, 400, 402 (`license_required`), 403, 409, 429, 503 | `import` |
 | GET | `/api/bank/callback` | **ST** | n/a | 200, 400, 502 | `import`; алиас `/oauth-priorbank-by/` (только Приор, #488) |
 | GET | `/api/bank/accounts` | **F+A** | **да** | 200, 400, 403, 409 | `import` |
 | POST | `/api/bank/disconnect` | **F+A** (member-scoped WHERE, адрес — неизменяемый `id`) | **да** | 200, 400, 403, 409 | `import` |
@@ -52,6 +52,8 @@
 | GET | `/api/app-rating` | F | нет | 200 (сбой → `{show:false}`), 400, 403, 409 | — |
 | POST | `/api/app-rating` | F | нет | 200, 400, 403, 409 | — |
 | GET | `/api/feedback` | P (булев `{enabled}`) | — | 200 | `import` |
+| GET | `/api/import/operations` | F | нет | 200, 400, 401, 403, 409, 502 | — |
+| POST | `/api/bank-support` | F + лицензия клиентской версии, обращение передаётся на сервер лицензий | нет | 200, 400, 401, 402, 404, 413, 429, 502, 503 | `import` |
 | POST | `/api/feedback` | F | нет | 200, 202 (outbox), 400, 403, 409, 502, 503 | `import` |
 | GET | `/api/ops/queues` | S | — | 200, 401 | — |
 | GET | `/api/ops/bank-health` | S | — | 200, 401, 503 | — |

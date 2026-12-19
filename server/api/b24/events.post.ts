@@ -7,13 +7,16 @@
 // lost install when Redis is down. See docs/B24_EVENTS.md.
 
 import { parseBracketForm } from '../../../app/utils/b24Events'
+import { handleBotJoin } from '../../utils/botJoin'
+import { resolveBotId } from '../../utils/chatBotSend'
+import { livePortalSdkCall } from '../../utils/liveDeps'
 import { dbQuery } from '../../db/client'
 import { handleEventRequest } from '../../utils/b24EventsHandler'
 import { getApplicationToken, saveToken, setSystemUserId } from '../../utils/tokenStore'
 import { LIVE_PORTAL_PURGE_DEPS, portalPurgeReasonText, purgePortalStorage } from '../../utils/portalPurge'
 import { encryptSecret } from '../../utils/secretCrypto'
 import { enqueueEvent, enqueueDeletion } from '../../queue/producers'
-import { incrementWithTtl } from '../../queue/connection'
+import { claimCooldownSlot, incrementWithTtl } from '../../queue/connection'
 import { admitDeferredClaim } from '../../utils/systemUser'
 import { rawOauthRefresh, verifyInstallMember, type OAuthFetchFn } from '../../utils/verifyInstallMember'
 import { useServerLogger } from '../../utils/serverLogger'
@@ -39,6 +42,24 @@ export default defineEventHandler(async (event) => {
   try {
     const raw = (await readRawBody(event)) || ''
     const payload = parseBracketForm(raw)
+
+    if (String(payload.event ?? '').startsWith('ONIMBOTV2')) {
+      // Не сохраняем тела сообщений, токены из data.bot.auth и тексты исключений SDK.
+      try {
+        const status = await handleBotJoin(payload, {
+          token: member => getApplicationToken(dbQuery, member),
+          claim: claimCooldownSlot,
+          portal: livePortalSdkCall,
+          resolve: resolveBotId
+        })
+        setResponseStatus(event, status)
+        return { ok: status === 200 }
+      } catch {
+        log.warning('Не удалось отправить приветствие бота')
+        setResponseStatus(event, 503)
+        return { ok: false }
+      }
+    }
 
     const result = await handleEventRequest(payload, {
       loadStoredToken: memberId => getApplicationToken(dbQuery, memberId),

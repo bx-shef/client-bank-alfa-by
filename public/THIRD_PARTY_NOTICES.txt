@@ -68,7 +68,8 @@ MIT LICENSE
   - Nuxt — © Nuxt contributors
   - Tailwind CSS — © Tailwind Labs, Inc.
   - @vueuse/core — © VueUse contributors
-  - Bitrix24 UI (@bitrix24/b24ui-nuxt), b24icons-vue, @bitrix24/b24jssdk(-nuxt)
+  - @bxshefby/b24ui-nuxt, @bxshefby/icons-json, @bxshefby/b24jssdk(-nuxt)
+    — ООО «БэИксШефБай», исходные библиотеки Bitrix24
     — © 2024 Bitrix24
   - qrcode — © Ryan Day
   - BullMQ — © Taskforce.sh Inc.  (backend)

@@ -8,7 +8,6 @@
 // nothing. The REAL protection is server-side (data endpoints check the session);
 // this is purely to avoid showing protected chrome to an unauthenticated visitor.
 import { ref, onMounted } from 'vue'
-import LoaderWaitIcon from '@bitrix24/b24icons-vue/animated/LoaderWaitIcon'
 
 const state = ref<'checking' | 'ok' | 'denied' | 'locked'>('checking')
 
@@ -39,7 +38,8 @@ onMounted(async () => {
       aria-live="polite"
       class="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-(--ui-color-base-3)"
     >
-      <LoaderWaitIcon
+      <B24Icon
+        name="i-bx24-animated-loader-wait"
         class="size-8"
         aria-hidden="true"
       />

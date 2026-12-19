@@ -25,7 +25,5 @@ function stubbedFetch(): AnyFetch {
   return fn as AnyFetch
 }
 
-const delegate = ((...args: unknown[]) => stubbedFetch()(...args)) as AnyFetch
-
-vi.mock('#build/fetch', () => ({ $fetch: delegate }))
-vi.mock('#build/fetch.mjs', () => ({ $fetch: delegate }))
+vi.mock('#build/fetch', () => ({ $fetch: (...args: unknown[]) => stubbedFetch()(...args) }))
+vi.mock('#build/fetch.mjs', () => ({ $fetch: (...args: unknown[]) => stubbedFetch()(...args) }))

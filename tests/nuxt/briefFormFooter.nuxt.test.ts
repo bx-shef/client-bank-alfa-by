@@ -33,8 +33,14 @@ describe('BriefForm', () => {
     const w = await mountSuspended(BriefForm)
     const src = w.find('iframe').attributes('src') ?? ''
     expect(src).toMatch(/^\/b24-form\.html\?/)
-    expect(decodeURIComponent(src)).toContain('form=inline/1/3c735r')
+    expect(decodeURIComponent(src)).toContain('form=inline/5/8i8drp&product=shef.bankimport&type=trial')
     expect(w.text()).not.toContain('Слот под CRM-форму')
+  })
+
+  it('не переопределяет свойства явно заданной формы', async () => {
+    setConfig({ b24FormId: '7', b24FormSecret: 'test', b24FormScriptUrl: 'https://cdn.bitrix24.by/loader_7.js' })
+    const w = await mountSuspended(BriefForm)
+    expect(w.get('iframe').attributes('src')).not.toMatch(/product=|type=/)
   })
 
   it('локальный режим числом (NUXT_PUBLIC_LOCAL_MODE=1 после destr) — заглушка, нашей формы нет', async () => {

@@ -72,16 +72,17 @@ function create() {
   /** Resolve a saved dialog id to a {value,label} for the picker WITHOUT a round-trip:
    *  the cached title (stored at pick time), else the name from the recent list.
    *  `undefined` means "name unknown here" — the caller asks the portal (below). */
+  const unavailable = 'Название чата недоступно'
   function seedOption(dialogId: string, title: string | undefined, recent: ChatOption[]): ChatOption | undefined {
     if (!dialogId) return undefined
-    if (title) return { value: dialogId, label: title }
+    if (title && title !== dialogId && title !== unavailable) return { value: dialogId, label: title }
     return recent.find(c => c.value === dialogId)
   }
 
   /** Ask the portal for a chat's title (im.dialog.get via our proxy). Used only when
    *  neither the cached title nor the recent list knows it — a chat configured long
    *  ago and since gone quiet otherwise showed as the raw `chat123`, which tells the
-   *  admin nothing about what is configured. Falls back to the id if the portal can't
+   *  admin nothing about what is configured. Shows a neutral label if the portal can't
    *  resolve it (deleted chat / no access) — the value must stay selectable either way. */
   async function resolveOption(dialogId: string): Promise<ChatOption> {
     const a = frameAuth()
@@ -91,10 +92,10 @@ function create() {
           headers: frameAuthHeaders(a),
           params: { id: dialogId }
         })
-        if (res.item?.label) return res.item
-      } catch { /* fall through to the id */ }
+        if (res.item?.value === dialogId && res.item.label && res.item.label !== dialogId) return res.item
+      } catch { /* сохраняем выбранный чат без названия */ }
     }
-    return { value: dialogId, label: dialogId }
+    return { value: dialogId, label: unavailable }
   }
 
   /** Resolve one picker's missing title and apply it — but ONLY if the id it was asked
@@ -109,7 +110,7 @@ function create() {
     target.value = opt
     // Cache the REAL name only: writing the raw id here would teach `seedOption` to treat it
     // as a known title forever, and the portal would never be asked again.
-    if (opt.label !== opt.value) settings[key].title = opt.label
+    if (opt.label !== unavailable) settings[key].title = opt.label
   }
 
   async function load() {
@@ -134,7 +135,7 @@ function create() {
       let recent: ChatOption[] = []
       try {
         recent = (await chatFetcher('', 0)).items
-      } catch { /* leave recent empty → id fallback */ }
+      } catch { /* запросим названия у портала */ }
       notifyOption.value = seedOption(settings.chat.dialogId, settings.chat.title, recent)
       errorOption.value = seedOption(settings.errorChat.dialogId, settings.errorChat.title, recent)
       debitOption.value = seedOption(settings.debitChat.dialogId, settings.debitChat.title, recent)

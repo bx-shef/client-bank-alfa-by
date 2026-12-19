@@ -25,7 +25,7 @@
 #
 # Использование (из каталога со стеком):
 #   bash prod-alfa-page-probe.sh                 # за вчера
-#   bash prod-alfa-page-probe.sh 2026-08-18      # за конкретный день
+#   DAY=2026-08-18 bash prod-alfa-page-probe.sh      # за конкретный день
 
 set -u
 
@@ -88,7 +88,11 @@ verdict() {
 
 # ── Дальше — ввод-вывод ─────────────────────────────────────────────────────────────────────────
 
-DAY="${1:-}"
+# Поддерживаем и старый Makefile, передававший день первым аргументом.
+case "${1:-}" in
+  'docker compose'|'docker compose -f '*) DC="$1"; DAY="${DAY:-}" ;;
+  *) DC="docker compose -f docker-compose.prod.yml"; DAY="${1:-${DAY:-}}" ;;
+esac
 if [ -z "$DAY" ]; then
   DAY="$(date -u -d 'yesterday' +%Y-%m-%d 2>/dev/null)"
   [ -n "$DAY" ] || DAY="$(date -u -v-1d +%Y-%m-%d 2>/dev/null)"
@@ -98,13 +102,9 @@ fi
 # осмысленно выглядящий запрос с бессмысленным окном.
 case "$DAY" in
   [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
-  '') echo "✗ не смог определить «вчера» — задайте день явно: make alfa-page-probe DAY=ГГГГ-ММ-ДД"; exit 2;;
+  '') echo "✗ не смог определить «вчера» — задайте день явно: DAY=ГГГГ-ММ-ДД make alfa-page-probe"; exit 2;;
   *)  echo "✗ день «$DAY» — нужен формат ГГГГ-ММ-ДД"; exit 2;;
 esac
-
-COMPOSE="docker-compose.prod.yml"
-[ -f "$COMPOSE" ] || { echo "✗ $COMPOSE не найден — запускайте из каталога со стеком"; exit 1; }
-DC="docker compose -f $COMPOSE"
 
 section() { printf '\n\033[1m── %s ──\033[0m\n' "$1"; }
 
@@ -164,7 +164,7 @@ else
 fi
 RAW_ROW="$($DC exec -T db psql -U app -d app -At -F'|' -c \
   "SELECT b.account_key, b.access_token,
-          (SELECT count(*) FROM bank_tokens
+          (SELECT count(DISTINCT member_id) FROM bank_tokens
              WHERE provider = 'alfa-by' AND account_key NOT LIKE '~pending:%')
      FROM bank_tokens b
     WHERE b.provider = 'alfa-by' AND b.account_key NOT LIKE '~pending:%' $PORTAL_WHERE
@@ -189,13 +189,13 @@ ACCOUNT="${ROW%%|*}"
 REST="${ROW#*|}"
 TOKEN="${REST%%|*}"
 TOTAL_ALFA="${REST##*|}"
-# ⚠ Неоднозначность НЕ разрешаем сами: подключений Альфы несколько, портал не назван — значит
+# ⚠ Неоднозначность НЕ разрешаем сами: порталов с Альфой несколько, портал не назван — значит
 # «какой счёт проверяем» решает случайный порядок обновления токенов, а вердикт этой пробы
 # определяет, оставлять ли навсегда удвоенный расход общего лимита банка. Отказ дешевле.
 if [ -z "$PORTAL_DOMAIN" ] && [ "${TOTAL_ALFA:-1}" != "1" ]; then
-  printf '  \033[33m✗ подключений Альфы на сервере: %s — какое проверять, неясно\033[0m\n' "$TOTAL_ALFA"
+  printf '  \033[33m✗ порталов с Альфой на сервере: %s — какой проверять, неясно\033[0m\n' "$TOTAL_ALFA"
   echo "  Назовите портал его адресом:"
-  echo "    B24=xxx.bitrix24.by make alfa-page-probe DAY=$DAY"
+  echo "    B24=xxx.bitrix24.by DAY=$DAY make alfa-page-probe"
   echo "  ⚠ Адрес ставится ПЕРЕД make, а не после — параметр после make раскрывается ещё до"
   echo "  шелла и исполняет то, что в него подставлено (см. CLAUDE.md, раздел про make)."
   exit 1
@@ -334,7 +334,7 @@ case "$(verdict "$P0" "$P1" "$SAME")" in
     printf '  \033[33mЗа %s операций нет вовсе — проба ничего не доказывает.\033[0m\n' "$DAY"
     echo "  Возьмите день, в котором операций по счёту АЛЬФЫ было 100 и больше (сотня в сутки —"
     echo "  это Приор, не Альфа; по дням Альфы смотрите строки [fetch] в make poll-check):"
-    echo "    make alfa-page-probe DAY=ГГГГ-ММ-ДД";;
+    echo "    DAY=ГГГГ-ММ-ДД make alfa-page-probe";;
   *)
     printf '  \033[33mНеполный ответ — вердикта нет. Повторите; при повторе смотрите строки выше.\033[0m\n';;
 esac

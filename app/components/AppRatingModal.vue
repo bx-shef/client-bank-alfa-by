@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { watch } from 'vue'
-import LikeIcon from '@bitrix24/b24icons-vue/main/LikeIcon'
 import { useAppRating } from '~/composables/useAppRating'
 
 // Reusable in-portal «оцените приложение» modal. Drop it on any in-portal page and drive it with a
@@ -74,7 +73,7 @@ function onOpenChange(open: boolean): void {
           @click="close"
         />
         <B24Button
-          :icon="LikeIcon"
+          icon="i-bx24-main-like"
           label="Оценить"
           color="air-primary"
           @click="openMarket"

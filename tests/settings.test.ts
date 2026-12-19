@@ -340,11 +340,11 @@ describe('debitChat — отдельный чат расходов', () => {
     expect(parsePortalSettings(JSON.stringify({ debitChat: { dialogId: 42 } })).debitChat).toEqual({ dialogId: '' })
   })
 
-  it('notifyDialogFor: расход — в чат расходов, если выбран; иначе и всегда для прихода — общий', () => {
+  it('notifyDialogFor: расход — в чат расходов, если выбран, иначе без уведомления', () => {
     const both = { chat: { dialogId: 'c', rules: {} }, debitChat: { dialogId: 'd' } }
     expect(notifyDialogFor('debit', both)).toBe('d')
     expect(notifyDialogFor('credit', both)).toBe('c')
     const noDebit = { chat: { dialogId: 'c', rules: {} }, debitChat: { dialogId: '' } }
-    expect(notifyDialogFor('debit', noDebit)).toBe('c')
+    expect(notifyDialogFor('debit', noDebit)).toBe('')
   })
 })

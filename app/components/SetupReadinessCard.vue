@@ -5,11 +5,7 @@ import { useSetupStatus } from '~/composables/useSetupStatus'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { buildReadiness, isFullyReady } from '~/utils/setupReadiness'
 import { formatRelativeTime } from '~/utils/importStatus'
-import LoaderWaitIcon from '@bitrix24/b24icons-vue/animated/LoaderWaitIcon'
-import CheckIcon from '@bitrix24/b24icons-vue/main/CheckIcon'
-import Cross30Icon from '@bitrix24/b24icons-vue/actions/Cross30Icon'
 import { SETTINGS_SECTIONS, sectionForReadiness, type SettingsSectionId } from '~/utils/settingsSections'
-import AlertIcon from '@bitrix24/b24icons-vue/outline/AlertIcon'
 import { isPreviewQuery } from '~/utils/inPortalGate'
 import { PREVIEW_READINESS, readinessProgress } from '~/utils/readinessPreview'
 
@@ -170,7 +166,8 @@ onBeforeUnmount(() => {
       role="status"
       aria-live="polite"
     >
-      <LoaderWaitIcon
+      <B24Icon
+        name="i-bx24-animated-loader-wait"
         class="size-12"
         aria-hidden="true"
       />
@@ -190,7 +187,7 @@ onBeforeUnmount(() => {
       role="alert"
       aria-live="assertive"
       color="air-primary-alert"
-      :icon="AlertIcon"
+      icon="i-bx24-outline-alert"
       title="Не удалось прочитать состояние настройки"
       :description="`${setup.error.value} Попробуйте обновить страницу — если не поможет, напишите нам через форму обратной связи ниже.`"
       data-testid="readiness-error"
@@ -215,13 +212,15 @@ onBeforeUnmount(() => {
           <!-- Never colour alone: the ✓/! glyph and the wording carry the state too. -->
           <!-- Состояние озвучивает `sr-only`-подпись ниже, поэтому сама иконка для
                скринридера — шум: без `aria-hidden` строка читалась бы дважды. -->
-          <CheckIcon
+          <B24Icon
             v-if="i.ok"
+            name="i-bx24-main-check"
             aria-hidden="true"
             class="mt-1 text-(--ui-color-green-95) dark:text-(--ui-color-accent-main-success) size-5"
           />
-          <Cross30Icon
+          <B24Icon
             v-else
+            name="i-bx24-actions-cross-30"
             aria-hidden="true"
             class="mt-1 text-(--ui-color-red-80) dark:text-(--ui-color-red-50) size-5"
           />

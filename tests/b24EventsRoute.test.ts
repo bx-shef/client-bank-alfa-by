@@ -37,6 +37,7 @@ vi.mock('../server/queue/producers', () => ({
   enqueueDeletion: async () => false
 }))
 vi.mock('../server/queue/connection', () => ({
+  claimCooldownSlot: async () => true,
   incrementWithTtl: async (key: string, ttl: number) => {
     h.incrCalls.push([key, ttl])
     return h.state.incrImpl()
@@ -131,4 +132,14 @@ describe('маршрут событий: служебный пользовате
     h.state.storedToken = TOKEN
     expect(await runAndCaptureLog()).toContain('system-user member_id=m1')
   })
+})
+
+it('отвергает поддельное приглашение бота до очереди и не пишет вложенный OAuth-токен в лог', async () => {
+  h.state.raw = 'event=ONIMBOTV2JOINCHAT&auth[member_id]=m1&auth[application_token]=wrong&data[dialogId]=chat14&data[bot][code]=cba_statement_bot&data[bot][id]=7&data[bot][auth][access_token]=embedded-secret'
+  h.state.storedToken = TOKEN
+  const log = await runAndCaptureLog()
+  expect(h.status).toEqual([403])
+  expect(h.enqueued).toHaveLength(0)
+  expect(h.incrCalls).toHaveLength(0)
+  expect(log).not.toContain('embedded-secret')
 })

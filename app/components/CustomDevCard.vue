@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ArrowRightLIcon from '@bitrix24/b24icons-vue/outline/ArrowRightLIcon'
 import { useMetrikaGoal } from '~/composables/useMetrikaGoal'
 
 // «Нужна доработка под ваш процесс?» — premium b24ui copilot card offering custom
@@ -66,7 +65,10 @@ const SITE_URL = 'https://offer.bx-shef.by/'
           @click="reachGoal(clickGoal)"
         >
           <template #trailing>
-            <ArrowRightLIcon class="size-4" />
+            <B24Icon
+              name="i-bx24-outline-arrow-right-l"
+              class="size-4"
+            />
           </template>
         </B24Button>
 

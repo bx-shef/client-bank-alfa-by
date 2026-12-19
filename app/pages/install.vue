@@ -11,7 +11,9 @@ import { useAppCode } from '~/composables/useAppCode'
 import { buildPlacementBindCall, isPlacementAlreadyBound } from '~/utils/b24PlacementRegister'
 import { buildEventBindCalls, isBindableHandlerUrl, type EventBinding } from '~/utils/b24EventBind'
 import { buildTriggerRegisterCall } from '~/utils/b24TriggerRegister'
-import { buildBotRegisterCall } from '~/utils/b24BotRegister'
+import { installExtras } from '~/utils/installGuide'
+import { installCall } from '~/utils/noteGuide'
+import { buildBotRegisterCall, extractBotId } from '~/utils/b24BotRegister'
 import { installVerdict, type BackendState } from '~/utils/installVerdict'
 import { checkBackendKnowsPortal } from '~/composables/useBackendInstallCheck'
 import { useProvisionDistribution } from '~/composables/useProvisionDistribution'
@@ -71,6 +73,8 @@ const checkingBackend = ref(false)
 const triggerRegistered = ref('')
 // Best-effort chat-bot registration outcome (#496), same shape as the trigger above.
 const botRegistered = ref('')
+const localMode = useLocalMode()
+const guideStatus = ref('')
 /** Подписка на событие о служебном пользователе (`ONAPPUSERREADY`): '' — не пытались, 'ok',
  *  'уже подписано' или текст ошибки. ⚠ Это подписка, а не сам служебный пользователь: событие
  *  придёт после `installFinish`, и дошло ли оно, видно в логе backend, а не здесь. */
@@ -357,18 +361,20 @@ async function registerAppUriPlacement(): Promise<void> {
  *  `code`, and a portal that cannot host a bot (paid-plan REST, bot limit, or an old grant without
  *  the `imbot` scope) keeps getting messages the previous way — the worker falls back on its own.
  *  A failure here must never block an install that has already delivered its tokens. */
-async function registerChatBot(): Promise<void> {
+async function registerChatBot(): Promise<string | null> {
   const call = buildBotRegisterCall(B24_CHAT_BOT)
-  if (!call) return // fail-safe: never send a malformed registration
+  if (!call) return null // fail-safe: never send a malformed registration
   try {
     const $b24 = b24Instance.getOrThrow()
     const res = await $b24.actions.v2.call.make({ method: call.method, params: call.params })
     botRegistered.value = res.isSuccess
       ? 'ok'
       : `ошибка: ${res.getErrorMessages().join('; ')}`
+    return res.isSuccess ? extractBotId({ result: res.getData()?.result }) : null
   } catch (error: unknown) {
     log.warning('чат-бот не зарегистрировался', { error: String(error) })
     botRegistered.value = `ошибка: ${error instanceof Error ? error.message : String(error)}`
+    return null
   }
 }
 
@@ -394,9 +400,7 @@ async function provisionSmartProcesses(): Promise<void> {
 
 /** Runs the install flow. Surfaces failures as a retryable error state instead
  *  of throwing (a thrown error would leave the page stuck with no way out).
- *  placement.bind is intentionally not done here yet — the app's in-portal pages
- *  are opened via the handler registered in the B24 app config; specific
- *  placements are finalised on the test portal (see docs/REFACTOR_PLAN.md). */
+ */
 async function runInstall() {
   if (isRunning.value) return
   isRunning.value = true
@@ -452,7 +456,21 @@ async function runInstall() {
     // Чат-бот (#496) — тоже best-effort и по той же причине: сообщения от приложения приятнее,
     // чем от случайного сотрудника, но ради них не стоит валить установку, которая уже удалась.
     caption.value = 'Регистрация чат-бота…'
-    await registerChatBot()
+    const botId = await registerChatBot()
+    const note = localMode && !!initData.value.scope?.includes('note')
+    if (botId || note) {
+      caption.value = note ? 'Добавляем инструкции в Базу знаний…' : 'Настраиваем уведомления…'
+      try {
+        await installExtras(portalDomain(), installCall($b24), botId, note, eventHandlerUrl.value)
+        if (note) guideStatus.value = 'Проверьте права чтения базы «Импорт выписки в CRM». Предоставьте доступ сотрудникам, которые работают с приложением.'
+      } catch {
+        guideStatus.value = note
+          ? 'Проверьте настройки бота и базу «Импорт выписки в CRM». Если база уже создана, перед повторной установкой обратитесь в поддержку, чтобы избежать дубликата.'
+          : 'Проверьте настройку бота и повторите установку.'
+        log.warning(guideStatus.value)
+      }
+    }
+    if (!guideStatus.value && localMode && !note) guideStatus.value = 'Для справки предоставьте приложению право «База знаний» и повторите установку.'
 
     // Обработчик ССЫЛКИ на экраны приложения (#19). Стоит последним из best-effort шагов: он
     // ничего не доставляет и ничего не открывает сам — лишь позволяет открыть приложение ссылкой
@@ -611,6 +629,13 @@ onMounted(runInstall)
           />
         </div>
 
+        <B24Alert
+          v-if="guideStatus"
+          color="air-primary-warning"
+          :title="guideStatus"
+          class="w-full"
+        />
+
         <B24Accordion
           v-model="diagOpen"
           :items="[{ label: 'Диагностика', value: 'diag', slot: 'diag' }]"
@@ -619,17 +644,21 @@ onMounted(runInstall)
         >
           <template #diag>
             <div class="flex flex-col gap-3 p-2 font-mono text-sm">
-              <div class="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1">
+              <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1">
                 <span class="text-(--ui-color-base-3)">Режим:</span>
                 <span>{{ diagnostics.mode }}</span>
                 <span class="text-(--ui-color-base-3)">Домен:</span>
                 <span>{{ diagnostics.domain || '—' }}</span>
-                <span class="text-(--ui-color-base-3)">member_id:</span>
+                <span class="text-(--ui-color-base-3)">Код портала:</span>
                 <span class="break-all">{{ diagnostics.memberId || '—' }}</span>
-                <span class="text-(--ui-color-base-3)">targetOrigin:</span>
+                <span class="text-(--ui-color-base-3)">Адрес портала:</span>
                 <span class="break-all">{{ diagnostics.targetOrigin }}</span>
                 <span class="text-(--ui-color-base-3)">Обработчик событий:</span>
                 <span class="break-all">{{ diagnostics.eventHandler }}</span>
+                <template v-if="guideStatus && localMode">
+                  <span>База знаний:</span>
+                  <span>{{ guideStatus }}</span>
+                </template>
                 <template v-if="diagnostics.trigger">
                   <span class="text-(--ui-color-base-3)">Триггер автоматизации:</span>
                   <span class="break-all">{{ diagnostics.trigger }}</span>

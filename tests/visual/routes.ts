@@ -49,10 +49,6 @@ export interface VisualRoute {
 // написан docs/VISUAL_VERIFICATION.md).
 export const VISUAL_ROUTES: readonly VisualRoute[] = [
   { slug: 'index', path: '/', themes: ['dark'], unrolls: false },
-  { slug: 'partners', path: '/partners', themes: ['dark'], unrolls: false },
-  // ⚠ Справка публична, но живёт на `portal`-layout (её открывают и слайдером портала), поэтому
-  // темы у неё ДВЕ, как у портальных страниц, а не одна тёмная, как у лендинга.
-  { slug: 'help', path: '/help', themes: ['light', 'dark'], unrolls: false },
   { slug: 'error', path: '/404.html', themes: ['dark'], unrolls: false },
   { slug: 'app', path: '/app?preview=1', themes: ['light', 'dark'], unrolls: false },
   { slug: 'import', path: '/import?preview=1', themes: ['light', 'dark'], unrolls: false },

@@ -11,8 +11,7 @@
  * back to the short names.
  *
  * ⚠ `botToken` is for WEBHOOK-registered bots only and must never be sent under OAuth. `eventMode`
- * defaults to `fetch`, which is right for a bot that only ever sends — we expose no webhook URL for
- * the portal to call back into.
+ * starts as `fetch`. Installation enables the verified HTTPS callback via Bot.update.
  *
  * Registration is IDEMPOTENT BY `code`: re-registering returns the existing bot and overwrites
  * nothing, so the install flow may call it on every (re)install with no dedup of our own.
@@ -49,8 +48,8 @@ export function buildBotRegisterCall(bot: BotRegistration): B24Call | null {
       fields: {
         code,
         type: 'bot',
-        // `eventMode` задан ЯВНО, хотя `fetch` и так умолчание: боту, который только пишет,
-        // колбэки не нужны, а молчание об этом читалось бы как «забыли».
+        // `eventMode` задан ЯВНО, хотя `fetch` и так умолчание: адрес обратного вызова задаёт
+        // установка через Bot.update, серверная регистрация его не меняет.
         eventMode: 'fetch',
         properties: { name, workPosition: position }
       }

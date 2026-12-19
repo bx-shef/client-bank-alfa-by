@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import type { NavigationMenuItem } from '@bitrix24/b24ui-nuxt'
+import type { NavigationMenuItem } from '@bxshefby/b24ui-nuxt'
+import { useLocalMode } from '~/composables/useLocalMode'
 import { useB24 } from '~/composables/useB24'
 import { useIsAdmin } from '~/composables/useIsAdmin'
 import { APP_SLIDER_PLACE_SETTINGS } from '~/config/b24'
@@ -12,26 +13,20 @@ import {
   SETTINGS_SECTIONS
 } from '~/utils/settingsSections'
 import type { SettingsSectionId } from '~/utils/settingsSections'
-import LinkIcon from '@bitrix24/b24icons-vue/outline/LinkIcon'
-import ChatsIcon from '@bitrix24/b24icons-vue/outline/ChatsIcon'
-import SmartProcessIcon from '@bitrix24/b24icons-vue/outline/SmartProcessIcon'
-import FilterIcon from '@bitrix24/b24icons-vue/outline/FilterIcon'
-import RobotIcon from '@bitrix24/b24icons-vue/outline/RobotIcon'
-import SearchIcon from '@bitrix24/b24icons-vue/outline/SearchIcon'
-import TrashcanIcon from '@bitrix24/b24icons-vue/outline/TrashcanIcon'
 
 // Значки пунктов меню разделов (#809, по макету v2). Таблица здесь, а не в `settingsSections.ts`:
 // тот модуль чистый и без Vue. `Record` по идентификатору — новый раздел без значка не соберётся.
-const SECTION_ICONS: Record<SettingsSectionId, typeof LinkIcon> = {
-  bank: LinkIcon,
-  chats: ChatsIcon,
-  distribution: SmartProcessIcon,
-  exclusions: FilterIcon,
-  auto: RobotIcon,
-  recognition: SearchIcon,
-  cleanup: TrashcanIcon
+const SECTION_ICONS: Record<SettingsSectionId, string> = {
+  bank: 'i-bx24-outline-link',
+  chats: 'i-bx24-outline-chats',
+  distribution: 'i-bx24-outline-smart-process',
+  exclusions: 'i-bx24-outline-filter',
+  auto: 'i-bx24-outline-robot',
+  recognition: 'i-bx24-outline-search',
+  cleanup: 'i-bx24-outline-trashcan'
 }
 
+const localMode = useLocalMode()
 const log = useLogger('settings')
 
 // Активный раздел.
@@ -253,8 +248,8 @@ async function close(): Promise<void> {
                   :aria-current="section === s.id ? 'page' : undefined"
                   @click="section = s.id"
                 >
-                  <component
-                    :is="SECTION_ICONS[s.id]"
+                  <B24Icon
+                    :name="SECTION_ICONS[s.id]"
                     class="size-5 shrink-0"
                     aria-hidden="true"
                   />
@@ -284,6 +279,7 @@ async function close(): Promise<void> {
               <!-- ⚠ `v-model:section`, а не односторонний проп: экран готовности внутри формы
                    переключает раздел («перейти и починить»), и без обратной связи эти ссылки
                    молча перестают работать. -->
+              <BankSupport v-if="localMode && inPortal && isAdmin" />
               <SettingsForm
                 v-model:section="section"
                 @close="close"

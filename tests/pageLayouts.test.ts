@@ -22,20 +22,7 @@ const PORTAL = ['app.vue', 'bank-key.vue', 'import.vue', 'install.vue', 'open.vu
 /** Служебные экраны оператора: обычная вкладка, наша сессионная кука. */
 const OPERATOR = ['login.vue', 'queues.vue']
 /** Публичные страницы лендинга. */
-const LANDING = ['index.vue', 'partners.vue']
-/**
- * Публичная страница, которую открывают И снаружи, И слайдером портала: справка (#576).
- *
- * ⚠ Четвёртая категория заведена не ради исключения из правил, а потому что мир у страницы
- * действительно свой: она индексируется (ссылку даём в карточке Маркета), но рисуется внутри
- * слайдера рядом с настройками — а брендовая тёмная оболочка лендинга там выглядела бы чужой
- * страницей. Отсюда `portal`-layout при публичном маршруте.
- *
- * ⚠ `InPortalGate` ей ЗАПРЕЩЁН, и это проверяется: гейт закрывает то, что без фрейм-токена не
- * работает, а справка — чистый текст. Закрыв её гейтом, мы сделали бы недоступной ровно ту
- * страницу, которую даём людям, у которых что-то не работает.
- */
-const PUBLIC_PORTAL = ['help.vue']
+const LANDING = ['index.vue']
 
 /** Исходник без комментариев — судим о КОДЕ, а не о прозе рядом с ним. */
 function stripComments(src: string): string {
@@ -78,7 +65,7 @@ function hasTag(code: string, tag: string): boolean {
 
 describe('layout и гейт каждой страницы (#532)', () => {
   it('все страницы классифицированы', () => {
-    const known = new Set([...PORTAL, ...OPERATOR, ...LANDING, ...PUBLIC_PORTAL])
+    const known = new Set([...PORTAL, ...OPERATOR, ...LANDING])
     // ⚠ Обход РЕКУРСИВНЫЙ, хотя `app/pages` сейчас плоский: соседний закрытый список страниц
     // (`seoMetaPlacement.test.ts`) промахнулся ровно нерекурсивным вариантом — вложенная страница
     // не попадала в сопоставление, и «третьего не дано» проходило молча на неклассифицированной.
@@ -109,12 +96,9 @@ describe('layout и гейт каждой страницы (#532)', () => {
     }
   })
 
-  it('публичная справка: portal-layout, но без портального гейта', () => {
-    for (const f of PUBLIC_PORTAL) {
-      const code = codeOnly(f)
-      expect(scriptOnly(f), `${f}: чужой layout`).toContain('layout: \'portal\'')
-      expect(hasTag(code, 'InPortalGate'), `${f}: гейт на справке — недоступна тем, кому нужна`).toBe(false)
-    }
+  it('не публикует прежние страницы справки и партнёров', () => {
+    expect(readdirSync(PAGES)).not.toContain('help.vue')
+    expect(readdirSync(PAGES)).not.toContain('partners.vue')
   })
 
   it('операторские страницы берут layout operator, а защищённая — ещё и AuthGate', () => {

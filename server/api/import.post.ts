@@ -15,6 +15,7 @@ import { markBatchQueued } from '../utils/importBatchStore'
 import { enqueueParse } from '../queue/producers'
 import { withFrameRouteSpan } from '../utils/frameRouteSpan'
 import { httpOutcomeForStatus } from '../utils/telemetryAttributes'
+import { checkBankLicense } from '../utils/checkBankLicense'
 import { dbQuery } from '../db/client'
 
 /** Live wiring: validate the frame token via `profile`, resolve the portal by domain,
@@ -28,6 +29,7 @@ function liveIngestDeps(): IngestDeps {
       const id = (res?.result as { ID?: unknown } | undefined)?.ID
       return id != null ? String(id) : ''
     },
+    licenseAllows: memberId => checkBankLicense(memberId),
     memberIdByDomain: domain => getMemberIdByDomain(dbQuery, domain),
     // «Моя компания» с расчётным счётом (#493) — на фрейм-токене того же администратора, тремя
     // REST-вызовами. Ошибка REST здесь НЕ блокирует загрузку: контракт депа fail-open.

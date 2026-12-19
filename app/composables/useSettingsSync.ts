@@ -1,5 +1,5 @@
 import { onScopeDispose } from 'vue'
-import { B24PullClientManager } from '@bitrix24/b24jssdk'
+import { B24PullClientManager } from '@bxshefby/b24jssdk'
 import { useB24 } from './useB24'
 import { useAppCode } from './useAppCode'
 import { SETTINGS_RELOAD_COMMAND, buildSettingsReloadEvent } from '~/utils/settingsSync'
@@ -29,7 +29,7 @@ export function useSettingsSync() {
       const frame = get()
       const moduleId = appModuleId()
       if (!frame || !moduleId) return
-      await frame.callMethod('pull.application.event.add', buildSettingsReloadEvent(moduleId))
+      await frame.actions.v2.call.make({ method: 'pull.application.event.add', params: { ...buildSettingsReloadEvent(moduleId) } })
     } catch {
       // pull unavailable / not framed → skip; cross-instance sync is a nicety, not correctness
     }

@@ -71,7 +71,7 @@ async function pick() {
 }
 
 async function send() {
-  if (!user.value) return
+  if (!user.value?.name.trim()) return
   acted.value = true
   if (await props.invite.send(provider.value, user.value)) {
     emit('sent', { user: user.value, provider: provider.value })
@@ -175,7 +175,7 @@ const stepTitle = computed(() => step.value === 0
           v-if="user"
           class="text-sm"
           data-testid="wizard-user"
-        >{{ user.name || `сотрудник #${user.id}` }}</span>
+        >{{ user.name.trim() || 'Имя недоступно. Выберите сотрудника заново' }}</span>
         <B24Button
           :label="user ? 'Выбрать другого' : 'Выбрать сотрудника'"
           color="air-secondary-no-accent"
@@ -220,7 +220,7 @@ const stepTitle = computed(() => step.value === 0
           color="air-primary"
           class="min-h-11 sm:min-h-0"
           :loading="invite.sending.value"
-          :disabled="!enabled || !user || invite.sending.value"
+          :disabled="!enabled || !user?.name.trim() || invite.sending.value"
           data-testid="wizard-send"
           @click="send"
         />

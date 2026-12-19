@@ -18,7 +18,7 @@ import {
   extractBotId, isPermanentBotError
 } from '../../app/utils/b24BotRegister'
 import { hasAttachBlocks, type ChatAttach } from '../../app/utils/chatAttach'
-import { BOT_AVATAR_BASE64 } from './botAvatar'
+import { BOT_AVATAR_BASE64 } from '../../app/config/botAvatar'
 import { B24_CHAT_BOT } from '../../app/config/b24'
 import type { RestCall } from './companyLookup'
 import { describeUpstreamError } from './logSanitize'
@@ -125,8 +125,14 @@ export function forgetBot(memberId: string): void {
  * a network blip must leave it eligible, or one bad minute would sign every message with an
  * employee's name until the next restart.
  */
-export async function resolveBotId(memberId: string, call: RestCall): Promise<string | null> {
+export async function resolveBotId(memberId: string, call: RestCall, expectedId?: string): Promise<string | null> {
+  // Приглашение после пересоздания бота может опередить сброс старого (в том числе отрицательного)
+  // кэша. Номер из события только инициирует сверку, источником истины остаётся ответ портала.
   const cached = botIdByPortal.get(memberId)
+  if (expectedId && cached !== undefined && cached !== expectedId) {
+    forgetBot(memberId)
+    return resolveBotId(memberId, call)
+  }
   if (cached !== undefined) {
     // ⚠ Закэшированный отказ тоже напоминает о себе (не чаще раза в час): иначе постоянная причина
     // прозвучала бы в логе один раз при первом сообщении и дальше не нашлась бы ни в каком окне.

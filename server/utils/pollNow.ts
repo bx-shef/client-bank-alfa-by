@@ -35,6 +35,8 @@ export interface PollNowDeps {
   cooldownSec: number
   /** Statement lookback window (days) — same rolling window the cron poll uses. */
   lookbackDays: number
+  /** Check the license only after frame authentication. */
+  licenseAllows: (memberId: string) => Promise<boolean>
   /** member_id of the portal we hold tokens for, by domain; null if not installed. */
   memberIdByDomain: (domain: string) => Promise<string | null>
   /** Validate the frame token against `domain` (`profile`), returning the user's admin flag, or
@@ -111,6 +113,9 @@ export async function handlePollNow(deps: PollNowDeps, input: PollNowInput): Pro
   }
   // Admin-only: a manual poll is an operator/test action, not a regular user feature (#54).
   if (!frame.isAdmin) return { status: 403, body: { error: 'manual poll requires a portal administrator' } }
+  if (!await deps.licenseAllows(memberId)) {
+    return { status: 402, body: { error: 'Для импорта нужна действующая лицензия. Обратитесь к администратору портала.', reason: 'license_required' } }
+  }
 
   // Only poll accounts of THIS portal, filtered to pollable providers (drops Prior until A5b / demo).
   const accounts = await deps.listAccounts(memberId)

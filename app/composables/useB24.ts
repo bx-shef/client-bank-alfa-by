@@ -1,4 +1,4 @@
-import { B24Frame, Result, initializeB24Frame } from '@bitrix24/b24jssdk'
+import { B24Frame, Result, initializeB24Frame } from '@bxshefby/b24jssdk'
 import { B24_REQUIRED_SCOPES } from '~/config/b24'
 import { placeFromOptions, placeFromQuery, placementOption } from '~/utils/placementOptions'
 import { useFrameTokenPulse } from '~/composables/useFrameTokenPulse'

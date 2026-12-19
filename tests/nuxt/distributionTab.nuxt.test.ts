@@ -98,3 +98,24 @@ describe('DistributionTab load', () => {
     expect(wrapper.find('[data-testid="ledger-recompute-msg"]').text()).toContain('3')
   })
 })
+
+it('после отказа повторной загрузки не показывает прежний журнал или пустой результат', async () => {
+  const { useDistributionLedger } = await import('~/composables/useDistributionLedger')
+  const ledger = useDistributionLedger()
+  fetchMock.mockResolvedValueOnce({ cards: [card] }).mockRejectedValueOnce(new Error())
+  await ledger.load()
+  expect(ledger.cards.value).toHaveLength(1)
+  await ledger.load()
+  expect(ledger.error.value).toBeTruthy()
+  expect(ledger.cards.value).toEqual([])
+  expect(ledger.loaded.value).toBe(false)
+})
+
+it('отказ пересчёта показывает сообщение о правах', async () => {
+  const { useDistributionLedger } = await import('~/composables/useDistributionLedger')
+  const ledger = useDistributionLedger()
+  fetchMock.mockRejectedValueOnce({ status: 403 })
+  await ledger.recompute()
+  expect(ledger.error.value).toContain('только администратору')
+  expect(ledger.recomputing.value).toBe(false)
+})

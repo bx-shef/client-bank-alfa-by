@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-> Last reviewed: 2026-11-21
+> Last reviewed: 2026-12-19
 
 These rules apply to every change, including one-line fixes. Section 0 decides
 language for everything; sections 1–4 govern how work reaches `main`; sections
@@ -133,55 +133,15 @@ real changes.
    actually merge into, not against a stale base.
 2. **Explain the PR in plain language** — what it does and why, before any
    tooling runs. If that summary is hard to write, the PR is doing too much.
-3. **Run `/code-review`** over the diff, from several angles. (The skill is named
-   `/code-review` here; the rules said `/review` — переименование, 2026-09-06.) If the skill is unavailable, report that and agree on a substitute; never report it as run (owner-approved adaptation, 2026-11-21).
+3. **Convene the five independent reviewers** described in §3.3.
 
-### 3.2 The five reviewers — when to convene them
+### 3.2 When to convene the panel
 
-`/code-review` runs on every PR, subject to the unavailable-skill procedure in §3.1. The panel of five does not.
+Every PR gets a five-person panel, including changes limited to documentation,
+styles, configuration or tests. Repeat the panel after substantial changes.
+A typo correction alone does not trigger another round.
 
-| Convene the panel | `/code-review` is enough |
-|---|---|
-| Behaviour or public API changes | Tests and test harness only |
-| External promises: security, governance, licensing | Documentation and comments |
-| Release pipeline, publishing, CI gates | Config, markup, styles |
-| A fix based on something the agent asserted but never measured | A wording fix in an already-reviewed PR |
-
-When in doubt, convene.
-
-*Почему разделение (примечание агента, 2026-09-06).* Исходные примеры (#507,
-#503) пришли из соседнего проекта — здесь эти номера принадлежат другой работе,
-и ссылаться на них значило бы отправить читателя не туда (§5.4). Замена на свои
-примеры критерий НЕ доказывает, и вот почему:
-
-- **#649** — панель и `/code-review` нашли одно и то же: утечку credential'ов в
-  лог, потерю класса ошибки, неразобранный конверт и мой же регресс в воронке.
-  Панель добавила независимое подтверждение блокера, но не нашла ничего сверх.
-- **#634** — блокер (отметку попытки ставил только крон, а не оба пути
-  продления) нашла панель; `/code-review` на этом PR не гонялся, так что
-  сравнение неполное.
-- **#651** (этот PR) — панель нашла блокер, которого `/code-review` тоже нашёл,
-  но который автор не увидел вовсе: заявленный «замер» языка комментариев был
-  получен сломанным `grep`.
-
-⚠ Все три — изменения поведения или обещаний наружу, то есть по таблице выше
-панель на них обязательна. Ни одного наблюдения о том, что панель безопасно
-ПРОПУСТИТЬ, у нас нет. То есть таблица держится на рассуждении, а не на нашей
-статистике; правая колонка — не «мелкий диск», а «PR ничего не обещает наружу».
-
-⚠ **Не разрешено владельцем и остаётся открытым:** таблица сужает панель по
-сравнению с более ранним прямым указанием владельца — «каждый PR: пять
-ревьюеров + `/code-review`». Решение 2026-09-06 касалось только языка и
-`releasing.md`, вопроса о панели оно не касалось. Агент следует таблице, как
-велит сам раздел, и при сомнении созывает панель — но факт расхождения записан
-здесь намеренно (§5.7), а не сглажен. `docs/WORKLOG.md` показывает, что панель
-реально собиралась почти на каждый содержательный PR (#35, #109, #198, #199,
-#204), так что «пять на каждый» — не абстракция, а прежняя практика этого
-проекта.
-
-The fourth row on the left is about the agent itself. If the fix grew out of a
-claim that was reasoned rather than measured, convene the panel however small the
-diff is. That is exactly where the mistakes have been.
+The panel is the only review procedure. Automated checks still apply.
 
 ### 3.3 Running the panel
 
@@ -189,11 +149,9 @@ Five reviewers, one role each, run **concurrently** — they are independent.
 
 For Codex use `gpt-6.2-sol`: high reasoning for Security and CTO, medium for
 Documentation, Engineer and QA (owner-approved configuration, 2026-11-21).
-For Claude Code the existing Sonnet configuration applies. If the required model,
-reasoning level or `/code-review` is unavailable, disclose the actual review and
-agree on a substitute; never claim a tool or reviewer ran when it did not. The
-adapted five-reviewer panel for the bank task was approved by the owner; that is
-not a general claim that `/code-review` ran.
+For Claude Code the existing Sonnet configuration applies. If a required model
+or reasoning level is unavailable, disclose the actual configuration and agree
+on a substitute. Report only reviews that took place.
 
 The shared reference for the Codex model configuration is
 [toolsai review-bootstrap](https://github.com/bx-shef/toolsai/blob/d141b6f105f9a9647fc269cf01b21797777fd907/docs/private/review-bootstrap.md).
@@ -388,10 +346,8 @@ everything else is derived from mistakes made in real sessions.* ⚠ Одно
 
 2026-09-06 владелец их разрешил: коммиты и комментарии — по-русски,
 `releasing.md` — пропускаем. Правки внесены в §0, §3.1, §3.2, §4.1 и §6.1,
-помечены там датой и доводом; раздел с нерешёнными расхождениями снят — он
-перестал описывать реальность, а то из него, что осталось нерешённым (сужение
-панели против прежнего «пять на каждый PR»), переехало прямо в §3.2, где на него
-натыкается тот, кто решает созывать панель или нет.
+помечены там датой и доводом. Владелец позднее уточнил порядок ревью в §3.2.
+Каждый PR проверяет только панель из пяти специалистов.
 
 ⚠ Что адаптация НЕ трогала: §1, §2 (`main` только через PR), §3.3–§3.4, §5
 целиком, §5.8, §6.2. Это правила владельца. Замечания панели к ним записаны

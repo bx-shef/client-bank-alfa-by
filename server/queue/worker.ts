@@ -8,7 +8,8 @@
 // (inert []), and Prior online fetch throws until A5b. The live Alfa call is rate-limited
 // (A8) by a GLOBAL BullMQ queue limiter (fleet-wide, default 80/60s — QUEUE_FETCH_RATE_*).
 
-import { Worker } from 'bullmq'
+import { UnrecoverableError, Worker } from 'bullmq'
+import { checkBankLicense } from '../utils/checkBankLicense'
 import { claimCooldownSlot, connectionOptions, incrementWithTtl, queueEnabled } from './connection'
 import { resolveFeedbackConfig } from '../utils/feedbackConfig'
 import { postFeedbackIssue, type FeedbackFetchFn } from '../utils/feedbackGithub'
@@ -119,7 +120,7 @@ const programFeedbackGateDeps: ProgramFeedbackGateDeps = {
 }
 
 // Per-portal RestCall resolver for every crm-sync REST op (#191). Transport is the
-// @bitrix24/b24jssdk SDK: its per-instance RestrictionManager IS the rate-limiter
+// @bxshefby/b24jssdk SDK: its per-instance RestrictionManager IS the rate-limiter
 // (leaky-bucket + backoff on QUERY_LIMIT_EXCEEDED). The client is MEMOISED per portal for a
 // short TTL (per-JOB memoisation — one rate-limiter bucket + one token load per job), rebuilt
 // from the current DB token on TTL lapse or evict-on-error; refresh is reactive and persisted
@@ -815,6 +816,16 @@ export function crmLockTuning(): { lockDuration: number, stalledInterval: number
   }
 }
 
+async function requireLicense(memberId: string, retryOutage = false) {
+  let unavailable = false
+  const allowed = await checkBankLicense(memberId, process.env, () => {
+    unavailable = true
+  })
+  if (allowed) return
+  if (retryOutage && unavailable) throw new Error('license_unavailable')
+  throw new UnrecoverableError('license_required')
+}
+
 /** The throughput workers (fetch/parse/crm-sync) — safe to run on N scaled replicas
  *  (Redis hands each job to exactly one). `concurrency` (default 1) applies to fetch/parse;
  *  **crm-sync is PINNED to 1** (#163 — see its Worker below) so raising QUEUE_CONCURRENCY can't
@@ -853,7 +864,10 @@ export function startThroughputWorkers(
       'job.queue': 'bank-fetch',
       'job.provider': job.data.providerId,
       'portal.hash': portalHash(job.data.memberId)
-    }, () => handleFetchJob(job.data, deps), r => ({ 'job.op_count': r.fetched })), {
+    }, async () => {
+      await requireLicense(job.data.memberId)
+      return handleFetchJob(job.data, deps)
+    }, r => ({ 'job.op_count': r.fetched })), {
       connection,
       concurrency,
       ...(opts.fetchRate ? { limiter: { max: opts.fetchRate.max, duration: opts.fetchRate.duration } } : {})
@@ -867,7 +881,10 @@ export function startThroughputWorkers(
       'job.queue': 'bank-fetch-prior',
       'job.provider': job.data.providerId,
       'portal.hash': portalHash(job.data.memberId)
-    }, () => handleFetchJob(job.data, deps), r => ({ 'job.op_count': r.fetched })), {
+    }, async () => {
+      await requireLicense(job.data.memberId)
+      return handleFetchJob(job.data, deps)
+    }, r => ({ 'job.op_count': r.fetched })), {
       connection,
       concurrency: priorConcurrency,
       ...(opts.priorFetchRate ? { limiter: { max: opts.priorFetchRate.max, duration: opts.priorFetchRate.duration } } : {})
@@ -925,6 +942,7 @@ export function startThroughputWorkers(
       }, async () => {
         let summary
         try {
+          await requireLicense(job.data.memberId)
           summary = await handleCrmSyncJob(job.data, deps)
         } catch (e) {
           // У `crm-sync` ретраев нет (attempts не задан), поэтому первый же throw — терминальный:
@@ -1025,7 +1043,10 @@ export function startRegistryWorker(deps: RegistryWriteJobDeps): Worker {
   return new Worker<RegistryWriteJob>(Q_REGISTRY, async job => withSpan('registry-write', {
     'job.queue': 'registry-write',
     'portal.hash': portalHash(job.data.memberId)
-  }, () => handleRegistryWriteJob(job.data, deps)), { connection: connectionOptions() })
+  }, async () => {
+    await requireLicense(job.data.memberId, true)
+    return handleRegistryWriteJob(job.data, deps)
+  }), { connection: connectionOptions() })
 }
 
 /** The activity-bind retry worker (#585). Adds only the pairs that are missing (it reads
@@ -1034,7 +1055,10 @@ export function startBindingsWorker(deps: ActivityBindJobDeps): Worker {
   return new Worker<ActivityBindJob>(Q_BINDINGS, async job => withSpan('activity-bind', {
     'job.queue': 'activity-bind',
     'portal.hash': portalHash(job.data.memberId)
-  }, () => handleActivityBindJob(job.data, deps)), { connection: connectionOptions() })
+  }, async () => {
+    await requireLicense(job.data.memberId, true)
+    return handleActivityBindJob(job.data, deps)
+  }), { connection: connectionOptions() })
 }
 
 /** Live deps for the trigger-retry worker (#79): re-fire via the SAME transport as the sync path,
@@ -1051,7 +1075,10 @@ export function startTriggerWorker(deps: TriggerFireJobDeps): Worker {
   return new Worker<TriggerFireJob>(Q_TRIGGER, async job => withSpan('trigger-fire', {
     'job.queue': 'trigger-fire',
     'portal.hash': portalHash(job.data.memberId)
-  }, () => handleTriggerFireJob(job.data, deps)), { connection: connectionOptions() })
+  }, async () => {
+    await requireLicense(job.data.memberId, true)
+    return handleTriggerFireJob(job.data, deps)
+  }), { connection: connectionOptions() })
 }
 
 /** Save the crm-sync run summary as the portal's last import status (#5). Gated to

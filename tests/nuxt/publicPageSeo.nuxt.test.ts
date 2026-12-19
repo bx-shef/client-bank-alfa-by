@@ -30,7 +30,7 @@ async function mountWithSeo(opts: Parameters<typeof usePublicPageSeo>[0]) {
 }
 
 const base = {
-  route: '/partners',
+  route: '/',
   title: 'Заголовок страницы',
   description: 'Описание страницы для выдачи.'
 }
@@ -38,7 +38,7 @@ const base = {
 describe('usePublicPageSeo', () => {
   it('canonical и og:url — один и тот же абсолютный адрес маршрута', async () => {
     const head = await mountWithSeo(base)
-    const expected = `${LANDING_SITE_URL}/partners`
+    const expected = `${LANDING_SITE_URL}/`
     expect(head).toContain(`rel="canonical"`)
     expect(head).toContain(expected)
     const og = head.match(/<meta[^>]*property="og:url"[^>]*>/)?.[0] ?? ''

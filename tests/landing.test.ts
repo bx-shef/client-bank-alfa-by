@@ -4,7 +4,7 @@ import { basename, join } from 'node:path'
 import { decodeUploadText } from '~/utils/importUpload'
 import { detectManualFormat, normalizeManualStatement } from '~/utils/manualImport'
 import { assertSyntheticStatement } from './helpers/syntheticStatement'
-import { LANDING_FEATURES, LANDING_STEPS, LANDING_PAIN_RESULT, LANDING_INTEGRATORS, LANDING_FORMATS, LANDING_MARKET_URL, LANDING_TITLE, LANDING_DEMO_SAMPLES, copyrightYears, pageTitle } from '~/utils/landing'
+import { LANDING_FEATURES, LANDING_STEPS, LANDING_PAIN_RESULT, LANDING_FORMATS, LANDING_TITLE, LANDING_DEMO_SAMPLES, copyrightYears, pageTitle } from '~/utils/landing'
 
 describe('LANDING_DEMO_SAMPLES (demo download samples)', () => {
   // Drift guard: every advertised sample must actually exist in public/ (else the
@@ -128,20 +128,10 @@ describe('pain → result copy', () => {
     expect(LANDING_PAIN_RESULT.after.trim()).not.toBe('')
   })
 
-  it('has non-empty integrators copy', () => {
-    expect(LANDING_INTEGRATORS.trim()).not.toBe('')
-    expect(LANDING_INTEGRATORS).toContain('коннектор')
-  })
-
   it('lists the supported banks/formats', () => {
     expect(LANDING_FORMATS.length).toBeGreaterThan(0)
     expect(LANDING_FORMATS).toContain('Альфа-Банк Беларусь')
     expect(LANDING_FORMATS).toContain('Приорбанк')
     for (const f of LANDING_FORMATS) expect(f.trim()).not.toBe('')
-  })
-
-  it('points the marketplace link to the shef.bankimport listing over https', () => {
-    expect(LANDING_MARKET_URL).toMatch(/^https:\/\//)
-    expect(LANDING_MARKET_URL).toContain('shef.bankimport')
   })
 })

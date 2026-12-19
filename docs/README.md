@@ -1,6 +1,8 @@
 # Указатель документации
 
-> Last reviewed: 2026-09-28
+[Клиенту — загрузка выписки, доступ сотрудника, уведомления и поддержка](CLIENT_GUIDE.md) · [Вопросы сотрудников и инструкция для ИИ-помощника](CLIENT_FAQ.md)
+
+> Last reviewed: 2026-12-19
 
 Что где лежит и когда это читать. Документов много, и без такой таблицы половина из них
 недостижима: раньше на `APP_RATING.md`, `DEPENDABOT.md`, `REPORTING_KIT.md` и
@@ -69,7 +71,7 @@
 | Документ | О чём |
 |---|---|
 | [`POSITIONING.md`](POSITIONING.md) | позиционирование, ICP, отстройка от конкурентов |
-| [`MARKETPLACE_LISTING.md`](MARKETPLACE_LISTING.md) · [`MARKETPLACE_SUBMISSION_CHECKLIST.md`](MARKETPLACE_SUBMISSION_CHECKLIST.md) | карточка Маркета и чек-лист сабмита |
+| [`MARKETPLACE_LISTING.md`](MARKETPLACE_LISTING.md) · [`MARKETPLACE_SUBMISSION_CHECKLIST.md`](MARKETPLACE_SUBMISSION_CHECKLIST.md) | архив материалов о публикации. Актуальные требования — в [карте проекта](project-map.md#цель) |
 | [`LIVE_RUN_CHECKLIST.md`](LIVE_RUN_CHECKLIST.md) | сквозной прогон #501 для владельца: файл → дело в CRM, шаг за шагом |
 | [`MARKET_GRAPHICS.md`](MARKET_GRAPHICS.md) | тексты для **графики** карточки — задание внешнему дизайнеру |
 | [`PRICING.md`](PRICING.md) · [`PARTNERS.md`](PARTNERS.md) | цена внедрения, работа с интеграторами |

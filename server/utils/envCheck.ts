@@ -158,9 +158,16 @@ export function checkBackendEnv(env: NodeJS.ProcessEnv = process.env, probes: En
   //     («статика с промо, backend думает, что режим локальный») — ровно тот класс тихой ошибки,
   //     что и забытый флаг. ⚠ Задан, но НЕ распознан как включение — самый опасный случай: значение
   //     есть, оператор думает, что промо скрыты, а `isLocalMode` вернул false (fail-safe в сторону
-  //     показа), и билд ушёл с нашим брендингом. Поведение бэка флаг НЕ меняет (баннеров там нет).
+  //     показа), и билд ушёл с нашим брендингом. При старом оверлее локальная сборка также закрывает импорт.
   //     ⚠ Значение — через `destr`, как его видит сборка фронта: иначе `"1"` в кавычках или `1.0`
   //     здесь давали бы предупреждение, а статика при этом была бы локальной. ---
+  if (env.BANK_LICENSE_MODE === 'client' || isLocalMode(destr(env.NUXT_PUBLIC_LOCAL_MODE || ''))) {
+    if (env.BANK_LICENSE_MODE !== 'client' || !env.BANK_LICENSE_KEY?.trim() || !env.BANK_LICENSE_PORTAL?.trim()
+      || !env.BANK_LICENSE_EULA_VERSION?.trim() || !env.BANK_LICENSE_ACCEPTED_BY?.trim()) {
+      warnings.push('license_required — проверьте оверлей BitrixVM и переменные BANK_LICENSE_*. Импорт закрыт.')
+    }
+  }
+
   const localModeRaw = (env.NUXT_PUBLIC_LOCAL_MODE ?? '').trim()
   if (localModeRaw && !isLocalMode(destr(localModeRaw))) {
     warnings.push(`NUXT_PUBLIC_LOCAL_MODE="${localModeRaw}" не распознан как включение — локальный режим НЕ активен, промо/брендинг-баннеры остаются. Чтобы включить, задайте 1/true/yes/on (иначе оставьте пустым).`)
@@ -231,6 +238,11 @@ export function checkBackendEnv(env: NodeJS.ProcessEnv = process.env, probes: En
   // «Internal» is recognised the same way as below: usable as a backend origin, unusable as a
   // public one.
   const isInternal = (v: string) => !!normalizeBankApiBase(v) && !normalizeAuthorizeBase(v)
+  for (const [name, value] of Object.entries({ PRIOR_OAUTH_API_BASE: priorApiBase, PRIOR_OAUTH_TOKEN_URL: priorTokenUrl })) {
+    if (isInternal(value) && new URL(value).protocol === 'https:') {
+      warnings.push(`${name}: внутренний HTTPS. Штатный крипто-шлюз Приора слушает http://. Проверьте схему, если не используете собственный TLS-прокси.`)
+    }
+  }
   if (priorApiBase && priorTokenUrl && !sameOrigin(priorApiBase, priorTokenUrl)
     && isInternal(priorApiBase) !== isInternal(priorTokenUrl)) {
     warnings.push('PRIOR_OAUTH_API_BASE и PRIOR_OAUTH_TOKEN_URL: одна переменная указывает внутрь сети (крипто-шлюз), вторая — наружу. Похоже на незавершённый перевод Приора на шлюз: проверьте, что через шлюз идёт именно то, что должно, а остальное осталось на публичном хосте осознанно.')

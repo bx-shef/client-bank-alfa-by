@@ -4,7 +4,7 @@
 // статику и отдаются публично. Пока `useSeoMeta` стоял тут, каждая из них уносила в выдачу
 // заголовок, описание и og-картинку ЛЕНДИНГА, то есть плодила его дубли. У соседнего
 // `ai-price-import` это подтвердилось на живом проде (`/app` отдавал `og:title` лендинга).
-// Мета живёт на страницах: `pages/index.vue` и `pages/partners.vue` — публичные, служебные несут
+// Мета живёт на страницах: `pages/index.vue` — публичная, служебные несут
 // `robots: noindex`. Регрессию стережёт `tests/seoMetaPlacement.test.ts`.
 
 // b24ui colorMode persists the choice under this @vueuse/core key; the inline

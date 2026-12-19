@@ -136,7 +136,7 @@ const route = v => {
   if (!v) return "none"
   let u
   try { u = new URL(v) } catch { return "bad" }
-  if (u.protocol === "https:") return "direct " + u.host
+  if (u.protocol === "https:") return (internal(u.hostname) ? "internal-tls " : "direct ") + u.host
   if (u.protocol === "http:" && internal(u.hostname)) return "gw " + u.host
   return "bad"
 }
@@ -146,6 +146,7 @@ describe_route() {
   case "$1" in
     none) printf 'не задан' ;;
     bad) printf 'приложение не примет' ;;
+    'internal-tls '*) printf 'внутренний HTTPS %s' "${1#internal-tls }" ;;
     'direct '*) printf 'напрямую %s' "${1#direct }" ;;
     'gw '*) printf 'через шлюз %s' "${1#gw }" ;;
   esac
@@ -156,6 +157,10 @@ case "$prior_route" in
     prior_api="${prior_route%%|*}"
     prior_token="${prior_route#*|}"
     prior_routes="API_BASE — $(describe_route "$prior_api"), TOKEN_URL — $(describe_route "$prior_token")" ;;
+esac
+case "$prior_api|$prior_token" in
+  'internal-tls '*|*'|internal-tls '*)
+    warn "Приорбанк: внутренний HTTPS. Штатный крипто-шлюз слушает http://. Проверьте схему, если нет собственного TLS-прокси ($prior_routes)" ;;
 esac
 # Вердикт по самим адресам — ОДИН на обе ветки ниже (шлюз жив / шлюза нет): две копии разошлись бы
 # молча. Половинчатая настройка — авария, а не повод задуматься: без TOKEN_URL опрос встанет с
@@ -237,6 +242,7 @@ else
         # Половинчатая настройка — отдельная причина: `make gw-start` её не лечит.
         prior_address_problem || true ;;
       'none|none') ok "crypto-gw не используется — Приорбанк на этом сервере не настроен" ;;
+      'internal-tls '*|*'|internal-tls '*) prior_address_problem || true ;;
       *) prior_address_problem || ok "crypto-gw не используется — Приорбанк напрямую (${prior_api#direct })" ;;
     esac
   fi

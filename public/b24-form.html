@@ -8,7 +8,7 @@
      достают, поэтому тег стоит руками и убирать его нельзя. -->
 <meta name="robots" content="noindex, nofollow">
 <title>Форма заявки</title>
-<style>*{box-sizing:border-box}html,body{margin:0;padding:0;background-color:#0a0f1a}</style>
+<style>*{box-sizing:border-box}html,body{margin:0;padding:0;background-color:#fff}</style>
 </head>
 <body>
 <!--
@@ -47,6 +47,24 @@
 
   // Official Bitrix24 embed: a marker <script data-b24-form> followed by an
   // async loader inserted before it; the loader renders the form at the marker.
+  // Общая CRM-форма №5. Метки нужны в URL и в скрытом комментарии сделки.
+  if (qs.get('product') === 'shef.bankimport' && qs.get('type') === 'trial') {
+    // Для резервного чтения меток из Referer оставляем только две константы.
+    history.replaceState(null, '', '/b24-form.html?product=shef.bankimport&type=trial')
+    var policy = document.createElement('meta')
+    policy.name = 'referrer'
+    policy.content = 'no-referrer-when-downgrade'
+    document.head.appendChild(policy)
+    window.addEventListener('b24:form:init', function (event) {
+      var instance = event.detail && event.detail.object
+      if (!instance || typeof instance.setProperty !== 'function') return
+      instance.setProperty('product', 'shef.bankimport')
+      instance.setProperty('param_product', 'shef.bankimport')
+      instance.setProperty('type', 'trial')
+      instance.setProperty('param_type', 'trial')
+    })
+  }
+
   var marker = document.createElement('script')
   marker.setAttribute('data-b24-form', form)
   marker.setAttribute('data-skip-moving', 'true')
@@ -57,10 +75,9 @@
   s.src = scriptUrl + '?' + (Date.now() / 180000 | 0)
   marker.parentNode.insertBefore(s, marker)
 
-  // b24:form:submit fires inside this document; events don't cross frames, so
-  // relay to the parent, which fires the Metrika goal.
-  document.addEventListener('b24:form:submit', function () {
-    window.parent.postMessage('b24:form:submit', '*')
+  // Передаём в аналитику только успешную отправку.
+  window.addEventListener('b24:form:send:success', function () {
+    window.parent.postMessage('b24:form:submit', location.origin)
   })
 })()
 </script>

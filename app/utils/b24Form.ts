@@ -29,9 +29,9 @@ export function isAllowedB24FormHost(rawUrl: string): boolean {
 
 /** The lead form of OUR landing (portal b37817748). Public identifiers, not secrets. */
 export const DEFAULT_B24_FORM = {
-  scriptUrl: 'https://cdn-ru.bitrix24.by/b37817748/crm/form/loader_1.js',
-  formId: '1',
-  formSecret: '3c735r'
+  scriptUrl: 'https://cdn-ru.bitrix24.by/b37817748/crm/form/loader_5.js',
+  formId: '5',
+  formSecret: '8i8drp'
 } as const
 
 export interface B24FormConfig {

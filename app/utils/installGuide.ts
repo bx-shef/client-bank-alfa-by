@@ -1,0 +1,112 @@
+import { collectionKey, guideTopics, missingCollection, type InstallCall } from './noteGuide'
+import { FAQ, FAQ_INTRO } from './faq'
+import { buildBotProfileUpdateCall } from './b24BotRegister'
+import { B24_CHAT_BOT } from '../config/b24'
+import { BOT_AVATAR_BASE64 } from '../config/botAvatar'
+
+export const GUIDE_NAME = 'Импорт выписки в CRM'
+type Data = Record<string, unknown>
+const help = (...ids: string[]) => ids.map((id) => {
+  const entry = FAQ.find(item => item.id === id)!
+  return ['## ' + entry.question, ...entry.answer].join('\n\n')
+}).join('\n\n')
+
+/** Только публичная справка. В Note не попадают реквизиты, настройки и данные портала. */
+export const articles = [
+  {
+    title: guideTopics.upload.title,
+    markdown: [FAQ_INTRO,
+      '1. Выгрузите выписку за нужный период в интернет-банке.\n2. Откройте «Загрузка выписки» в приложении и выберите файл. Сверьте операции в предпросмотре, нажмите «Записать в CRM» и дождитесь обработки. Проверьте результат обработки в CRM.\n3. Чтобы поручить импорт коллеге, на главной найдите «Ссылка на импорт для сотрудника». Нажмите «Скопировать ссылку» и отправьте её в личный чат. Коллеге нужен доступ к приложению.',
+      help(...guideTopics.upload.ids)].join('\n\n')
+  },
+  {
+    title: guideTopics.bank.title,
+    markdown: ['В настройках откройте «Подключение банка» → «Добавить подключение». Выберите банк и владельца счёта. Проверьте имя и нажмите «Отправить инструкцию». Не пересылайте ключи и пароли в чат.',
+      'В разделе «Уведомления в чат» выберите чаты по названию и сохраните настройки. Для общего чата выберите его и для приходов, и для расходов. Без чата включённые направления продолжают обрабатываться в CRM. Для ошибок есть отдельное поле.',
+      help(...guideTopics.bank.ids)].join('\n\n')
+  },
+  {
+    title: guideTopics.crm.title,
+    markdown: help(...guideTopics.crm.ids)
+  },
+  {
+    title: guideTopics.errors.title,
+    markdown: [help(...guideTopics.errors.ids),
+      '## Как обратиться в поддержку',
+      'На главной или на странице загрузки откройте «Написать в поддержку». Укажите время, шаги и текст ошибки без банковских реквизитов. Проверьте почту для ответа и согласие на передачу данных. Не прикладывайте выписку, пароли или ключи.'].join('\n\n')
+  }
+]
+
+/** Привязка к коллекции своей установки. Не ищем по общему названию и не переписываем клиентские статьи. */
+export async function publishGuide(call: InstallCall) {
+  const options = await call('app.option.get', {})
+  let collectionId = Number(options[collectionKey])
+  let tree: Data = { items: [] }
+  let create = !(collectionKey in options)
+  if (!create) {
+    if (!Number.isSafeInteger(collectionId) || collectionId <= 0) throw new Error(collectionKey)
+    try {
+      tree = await call('note.document.tree.list', { collectionId })
+    } catch (error) {
+      // Только явное отсутствие коллекции. При потере доступа создавать вторую базу нельзя.
+      if (!(error instanceof Error) || error.message !== missingCollection) throw error
+      create = true
+    }
+  }
+  if (create) {
+    const created = await call('note.collection.add', { fields: { name: GUIDE_NAME } })
+    collectionId = Number((created.item as Data)?.id)
+    if (!Number.isSafeInteger(collectionId) || collectionId <= 0) throw new Error('note.collection.add')
+    await call('app.option.set', { options: { [collectionKey]: String(collectionId) } })
+  }
+  if (!Array.isArray(tree.items) || tree.truncated || tree.items.some(item => typeof item?.title !== 'string')) throw new Error('note.document.tree.list')
+  const titles = new Set(tree.items.map(item => item.title))
+  for (const article of articles) {
+    if (!titles.has(article.title)) await call('note.document.add', { fields: { collectionId, ...article } })
+  }
+}
+
+// Регистрация по code не меняет существующего бота. Включаем доставку событий и при переустановке.
+async function subscribeBot(call: InstallCall, id: string, url: string) {
+  if (!url.startsWith('https://')) throw new Error('HTTPS')
+  const update = buildBotProfileUpdateCall(id, B24_CHAT_BOT, BOT_AVATAR_BASE64)
+  if (!update) throw new Error('botId')
+  const fields = { eventMode: 'webhook', webhookUrl: url }
+  try {
+    await call(update.method, { ...update.params, fields: { ...update.params.fields as Data, ...fields } })
+  } catch {
+    // Портал может отклонить картинку. События нужны и в этом случае.
+    await call(update.method, { botId: Number(id), fields })
+  }
+}
+
+/** Не задерживать обязательный installFinish из-за необязательной справки.
+ * Web Locks сериализует вкладки одного портала в браузере. После тайм-аута
+ * завершаем только сохранение отметки уже начатой операции. */
+export async function installExtras(domain: string, call: InstallCall, botId: string | null, note: boolean, url: string) {
+  let expired = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const bounded: InstallCall = (method, params) => {
+    if (expired && method !== 'app.option.set') throw new Error('timeout')
+    return call(method, params)
+  }
+  const run = async () => {
+    const results = await Promise.allSettled([
+      botId ? subscribeBot(bounded, botId, url) : undefined,
+      note ? publishGuide(bounded) : undefined
+    ])
+    if (results.some(r => r.status === 'rejected')) throw new Error('setup')
+  }
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      expired = true
+      reject(new Error('timeout'))
+    }, 15000)
+  })
+  try {
+    const locks = globalThis.navigator?.locks
+    await Promise.race([locks ? locks.request('bank-install-' + domain, run) : run(), limit])
+  } finally {
+    clearTimeout(timer)
+  }
+}

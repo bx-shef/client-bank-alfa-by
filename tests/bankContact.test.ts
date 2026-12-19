@@ -55,9 +55,9 @@ describe('serializeBankContact', () => {
 
 describe('contactLabel', () => {
   // Имя в портале меняется, а адресуемся мы id — поэтому подпись честно называет id, когда имени нет.
-  it('имя, иначе «сотрудник #id»', () => {
+  it('имя, иначе «выбранный сотрудник»', () => {
     expect(contactLabel({ userId: '7', name: 'Иванова А.' })).toBe('Иванова А.')
-    expect(contactLabel({ userId: '7' })).toBe('сотрудник #7')
+    expect(contactLabel({ userId: '7' })).toBe('выбранный сотрудник')
     expect(contactLabel(null)).toBe('')
   })
 })

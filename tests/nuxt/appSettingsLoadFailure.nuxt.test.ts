@@ -70,8 +70,8 @@ describe('/app: настройки прочитать не удалось (#705)
   it('говорит об отказе чтения, а не «приложение не настроено»', async () => {
     const wrapper = await mountApp()
     expect(wrapper.find('[data-testid="settings-load-failed"]').exists()).toBe(true)
-    expect(wrapper.text()).not.toContain('Приложение не настроено')
-    expect(wrapper.text()).not.toContain('Администратор портала завершает настройку')
+    expect(wrapper.text()).not.toContain('Чаты уведомлений не выбраны')
+    expect(wrapper.text()).not.toContain('Если нужны уведомления')
     expect(wrapper.text()).not.toContain('Не выбран чат уведомлений')
   })
 
@@ -96,14 +96,14 @@ describe('/app: настройки прочитать не удалось (#705)
     mockRole(true)
     const wrapper = await mountApp('/app?preview=1&empty=1')
     expect(wrapper.find('[data-testid="empty-chat-warning"]').exists()).toBe(true)
-    expect(wrapper.text()).not.toContain('Приложение не настроено')
+    expect(wrapper.text()).not.toContain('Чаты уведомлений не выбраны')
   })
 
-  it('не-админ: баннер «Приложение ещё настраивается», строки про чат нет', async () => {
+  it('не-админ: баннер «Уведомления в чат не настроены», строки про чат нет', async () => {
     state.loadFailed = false
     mockRole(false)
     const wrapper = await mountApp('/app?preview=1&empty=1')
-    expect(wrapper.text()).toContain('Приложение ещё настраивается')
+    expect(wrapper.text()).toContain('Уведомления в чат не настроены')
     expect(wrapper.find('[data-testid="empty-chat-warning"]').exists()).toBe(false)
   })
 })

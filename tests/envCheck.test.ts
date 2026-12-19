@@ -218,6 +218,13 @@ describe('Крипто-шлюз Приора: адресация (#455)', () => 
   const GOOD = { B24_TOKEN_ENC_KEY: 'a'.repeat(64), DATABASE_URL: 'postgres://x' } as NodeJS.ProcessEnv
   const BANK = 'https://apibel.priorbank.by:9345'
   const GW = 'http://avtunproxy:1080'
+
+  it.each(['PRIOR_OAUTH_API_BASE', 'PRIOR_OAUTH_TOKEN_URL'])('предупреждает о внутреннем HTTPS в %s', (name) => {
+    const base = { PRIOR_OAUTH_AUTHORIZE_BASE: BANK, PRIOR_OAUTH_API_BASE: BANK, PRIOR_OAUTH_TOKEN_URL: BANK }
+    expect(warns({ ...base, [name]: 'https://crypto-gw:1080/token' }, new RegExp(name + ': внутренний HTTPS'))).toBe(true)
+    expect(warns(base, /внутренний HTTPS/)).toBe(false)
+    expect(warns({ ...base, [name]: GW }, /внутренний HTTPS/)).toBe(false)
+  })
   const warns = (env: Record<string, string>, re: RegExp) =>
     checkBackendEnv({ ...GOOD, ...env } as NodeJS.ProcessEnv).warnings.some(w => re.test(w))
 

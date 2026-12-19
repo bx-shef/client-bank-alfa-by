@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import ArrowLeftMIcon from '@bitrix24/b24icons-vue/outline/ArrowLeftMIcon'
+import { useLocalMode } from '~/composables/useLocalMode'
 import { useB24 } from '~/composables/useB24'
 import { APP_SLIDER_PLACE_IMPORT } from '~/config/b24'
 import { pageTitle } from '~/utils/landing'
@@ -22,6 +22,8 @@ useHead({
 })
 
 const b24 = useB24()
+const localMode = useLocalMode()
+const inPortal = ref(false)
 
 // Экран открывается двумя способами, и «назад» у них разное. Слайдером портала (`place`
 // `app-import`) — закрываем оверлей; обычной навигацией внутри фрейма — возвращаемся на /app.
@@ -32,6 +34,7 @@ const isSlider = ref(false)
 onMounted(async () => {
   await b24.init()
   if (!b24.isInit()) return
+  inPortal.value = true
   isSlider.value = b24.placementPlace() === APP_SLIDER_PLACE_IMPORT
   try {
     const $b24 = b24.getOrThrow()
@@ -53,7 +56,7 @@ onMounted(async () => {
            дублем — то же правило, что на странице настроек. -->
       <B24Button
         v-if="!isSlider"
-        :icon="ArrowLeftMIcon"
+        icon="i-bx24-outline-arrow-left-m"
         label="К сводке операций"
         color="air-tertiary-no-accent"
         size="sm"
@@ -69,6 +72,8 @@ onMounted(async () => {
       </p>
 
       <ClientOnly>
+        <ImportShareLink v-if="inPortal" />
+        <BankSupport v-if="localMode && inPortal" />
         <StatementUpload class="mt-6" />
       </ClientOnly>
     </main>

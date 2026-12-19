@@ -18,6 +18,7 @@ import { enqueueFetch } from '../queue/producers'
 import { claimCooldownSlot, queueEnabled } from '../queue/connection'
 import { withFrameRouteSpan } from '../utils/frameRouteSpan'
 import { httpOutcomeForStatus } from '../utils/telemetryAttributes'
+import { checkBankLicense } from '../utils/checkBankLicense'
 import { dbQuery } from '../db/client'
 
 function livePollNowDeps(): PollNowDeps {
@@ -27,6 +28,7 @@ function livePollNowDeps(): PollNowDeps {
     enabled: queueEnabled(),
     cooldownSec: Number.isFinite(cooldownSec) && cooldownSec > 0 ? Math.floor(cooldownSec) : DEFAULT_MANUAL_POLL_COOLDOWN_SEC,
     lookbackDays: Number(process.env.CRON_LOOKBACK_DAYS || 1),
+    licenseAllows: memberId => checkBankLicense(memberId),
     memberIdByDomain: domain => getMemberIdByDomain(dbQuery, domain),
     validateFrame: async (domain, accessToken) => {
       // `profile` (basic scope) proves the token works for THIS portal (else B24 throws) and

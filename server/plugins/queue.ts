@@ -16,6 +16,7 @@ import { closeQueues, countLiveWorkers, getQueue, queueEnabled } from '../queue/
 import { Q_FETCH, Q_FETCH_PRIOR } from '../queue/topology'
 import { liveActivityBindDeps, liveDeletionDeps, liveFeedbackPostDeps, liveHandlerDeps, liveRegistryWriteDeps, liveTriggerFireDeps, startBindingsWorker, startDeletionWorker, startEventWorker, startFeedbackWorker, startRegistryWorker, startThroughputWorkers, startTriggerWorker } from '../queue/worker'
 import { attachWorkerObservability } from '../queue/workerObservability'
+import { checkBankLicense } from '../utils/checkBankLicense'
 import { enqueueFetch } from '../queue/producers'
 import { accountsForPolling, buildDemoFetchJobs, cronIntervalMs, demoTickMs, planFetches, pollSkipReason, pollWindow } from '../queue/cron'
 import { clampSaturationThreshold, fetchBacklogSaturation, type FetchQueueCounts } from '../queue/saturation'
@@ -255,7 +256,11 @@ export default defineNitroPlugin((nitroApp) => {
             // ни разу. Цена отказа от неё названа и принята: лишние переиздания пары, которые
             // Альфа переживает сама (переспрашивание токена на 401 + пауза перед повтором).
             const rows = await listAllBankAccountInfo(dbQuery)
-            const byPortal = accountsForPolling(rows)
+            const byPortal = []
+            for (const portal of accountsForPolling(rows)) {
+              if (await checkBankLicense(portal.memberId)) byPortal.push(portal)
+              else fetchLog.warning('license_required — опрос пропущен до продления лицензии')
+            }
             if (byPortal.length === 0) {
               // ⚠ НЕ МОЛЧА (#488). Прежде здесь стоял голый `return`, и на боевом стенде это дало
               // картину, в которой не работало решительно ничего: пустые `[fetch]`, `[crm-sync]`,

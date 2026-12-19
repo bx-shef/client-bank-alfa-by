@@ -1,6 +1,6 @@
 # SEO лендинга: настройка и проверка
 
-> Last reviewed: 2026-09-09
+> Last reviewed: 2026-12-19
 
 Что настраивает **владелец руками** (панели вебмастера, шаринг) и что проверяется **после каждого
 выката**. Как SEO устроено в коде — [`CLAUDE.md`](../CLAUDE.md) §«SEO лендинга»; сама задача — [#425](https://github.com/bx-shef/client-bank-alfa-by/issues/425).
@@ -40,11 +40,11 @@ D=https://bank-import.bx-shef.by
 # 1. robots.txt: есть Sitemap, закрыт /api/, служебных страниц НЕТ (они держатся на noindex)
 curl -sS $D/robots.txt
 
-# 2. sitemap.xml: по <loc> на каждый PUBLIC_ROUTES (сейчас три: /, /partners, /help),
+# 2. sitemap.xml: по <loc> на каждый PUBLIC_ROUTES (только главная /),
 #    lastmod = дата коммита сборки
 curl -sS $D/sitemap.xml
 
-# 2b. llms.txt: справка для ИИ-помощника клиента, ссылки — на канонический домен
+# 2b. llms.txt: краткое описание продукта и адрес сайта. Ответы находятся в CLIENT_FAQ.md и Note
 curl -sS $D/llms.txt | head -20
 
 # 3. Несуществующий адрес отдаёт 404, а не лендинг с кодом 200 (soft-404)

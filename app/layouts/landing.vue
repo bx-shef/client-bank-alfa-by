@@ -1,18 +1,5 @@
 <script setup lang="ts">
-import { ru } from '@bitrix24/b24ui-nuxt/locale'
-import GitHubIcon from '@bitrix24/b24icons-vue/social/GitHubIcon'
-import Bitrix24Icon from '@bitrix24/b24icons-vue/common-service/Bitrix24Icon'
-import ContactDetailsIcon from '@bitrix24/b24icons-vue/outline/ContactDetailsIcon'
-import ReceiptIcon from '@bitrix24/b24icons-vue/outline/ReceiptIcon'
-import OpenBookIcon from '@bitrix24/b24icons-vue/main/OpenBookIcon'
-import ThemeIcon from '@bitrix24/b24icons-vue/outline/ThemeIcon'
-import CodeIcon from '@bitrix24/b24icons-vue/common-service/CodeIcon'
-import AppsIcon from '@bitrix24/b24icons-vue/solid/AppsIcon'
-import DeveloperResourcesIcon from '@bitrix24/b24icons-vue/solid/DeveloperResourcesIcon'
-import LogInIcon from '@bitrix24/b24icons-vue/outline/LogInIcon'
-import HomeIcon from '@bitrix24/b24icons-vue/outline/HomeIcon'
-import HandshakeIcon from '@bitrix24/b24icons-vue/outline/HandshakeIcon'
-import { LANDING_HERO, LANDING_MARKET_URL } from '~/utils/landing'
+import { ru } from '@bxshefby/b24ui-nuxt/locale'
 import { useLocalMode } from '~/composables/useLocalMode'
 
 // Оболочка публичного лендинга: шапка + подвал + визитка. С #801 — на палитре приложения v2
@@ -21,58 +8,27 @@ import { useLocalMode } from '~/composables/useLocalMode'
 const cardOpen = ref(false)
 // Локальный режим форка (#39): скрывает визитку ООО «БэИксШефБай» (наш брендинг).
 const localMode = useLocalMode()
-const { reachGoal } = useMetrikaGoal()
 
-// Порядок: сначала аудитории сайта (Клиентам/Партнёрам — внутренние страницы,
-// дают переключаться между двумя частями лендинга), затем где взять продукт
-// (Маркет), затем справка (Документация/Реквизиты), служебный вход — последним.
 const navItems = [
   [
     {
-      label: 'Клиентам',
-      icon: HomeIcon,
+      label: 'Главная',
+      icon: 'i-bx24-outline-home',
       to: '/'
     },
-    {
-      label: 'Партнёрам',
-      icon: HandshakeIcon,
-      to: '/partners'
-    },
-    {
-      // ⚠ Справка — ПУБЛИЧНАЯ страница и стоит в верхней навигации намеренно: ссылку на неё дают
-      // в карточке Маркета, и человек, у которого что-то не работает, должен находить её до
-      // установки приложения, а не только внутри портала.
-      label: 'Справка',
-      icon: OpenBookIcon,
-      to: '/help'
-    },
-    {
-      label: 'В Маркете Bitrix24',
-      icon: Bitrix24Icon,
-      to: LANDING_MARKET_URL,
-      target: '_blank'
-    },
+    { label: 'Демо', active: false, to: '/#demo' },
+    ...(!localMode ? [{ label: 'Цены', icon: 'i-bx24-outline-receipt', active: false, to: '/#price' }] : []),
+    { label: 'Вопросы', active: false, to: '/#faq' },
     {
       label: 'Документация',
-      icon: OpenBookIcon,
+      icon: 'i-bx24-main-open-book',
       children: [
-        { label: 'b24ui', icon: ThemeIcon, to: 'https://bitrix24.github.io/b24ui/', target: '_blank' },
-        { label: 'b24jssdk', icon: CodeIcon, to: 'https://bitrix24.github.io/b24jssdk/', target: '_blank' },
-        { label: 'b24icons', icon: AppsIcon, to: 'https://bitrix24.github.io/b24icons/', target: '_blank' },
-        { label: 'REST API', icon: DeveloperResourcesIcon, to: 'https://apidocs.bitrix24.ru/', target: '_blank' }
+        { label: 'b24ui', icon: 'i-bx24-outline-theme', to: 'https://b24-ui.bx-shef.by/', target: '_blank' },
+        { label: 'b24jssdk', icon: 'i-bx24-common-service-code', to: 'https://b24-js-sdk.bx-shef.by/', target: '_blank' },
+        { label: 'b24icons', icon: 'i-bx24-solid-apps', to: 'https://b24-icons.bx-shef.by/', target: '_blank' },
+        { label: 'REST API', icon: 'i-bx24-solid-developer-resources', to: 'https://apidocs.bitrix24.ru/', target: '_blank' },
+        ...(!localMode ? [{ label: 'Реквизиты', icon: 'i-bx24-outline-receipt', to: 'https://offer.bx-shef.by/legal', target: '_blank' }] : [])
       ]
-    },
-    {
-      label: 'Реквизиты',
-      icon: ReceiptIcon,
-      to: 'https://offer.bx-shef.by/legal',
-      target: '_blank'
-    },
-    {
-      // Служебная зона операторов (вход для сотрудников → /queues и т.д.).
-      label: 'Операторам',
-      icon: LogInIcon,
-      to: '/login'
     }
   ]
 ]
@@ -110,24 +66,17 @@ useHead({
       <B24NavigationMenu :items="navItems" />
 
       <template #right>
-        <!-- Главная кнопка лендинга (#801) — установка из Маркета; НАШ листинг, в локальном режиме скрыта (#39). -->
-        <B24Button
+        <a
           v-if="!localMode"
-          :label="LANDING_HERO.installCta"
-          :to="LANDING_MARKET_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          color="air-primary"
-          size="sm"
-          class="hidden sm:inline-flex"
-          @click="reachGoal('market_header_click')"
-        />
+          class="trial-link"
+          href="#brief"
+        >Тест 15 дней</a>
         <!-- Визитка ООО «БэИксШефБай» — НАШ брендинг; в локальном режиме форка кнопка скрыта (#39). -->
         <B24Button
           v-if="!localMode"
           aria-label="Визитка"
           color="air-tertiary-no-accent"
-          :icon="ContactDetailsIcon"
+          icon="i-bx24-outline-contact-details"
           size="sm"
           @click="() => { cardOpen = true }"
         />
@@ -144,7 +93,7 @@ useHead({
       <slot />
     </B24Main>
 
-    <B24Separator :icon="Bitrix24Icon" />
+    <B24Separator icon="i-bx24-common-service-bitrix24" />
 
     <B24Footer>
       <template #left>
@@ -157,7 +106,7 @@ useHead({
           rel="noopener noreferrer"
           aria-label="GitHub"
           color="air-tertiary-no-accent"
-          :icon="GitHubIcon"
+          icon="i-bx24-social-github"
           size="sm"
         />
       </template>
@@ -172,3 +121,8 @@ useHead({
     </ClientOnly>
   </B24App>
 </template>
+
+<style scoped>
+.trial-link { background:var(--tai-iris-fill); color:white; border-radius:999px; padding:9px 16px; font-size:14px; font-weight:600; white-space:nowrap; }
+@media(max-width: 640px) { .trial-link { display:none; } }
+</style>

@@ -54,15 +54,9 @@ const notifyDebit = directionModel('debit')
       title="Куда писать в чат"
       hint="Поиск по названию чата, от 3 букв."
     >
-      <!-- Подписи по макету v2 (#811) — «Приходы / Расходы / Ошибки» — и это честно ровно потому,
-           что модель такая и есть: чат уведомлений получает приходы (и расходы, пока чат расходов
-           пуст), чат расходов необязателен, чат ошибок отдельный. Описания называют запасное
-           поведение, иначе «Приходы». Подпись несёт и «чат уведомлений» — так это поле называют экран
-           готовности и баннер на /app, админ должен узнать одно поле по обоим названиям. Иначе «Приходы» читались бы как «только приходы, расходы — никуда». Очистка
-           выбора — штатный крестик `clearable` у каждого поля. -->
       <SettingsRow
         label="Приходы — чат уведомлений"
-        description="Сюда же расходы, если чат расходов не выбран."
+        description="Уведомления о поступлениях на счёт."
       >
         <AsyncSearchSelect
           v-model="settings.chat.dialogId"
@@ -74,22 +68,27 @@ const notifyDebit = directionModel('debit')
           @update:selected-option="(o: any) => (settings.chat.title = o?.label as string | undefined)"
         />
       </SettingsRow>
-      <!-- Отдельный чат расходов (решение владельца 2026-10-08). Необязательный: пустой значит
-           «расходы туда же, куда приходы», поэтому прежние настройки работают как раньше. -->
       <SettingsRow
         label="Расходы"
-        description="Необязательно. Пусто — расходы идут в чат приходов."
+        description="Для общего чата выберите тот же чат, что и для приходов."
       >
         <AsyncSearchSelect
           v-model="settings.debitChat.dialogId"
           :fetcher="chatFetcher"
           :selected-option="debitOption"
           clearable
-          placeholder="Тот же чат, что для уведомлений"
+          placeholder="Выберите чат расходов"
           data-testid="debit-chat"
           @update:selected-option="(o: any) => (settings.debitChat.title = o?.label as string | undefined)"
         />
       </SettingsRow>
+      <B24Alert
+        v-if="notifyDebit && !settings.debitChat.dialogId"
+        color="air-primary-warning"
+        title="Чат расходов не выбран"
+        description="Расходы попадут в CRM без уведомлений в чат."
+        data-testid="debit-chat-missing"
+      />
       <SettingsRow
         label="Ошибки"
         description="Чат ошибок импорта: сбои обработки и неопознанные платежи. Приложение пишет от своего имени."

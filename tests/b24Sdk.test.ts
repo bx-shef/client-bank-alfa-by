@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { isSettingsRejection, PortalRestError, portalErrorCode } from '../server/utils/portalError'
-import { B24OAuth } from '@bitrix24/b24jssdk'
-import type { B24OAuthParams } from '@bitrix24/b24jssdk'
+import { B24OAuth } from '@bxshefby/b24jssdk'
+import type { B24OAuthParams } from '@bxshefby/b24jssdk'
 import type { OAuthCallClient, SdkAjaxResult, SdkPortalDeps } from '../server/utils/b24Sdk'
 import {
   buildRefreshPersist,
@@ -20,7 +20,7 @@ import {
 import type { PortalToken, QueryFn } from '../server/utils/tokenStore'
 import { decryptSecret, encryptSecret } from '../server/utils/secretCrypto'
 
-// Adapter over @bitrix24/b24jssdk B24OAuth (#191). The pure mapping helpers and the REST
+// Adapter over @bxshefby/b24jssdk B24OAuth (#191). The pure mapping helpers and the REST
 // wrapper (`makeSdkRestCall`, structural client) are tested with a fake — no live portal.
 // `makePortalSdkCall` constructs the real `B24OAuth`; to cover its construct→wire path
 // without a live portal we mock the SDK module (the constructor does no I/O — only
@@ -29,7 +29,7 @@ import { decryptSecret, encryptSecret } from '../server/utils/secretCrypto'
 
 // Self-contained factory (hoisted above imports) — no outer references allowed. Individual
 // tests override via `vi.mocked(B24OAuth).mockImplementation(...)` to capture wiring.
-vi.mock('@bitrix24/b24jssdk', () => ({
+vi.mock('@bxshefby/b24jssdk', () => ({
   // ⚠ Логгер тоже приходится подменять: с #529 серверные модули тянут `useServerLogger`, а он
   // импортирует эти три экспорта из того же пакета — без них мок «съедает» их и модуль не грузится
   // вовсе (весь файл падает как Failed Suite, а не как красный тест, то есть симптом не по адресу).

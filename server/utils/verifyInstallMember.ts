@@ -10,7 +10,7 @@
 // victim's claim → 403. Refresh ROTATES the token, so on success the caller MUST store the RETURNED
 // grant (the delivered refresh_token is now spent).
 //
-// DELIBERATE non-SDK exception (crm-sync goes through @bitrix24/b24jssdk): the SDK's refreshAuth
+// DELIBERATE non-SDK exception (crm-sync goes through @bxshefby/b24jssdk): the SDK's refreshAuth
 // DISCARDS the response's member_id, so it cannot surface the authoritative id. This one raw OAuth
 // token POST is the only way to read it. Host is FIXED (oauth.bitrix.info — not client-controlled →
 // no SSRF), secrets ride in the POST body (never the URL → no access-log leak), AbortSignal-bounded.

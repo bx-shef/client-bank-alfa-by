@@ -63,7 +63,8 @@ export async function handleRecentOperations(
   }
   if (!userId) return { status: 403, body: { error: 'invalid frame token' } }
 
-  const page = await deps.loadOperations(memberId, input.range)
+  const page = await deps.loadOperations(memberId, input.range).catch(() => undefined)
+  if (page === undefined) return { status: 502, body: { error: 'operations unavailable' } }
   // СП не настроен — честное пустое состояние, а не ошибка: импорт мог ещё не провижиниться.
   // ⚠ `total: null`, а не `0`: СП не создан — значит период НИКТО не спрашивал, и «в периоде пусто»
   // было бы уверенным ответом о непроверенном (та же граница, что `unchecked` в сверке счетов).

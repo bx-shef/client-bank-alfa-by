@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FAQ } from '~/utils/faq'
-import { APP_SLIDER_PLACE_IMPORT, APP_SLIDER_PLACE_MAIN, APP_SLIDER_PLACE_SETTINGS, B24_ALL_BOUND_EVENTS, B24_BOUND_EVENTS, B24_DELETION_EVENTS, B24_REQUIRED_SCOPES, helpSliderPlace, marketDetailPath, sliderRouteForPlace } from '~/config/b24'
+import { APP_SLIDER_PLACE_IMPORT, APP_SLIDER_PLACE_MAIN, APP_SLIDER_PLACE_SETTINGS, B24_ALL_BOUND_EVENTS, B24_BOUND_EVENTS, B24_DELETION_EVENTS, B24_REQUIRED_SCOPES, marketDetailPath, sliderRouteForPlace } from '~/config/b24'
 
 describe('B24_REQUIRED_SCOPES', () => {
   it('lists crm, sale, im, imbot, documentgenerator, userfieldconfig, user_brief, placement and pull', () => {
@@ -64,18 +64,8 @@ describe('sliderRouteForPlace', () => {
 })
 
 describe('контекстная справка через слайдер (#576 п.2)', () => {
-  it('place справки ведёт на её якорь', () => {
-    for (const e of FAQ) {
-      expect(sliderRouteForPlace(helpSliderPlace(e.id))).toBe(`/help#${e.id}`)
-    }
-  })
-
-  it('неизвестный якорь открывает справку с начала, а не пустоту', () => {
-    // ⚠ `place` приходит от портала, то есть снаружи. Подставить его в адрес как есть значило бы
-    // пустить чужое значение в маршрут; а опечатка в нашей же ссылке иначе давала бы пустой экран.
-    expect(sliderRouteForPlace(helpSliderPlace('нет-такого'))).toBe('/help')
-    expect(sliderRouteForPlace(helpSliderPlace('../settings'))).toBe('/help')
-    expect(sliderRouteForPlace(helpSliderPlace(''))).toBe('/help')
+  it('старые ссылки приложения не открывают публичную страницу', () => {
+    expect(sliderRouteForPlace('app-help-exclusions')).toBeUndefined()
   })
 
   it('якоря контекстных ссылок в UI существуют в справке', () => {

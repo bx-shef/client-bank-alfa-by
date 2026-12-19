@@ -117,9 +117,8 @@ export interface PortalSettings {
    *  notification chat; см. PROCESSING.md §5, чат ошибок а не пользователь). */
   errorChat: ChatTarget
   /**
-   * Отдельный чат для РАСХОДОВ (решение владельца 2026-10-08: «разделить приходы и расходы по
-   * разным чатам»). Пусто ⇒ расходы идут в общий чат `chat`, как раньше, — поэтому порталы,
-   * настроенные до появления поля, не меняются никак. Правила (направления, исключения) остаются
+   * Пустой чат расходов отключает только уведомления о списаниях (#849).
+   * Для общего чата нужно явно выбрать его дважды. Правила загрузки остаются
    * ОДНИ, в `chat.rules`: это гейт загрузки, а не свойство чата (#44).
    */
   debitChat: ChatTarget
@@ -346,16 +345,9 @@ function withTitle<T extends { dialogId: string }>(raw: unknown, target: T): T {
   return title && target.dialogId ? { ...target, title } : target
 }
 
-/**
- * В какой чат объявлять операцию: расход — в отдельный чат расходов, если он выбран, иначе всё в
- * общий. Пустая строка — объявлять некуда.
- *
- * ⚠ Отдельный чат есть только у РАСХОДОВ, общий остаётся чатом приходов и «всего остального»:
- * так прежние настройки значат ровно то же, что раньше, и нового обязательного поля не появилось.
- */
+// Направления независимы. Пустой адрес не разрешает отправку в другой чат.
 export function notifyDialogFor(direction: OperationDirection, s: Pick<PortalSettings, 'chat' | 'debitChat'>): string {
-  if (direction === 'debit' && s.debitChat?.dialogId) return s.debitChat.dialogId
-  return s.chat?.dialogId ?? ''
+  return (direction === 'debit' ? s.debitChat : s.chat)?.dialogId ?? ''
 }
 
 /** Serialize settings to the JSON string stored in `app.option`. */

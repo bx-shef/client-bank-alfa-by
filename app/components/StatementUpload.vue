@@ -4,7 +4,6 @@
 // Reuses the tested parser (importUpload → manualImport) and the OperationList
 // component. Writing the parsed batch to CRM is a later slice (file-parse queue).
 import { computed, onMounted, ref } from 'vue'
-import UploadFileIcon from '@bitrix24/b24icons-vue/outline/UploadFileIcon'
 import {
   ACCEPTED_EXTENSIONS,
   MAX_UPLOAD_FILES,
@@ -275,7 +274,8 @@ function clearAll() {
       @dragleave.prevent="dragOver = false"
       @drop.prevent="onDrop"
     >
-      <UploadFileIcon
+      <B24Icon
+        name="i-bx24-outline-upload-file"
         class="mx-auto mb-2 size-10 text-(--ui-color-base-3)"
         aria-hidden="true"
       />

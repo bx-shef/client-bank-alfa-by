@@ -5,7 +5,7 @@ import {
   type Formatter,
   type LogRecord,
   type LoggerInterface
-} from '@bitrix24/b24jssdk'
+} from '@bxshefby/b24jssdk'
 
 /**
  * Серверный логгер поверх jssdk. Один вход на весь `server/**` (#529).

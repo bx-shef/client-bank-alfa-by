@@ -1,4 +1,4 @@
-import { LogLevel, LoggerFactory, type LoggerInterface } from '@bitrix24/b24jssdk'
+import { LogLevel, LoggerFactory, type LoggerInterface } from '@bxshefby/b24jssdk'
 
 /**
  * Логгер приложения поверх jssdk. Один вход на все клиентские модули.

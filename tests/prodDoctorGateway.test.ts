@@ -97,6 +97,13 @@ afterAll(() => {
 // Метка строки — отдельное утверждение: «это норма» и «это авария» различаются именно ею, а текст
 // при подмене `ok` на `bad` остаётся прежним. Между меткой и текстом стоит код сброса цвета.
 describe('шлюза нет или он остановлен — вердикт по настройке backend', () => {
+  it.each(['FAKE_API', 'FAKE_TOKEN'])('внутренний HTTPS в %s — предупреждение без секретов', (key) => {
+    const { out } = doctor({ FAKE_API: DIRECT, FAKE_TOKEN: DIRECT_TOKEN, [key]: 'https://user:hidden@crypto-gw:1080/private' })
+    expect(out).toContain('Штатный крипто-шлюз слушает http://')
+    expect(out).not.toContain('hidden')
+    expect(out).not.toContain('Приорбанк напрямую')
+  })
+
   it('Приорбанк напрямую — это норма, а не «прод недоступен»', () => {
     const { out } = doctor({ FAKE_API: DIRECT, FAKE_TOKEN: DIRECT_TOKEN })
     expect(out).toMatch(/OK.*crypto-gw не используется — Приорбанк напрямую \(api\.priorbank\.by:9344\)/)

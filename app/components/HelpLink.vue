@@ -1,32 +1,49 @@
 <script setup lang="ts">
 import { useB24 } from '~/composables/useB24'
-import { APP_SLIDER_WIDTH, helpSliderPlace } from '~/config/b24'
+import { guidePath, installCall } from '~/utils/noteGuide'
 
-// Контекстная ссылка в справку (#576 п.2): «Что это значит?» рядом с тем местом, где человек
-// застрял.
-//
-// ⚠ Открывается НАСТОЯЩИМ слайдером портала, а не новой вкладкой: настройки уже открыты слайдером,
-// и уводить из них человека в браузер значит потерять несохранённую форму. Слайдер ложится поверх и
-// закрывается крестиком портала — работа остаётся на месте.
-//
-// ⚠ Фолбэк обычной навигацией обязателен: вне портала слайдера нет, а внутри портал может отказать
-// во ВЛОЖЕННОМ слайдере (справку зовут из уже открытого). Без него кнопка молча ничего не делала бы
-// — ровно тот отказ, который снаружи неотличим от поломки.
+defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<{
-  /** Якорь раздела справки (`FaqEntry.id`). Пусто — справка с начала (ссылка «Справка» в подвале
-   *  /app, #805): неизвестный якорь `sliderRouteForPlace` и так ведёт на `/help`. */
   anchor?: string
   label?: string
 }>(), { anchor: '', label: 'Что это значит?' })
 
-const { openAppSlider } = useB24()
+const { getOrThrow } = useB24()
+const pending = ref(false)
+const failed = ref(false)
+const link = ref('')
 
 async function open(): Promise<void> {
-  const opened = await openAppSlider(helpSliderPlace(props.anchor), {
-    width: APP_SLIDER_WIDTH,
-    title: 'Справка'
-  })
-  if (!opened) await navigateTo(props.anchor ? { path: '/help', hash: `#${props.anchor}` } : '/help')
+  if (pending.value) return
+  pending.value = true
+  failed.value = false
+  link.value = ''
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const frame = getOrThrow()
+    const path = await Promise.race([
+      guidePath(installCall(frame), props.anchor),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('note timeout')), 10000)
+      })
+    ])
+    clearTimeout(timer)
+    const url = frame.slider.getUrl(path)
+    link.value = url.href
+    // SDK может ждать закрытия слайдера бессрочно. Дадим открыть ту же статью напрямую.
+    const result = await Promise.race([
+      frame.slider.openPath(url, 950),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('slider timeout')), 10000)
+      })
+    ])
+    failed.value = !result.isOpenAtNewWindow && !result.isClose
+  } catch {
+    failed.value = true
+  } finally {
+    clearTimeout(timer)
+    pending.value = false
+  }
 }
 </script>
 
@@ -36,8 +53,29 @@ async function open(): Promise<void> {
     data-testid="help-link"
     :data-anchor="anchor"
     class="text-sm underline underline-offset-2 opacity-70 hover:opacity-100"
+    :disabled="pending"
+    :aria-busy="pending"
+    v-bind="$attrs"
     @click="open"
   >
     {{ label }}
   </button>
+  <span
+    v-if="failed"
+    role="status"
+    class="text-sm"
+  >
+    <a
+      v-if="link"
+      :href="link"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="underline"
+    >
+      Открыть статью в новой вкладке
+    </a>
+    <template v-else>
+      Справка недоступна. Попросите администратора проверить базу «Импорт выписки в CRM» и права на чтение.
+    </template>
+  </span>
 </template>

@@ -114,20 +114,30 @@ describe('форма настроек', () => {
   it('по умолчанию переносим ОБА направления — #44', async () => {
     const wrapper = await mountOnChats()
     const rows = previewRows(wrapper)
+    expect(rows[creditIdx]!.text()).toContain('в CRM без чата')
+    expect(rows[debitIdx]!.text()).toContain('в CRM без чата')
+    expect(wrapper.find('[data-testid="debit-chat-missing"]').exists()).toBe(true)
+    useChatSettings().settings.chat.dialogId = 'chat7'
+    await nextTick()
     expect(rows[creditIdx]!.text()).toContain('в чат')
+    expect(rows[debitIdx]!.text()).toContain('в CRM без чата')
+    useChatSettings().settings.debitChat.dialogId = 'chat7'
+    await nextTick()
     expect(rows[debitIdx]!.text()).toContain('в чат')
+    expect(wrapper.find('[data-testid="debit-chat-missing"]').exists()).toBe(false)
   })
 
-  it('сводка считает, сколько операций дойдёт до чата (по умолчанию — все) — #44', async () => {
+  it('сводка считает, сколько операций дойдёт до чата (без чатов — ни одной) — #44', async () => {
     const wrapper = await mountOnChats()
     expect(wrapper.find('[data-testid="preview-summary"]').text())
-      .toContain(`В чат попадёт ${MOCK_STATEMENT.items.length} из ${MOCK_STATEMENT.items.length}`)
+      .toContain(`В чат попадёт 0 из ${MOCK_STATEMENT.items.length}`)
   })
 
   // ⚠ Сводка обязана следовать настройке, а не быть константой: выключив приходы, админ должен
   // увидеть уменьшившееся число ещё до сохранения — это и есть смысл предпросмотра.
   it('выключенное направление уменьшает сводку — #44', async () => {
     const wrapper = await mountOnChats()
+    useChatSettings().settings.debitChat.dialogId = 'chat7'
     useChatSettings().settings.chat.rules.directions = ['debit']
     await nextTick()
     expect(wrapper.find('[data-testid="preview-summary"]').text())
@@ -136,6 +146,7 @@ describe('форма настроек', () => {
 
   it('disabling "Приходы" hides the credit in the preview', async () => {
     const wrapper = await mountOnChats()
+    useChatSettings().settings.debitChat.dialogId = 'chat7'
     useChatSettings().settings.chat.rules.directions = ['debit']
     await nextTick()
     // ⚠ #44: выключенное направление больше НЕ «скрыто в чате» — операция не импортируется вовсе.
