@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
     // клиент этого сделать не может, приложение открывается внутри неработающего Битрикса.
     subscriptionEndedAt: memberId => getSubscriptionEndedAt(dbQuery, memberId),
     getRow: id => getBankAccountInfoById(dbQuery, id),
-    remove: (memberId, id, key) => deleteBankTokenById(dbQuery, memberId, id, key),
+    remove: (memberId, id, key) => deleteBankTokenById(dbQuery, memberId, id, key, 'operator'),
     // Пометка клиенту — best-effort. Свой try/catch: отказ чата не должен превращаться в 500 после
     // уже выполненного удаления. Кто отключил (оператор) — в лог, но НЕ в сообщение клиенту.
     notify: async (row, reason) => {

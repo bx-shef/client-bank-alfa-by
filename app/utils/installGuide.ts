@@ -1,4 +1,4 @@
-import { collectionKey, guideTopics, missingCollection, type InstallCall } from './noteGuide'
+import { collectionKey, guideBinding, guideTopics, missingCollection, type InstallCall } from './noteGuide'
 import { FAQ, FAQ_INTRO } from './faq'
 import { buildBotProfileUpdateCall } from './b24BotRegister'
 import { B24_CHAT_BOT } from '../config/b24'
@@ -39,6 +39,31 @@ export const articles = [
   }
 ]
 
+// Отпечатки текстов из #850, #853, #855 и #856 до появления привязок по ID.
+const previousTexts: Record<string, string[]> = {
+  cb_note_upload: [
+    '28ba08c401ced70255f73040304adb40ef47c91aca8955bb8947bf1fd083cc0c',
+    '5e68ecfd0dda5a1f7b20adac92d615a4240784e545453a7033ad89f82530444b'
+  ],
+  cb_note_bank: [
+    'ac6160118fb6a875bbc4ff7f24ecda43ce8a4555387bcbdfee3a56b3c7a9e429'
+  ],
+  cb_note_crm: [
+    '280411e22bb9ecffd0f1fc268dc6d4e75f402a89b0b583ea179cc19baeca7364',
+    'bc30798a4ca740ae6c8fb59f9f0ed896710e7e28f0149d571bf7482a856cf1f4'
+  ],
+  cb_note_errors: [
+    '132379897f9f7d65892084d63ba69f3fa89b3a43e345f146af6df39f4db1a143',
+    '94c358c3c110f715e1336fafa8b72d28e1e8d0a26a5ac586c480572e8b23dca1',
+    'aa99809193cedad294708ae373cef3ed996c7071b16a503aff67bdb7c58c08c3'
+  ]
+}
+
+async function revision(markdown: string) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(markdown))
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('')
+}
+
 /** Привязка к коллекции своей установки. Не ищем по общему названию и не переписываем клиентские статьи. */
 export async function publishGuide(call: InstallCall) {
   const options = await call('app.option.get', {})
@@ -62,9 +87,37 @@ export async function publishGuide(call: InstallCall) {
     await call('app.option.set', { options: { [collectionKey]: String(collectionId) } })
   }
   if (!Array.isArray(tree.items) || tree.truncated || tree.items.some(item => typeof item?.title !== 'string')) throw new Error('note.document.tree.list')
-  const titles = new Set(tree.items.map(item => item.title))
   for (const article of articles) {
-    if (!titles.has(article.title)) await call('note.document.add', { fields: { collectionId, ...article } })
+    const binding = guideBinding(options, collectionId, article.title)
+    const bound = binding.id && tree.items.find(item => item.id === binding.id)
+    const matches = tree.items.filter(item => item.title === article.title)
+    if (!bound && matches.length > 1) throw new Error('ambiguous document')
+    let id = (bound || matches[0])?.id
+    const digest = await revision(article.markdown)
+    if (!bound && !matches.length) {
+      const added = await call('note.document.add', { fields: { collectionId, ...article } })
+      id = (added.item as Data)?.id
+    } else if (bound && binding.digest === digest && !binding.pending) {
+      continue
+    } else {
+      if (!Number.isSafeInteger(id) || id <= 0) throw new Error('document')
+      const { item } = await call('note.document.content.get', { id }) as { item: Data }
+      if (item?.id !== id || typeof item.markdown !== 'string') throw new Error('document content')
+      const current = await revision(item.markdown)
+      if (item.lossless !== true || (current !== digest && !previousTexts[binding.key]?.includes(current)
+        && !(bound && (binding.digest === current || binding.pending === current)))) {
+        // Сохраняем привязку, но не считаем текст клиента поставленной версией.
+        await call('app.option.set', { options: { [binding.key]: [collectionId, id, 'custom'].join(':') } })
+        continue
+      }
+      if (current !== digest) {
+        // Запоминаем обе редакции до запроса. При потере ответа любая из них допустима.
+        await call('app.option.set', { options: { [binding.key]: [collectionId, id, current, digest].join(':') } })
+        await call('note.document.content.edit', { id, edits: [{ old: item.markdown, new: article.markdown }] })
+      }
+    }
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error('document')
+    await call('app.option.set', { options: { [binding.key]: [collectionId, id, digest].join(':') } })
   }
 }
 

@@ -1,3 +1,4 @@
+import { deleteWithAudit } from './bankDeletionAudit'
 // Per-portal, per-account BANK OAuth token store (Alfa/Prior online fetch, stage 5).
 // Pure over an injected `QueryFn` (the pg call), so it is unit-testable without a
 // database — same shape as the Bitrix24 portal token store (`tokenStore.ts`). The
@@ -622,10 +623,7 @@ export async function listAllBankAccountInfo(query: QueryFn): Promise<BankAccoun
  *  delete its own row, even if the caller forges provider/account. Idempotent: deleting an
  *  already-gone row returns false rather than erroring. */
 export async function deleteBankToken(query: QueryFn, memberId: string, provider: BankProviderId, accountKey: string): Promise<boolean> {
-  const rows = await query(
-    `DELETE FROM bank_tokens WHERE member_id = $1 AND provider = $2 AND account_key = $3 RETURNING member_id`,
-    [memberId, provider, accountKey]
-  )
+  const rows = await deleteWithAudit(query, memberId, 'pending', { provider, key: accountKey })
   return rows.length > 0
 }
 
@@ -649,7 +647,8 @@ export async function deleteBankToken(query: QueryFn, memberId: string, provider
  * Member-scoped в самом WHERE: чужую строку не тронуть, даже подделав `id`.
  */
 export async function deleteBankTokenById(
-  query: QueryFn, memberId: string, id: number, expectedAccountKey: string
+  query: QueryFn, memberId: string, id: number, expectedAccountKey: string,
+  reason: 'admin' | 'operator' | 'expired', actor?: string
 ): Promise<'removed' | 'gone' | 'stale'> {
   // ⚠ СНАЧАЛА УДАЛЕНИЕ, потом диагностика — и это не перестановка ради красоты. Обратный порядок
   // (сперва прочитать ключ, потом удалить) оставляет окно МЕЖДУ двумя запросами: если в него
@@ -662,10 +661,7 @@ export async function deleteBankTokenById(
   // Здесь же правильность обеспечивает ОДИН оператор: DELETE держит блокировку строки на время
   // выполнения, поэтому «ключ совпал» и «строка удалена» происходят неразделимо. Разрыва, в
   // который можно вклиниться, не остаётся.
-  const rows = await query(
-    `DELETE FROM bank_tokens WHERE member_id = $1 AND id = $2 AND account_key = $3 RETURNING member_id`,
-    [memberId, id, expectedAccountKey]
-  )
+  const rows = await deleteWithAudit(query, memberId, reason, { id, key: expectedAccountKey }, actor)
   if (rows.length > 0) return 'removed'
   // Ноль строк — теперь только ДИАГНОСТИКА: различить «строки нет» и «строка есть, но другая».
   // Её собственная гонка безобидна: она уже ничего не меняет, только выбирает текст ответа.
@@ -839,7 +835,7 @@ export async function addBankAccountToGrant(
 
 /** Delete ALL of a portal's bank tokens on ONAPPUNINSTALL (a removed app keeps no data).
  *  Idempotent. Returns the number of rows removed (for logging). */
-export async function deleteBankTokensForPortal(query: QueryFn, memberId: string): Promise<number> {
-  const rows = await query(`DELETE FROM bank_tokens WHERE member_id = $1 RETURNING member_id`, [memberId])
+export async function deleteBankTokensForPortal(query: QueryFn, memberId: string, reason: 'subscription' | 'uninstall' | 'grant-dead'): Promise<number> {
+  const rows = await deleteWithAudit(query, memberId, reason, null)
   return rows.length
 }

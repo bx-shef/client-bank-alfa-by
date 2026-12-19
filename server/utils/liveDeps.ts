@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto'
 import { dbQuery } from '../db/client'
 import { useServerLogger } from './serverLogger'
-import { makeFrameRestCall, makePortalSdkCall, makePortalSdkClient, makeSdkBatchCall, makeSdkRestCall, sdkPortalDeps } from './b24Sdk'
+import { makeFrameClient, makeFrameRestCall, makePortalSdkCall, makePortalSdkClient, makeSdkBatchCall, makeSdkRestCall, sdkPortalDeps } from './b24Sdk'
 import type { RestBatch, RestCall } from './companyLookup'
 import type { SingleFlightLeaseDeps } from './singleFlightLease'
 
@@ -24,6 +24,11 @@ function creds() {
 /** Call a REST method with a frame access token through the jssdk transport. Drop-in for the
  *  retired raw `callRest(host, accessToken, method, params)` — same signature and throw-on-error
  *  contract; the SSRF host gate lives in `makeFrameRestCall`. */
+export function frameSettingsBatch(host: string, accessToken: string) {
+  const client = makeFrameClient(host, accessToken, creds(), { now: Date.now })
+  return makeSdkBatchCall(client)([{ method: 'profile', params: {} }, { method: 'app.option.get', params: {} }])
+}
+
 export function frameRestCall(
   host: string,
   accessToken: string,

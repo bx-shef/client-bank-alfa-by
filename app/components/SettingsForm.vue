@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useB24 } from '~/composables/useB24'
 import { useIsAdmin } from '~/composables/useIsAdmin'
+import { useInitialOverview } from '~/composables/useSettingsOverview'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { SETTINGS_SECTIONS, showsChatPreview, type SettingsSectionId } from '~/utils/settingsSections'
 import { SAVE_BLOCKED_MESSAGE, SETTINGS_LOAD_FAILED_TITLE } from '~/utils/settingsLoadFailure'
@@ -30,6 +31,7 @@ const currentSection = computed(() => SETTINGS_SECTIONS.find(s => s.id === props
 
 const { inPortal, isAdmin, check: checkAdmin } = useIsAdmin()
 const cs = useChatSettings()
+const initial = useInitialOverview()
 const { settings, enabled, saving, loaded, loadFailed, error } = cs
 // Исход сохранения — тостом, а не строкой в подвале формы (см. `saveAndClose`).
 const toast = useToast()
@@ -48,7 +50,7 @@ onMounted(async () => {
   checkAdmin()
   adminChecked.value = true
   if (blocked.value) return // non-admin: don't load or expose the form
-  if (!loaded.value) await cs.load()
+  if (!loaded.value) await cs.load(initial)
 })
 
 // Explicit Save (starter Save/Cancel pattern — no autosave). cs.save() persists AND

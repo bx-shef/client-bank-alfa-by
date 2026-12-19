@@ -1,3 +1,4 @@
+import { useInitialOverview } from '~/composables/useSettingsOverview'
 import { ref } from 'vue'
 import { useB24 } from '~/composables/useB24'
 import { frameAuth, frameAuthHeaders as authHeaders, frameFetchError } from '~/composables/useFrameAuth'
@@ -22,6 +23,7 @@ export interface PickedUser {
 }
 
 export function useBankInvite() {
+  const initial = useInitialOverview()
   const b24 = useB24()
   const sending = ref(false)
   const error = ref('')
@@ -119,7 +121,7 @@ export function useBankInvite() {
     if (!a) return
     const previous = contact.value
     try {
-      const res = await $fetch<{ contact?: BankContact | null }>('/api/bank/contact', { headers: authHeaders(a) })
+      const res = (await initial(a))?.invite ?? await $fetch<{ contact?: BankContact | null }>('/api/bank/contact', { headers: authHeaders(a) })
       const saved = res?.contact
       const name = saved ? await resolveName(saved.userId, saved.name) : ''
       if (contact.value === previous) contact.value = saved ? { userId: saved.userId, name } : null

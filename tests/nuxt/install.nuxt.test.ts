@@ -98,7 +98,8 @@ describe('install.vue — inside a B24 frame', () => {
         'imbot.v2.Bot.register': { users: [{ id: 12 }] },
         'profile': { ADMIN: true, ID: '53' },
         'app.option.get': {},
-        'note.collection.add': { item: { id: 8 } }
+        'note.collection.add': { item: { id: 8 } },
+        'note.document.add': { item: { id: callSpy.mock.calls.length + 100 } }
       }
       return {
         isSuccess: available || method !== 'note.collection.add',
@@ -107,7 +108,7 @@ describe('install.vue — inside a B24 frame', () => {
       }
     })
     await mountSuspended(InstallPage)
-    await vi.advanceTimersByTimeAsync(2000)
+    await vi.waitFor(() => expect(finishSpy).toHaveBeenCalledOnce())
     location.mockRestore()
     expect(callSpy).toHaveBeenCalledWith(expect.objectContaining({
       method: 'imbot.v2.Bot.update',

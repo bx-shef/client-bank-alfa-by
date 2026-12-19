@@ -1,3 +1,4 @@
+import { useInitialOverview } from './useSettingsOverview'
 import { ref } from 'vue'
 import { frameAuth, frameAuthHeaders as authHeaders, frameFetchError } from '~/composables/useFrameAuth'
 import { AUTO_ERASE_MIN_DAYS } from '~/utils/autoEraseActivities'
@@ -32,6 +33,7 @@ export interface SetupStatus {
   myCompany?: 'ok' | 'no-company' | 'no-account'
   /** Последний прогон упёрся в неверную карту распознавания (#595). `undefined` — наблюдения нет
    *  (или старый сервер); строка карты тогда зависит только от числа шаблонов. */
+  allUnmatched?: boolean
   recognitionMisconfig?: { slot: string }
   /** Имена полей смарт-процесса «Платежи», как их отдал портал (#46). Отсутствует ⇒ не спрашивали. */
   spFieldNames?: string[]
@@ -49,6 +51,7 @@ const DEFAULTS: SetupStatus = {
 }
 
 export function useSetupStatus() {
+  const initial = useInitialOverview()
   const status = ref<SetupStatus>({ ...DEFAULTS })
   /** Whether we are inside the portal frame (a token exists). Resolved by `load()` from OUR OWN
    *  frameAuth rather than borrowed from useChatSettings — that one only flips its flag after ITS
@@ -85,7 +88,7 @@ export function useSetupStatus() {
     loading.value = true
     error.value = ''
     try {
-      const res = await $fetch<Partial<SetupStatus>>('/api/setup-status', {
+      const res = (await initial(a))?.setup ?? await $fetch<Partial<SetupStatus>>('/api/setup-status', {
         headers: authHeaders(a),
         ...(opts.fields ? { query: { fields: '1' } } : {})
       })
@@ -110,6 +113,7 @@ export function useSetupStatus() {
         pollIntervalMin: Number(res?.pollIntervalMin) || DEFAULTS.pollIntervalMin,
         autoEraseDays: Number(res?.autoEraseDays) || DEFAULTS.autoEraseDays,
         lastRunMs: typeof res?.lastRunMs === 'number' ? res.lastRunMs : null,
+        ...(typeof res?.allUnmatched === 'boolean' ? { allUnmatched: res.allUnmatched } : {}),
         ...(res?.myCompany ? { myCompany: res.myCompany } : {}),
         // ⚠ Переносим ТОЛЬКО непустое: пустая строка на экране читалась бы как «вот ваш client_id»,
         // и человек вписал бы в кабинет банка пустоту.

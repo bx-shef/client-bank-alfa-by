@@ -1,3 +1,4 @@
+import { useInitialOverview } from './useSettingsOverview'
 import { ref } from 'vue'
 import { frameAuth, frameAuthHeaders } from '~/composables/useFrameAuth'
 
@@ -41,13 +42,15 @@ let probing: Promise<void> | null = null
 const ratedSubjects = new Set<string>()
 
 export function useFeedback() {
+  const initial = useInitialOverview()
   /** Probe whether the channel is on (once). Failure → treated as OFF (widget stays hidden). */
   async function ensureEnabled(): Promise<void> {
     if (enabled.value !== null) return
     if (!probing) {
       probing = (async () => {
         try {
-          const r = await $fetch<{ enabled?: boolean }>('/api/feedback')
+          const a = frameAuth()
+          const r = (a && (await initial(a))?.feedback) ?? await $fetch<{ enabled?: boolean }>('/api/feedback')
           enabled.value = !!r?.enabled
         } catch {
           enabled.value = false

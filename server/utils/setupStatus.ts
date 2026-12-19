@@ -44,6 +44,7 @@ export interface SetupStatusDeps {
    */
   autoEraseDays: number
   /** Epoch ms the last import run finished, or null if it never ran. */
+  allUnmatched?: (memberId: string) => Promise<boolean | undefined>
   lastRunMs: (memberId: string) => Promise<number | null>
   /** Есть ли компания «моя» с расчётным счётом (#493). Отсутствует ⇒ строку не показываем.
    *  ⚠ Отказ REST здесь НЕ роняет весь ответ: экран готовности — самое место, где «половина
@@ -80,9 +81,10 @@ export async function handleSetupStatus(
   }
   if (!frame.isAdmin) return { status: 403, body: { error: 'setup status is administrator-only' } }
 
-  const [counts, lastRunMs, myCompany, misconfigReason, spFieldNames] = await Promise.all([
+  const [counts, lastRunMs, allUnmatched, myCompany, misconfigReason, spFieldNames] = await Promise.all([
     deps.countAccounts(memberId),
     deps.lastRunMs(memberId),
+    deps.allUnmatched?.(memberId),
     deps.myCompany?.(domain, accessToken).catch(() => undefined),
     deps.recognitionMisconfig?.(memberId).catch(() => null),
     // ⚠ Отказ проглатывается так же, как у «моей компании»: экран готовности полезнее с половиной
@@ -114,6 +116,7 @@ export async function handleSetupStatus(
       // client_id», и человек вписал бы в банк пустоту.
       ...(deps.alfaClientId ? { alfaClientId: deps.alfaClientId } : {}),
       lastRunMs,
+      ...(typeof allUnmatched === 'boolean' ? { allUnmatched } : {}),
       // Ключ появляется только когда мы действительно спросили и получили ответ: пустая галочка
       // на экране готовности честнее выдуманной, а выдуманная тут особенно дорога — именно этот
       // экран человек открывает, чтобы понять, почему ничего не работает.

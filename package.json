@@ -2,7 +2,7 @@
   "name": "client-bank-alfa-by",
   "type": "module",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Приложение для получения выписки из клиент-банка Альфа-Банк Беларусь (Nuxt SSG)",
   "license": "UNLICENSED",
   "author": "ООО «БэИксШефБай»",

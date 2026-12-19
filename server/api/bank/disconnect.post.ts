@@ -32,7 +32,7 @@ function liveDeps(): DisconnectDeps {
       const result = res?.result as { ID?: unknown, ADMIN?: unknown } | undefined
       return { userId: result?.ID != null ? String(result.ID) : '', isAdmin: result?.ADMIN === true }
     },
-    remove: (memberId, id, expectedAccountKey) => deleteBankTokenById(dbQuery, memberId, id, expectedAccountKey),
+    remove: (memberId, id, expectedAccountKey, actor) => deleteBankTokenById(dbQuery, memberId, id, expectedAccountKey, 'admin', actor),
     // Audit trail: WHO cut the bank link (#641). The REVERSIBLE pause already logged who pressed
     // it; the IRREVERSIBLE disconnect logged nothing — a live post-mortem ran straight into that:
     // no `bank_tokens` rows left and no way to learn who removed them. The text is built by a pure

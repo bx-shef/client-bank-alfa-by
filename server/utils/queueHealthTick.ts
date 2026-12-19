@@ -43,6 +43,7 @@ export interface QueueHealthTickDeps {
    * пишущую в тот же чат, — то есть удвоение всей механики ради данных, которые меняются РЕЖЕ
    * очередей. Отказ чтения не должен гасить проверку конвейера, поэтому изолирован.
    */
+  deletions?: (members: string[], push: QueueHealthTickDeps['push'], warn: QueueHealthTickDeps['warn'], url?: string | null) => Promise<void>
   bankRows?: () => Promise<BankHealthRow[]>
   /**
    * Пульс продления банковских токенов и его каденция (#504). Необязательна.
@@ -111,7 +112,9 @@ export async function runQueueHealthTick(
     // здесь честнее выдумки — состояние подключений мы в этот раз просто не знаем.
     if (deps.bankRows) {
       try {
-        alerts.push(...evaluateBankHealth(await deps.bankRows(), deps.now()))
+        const rows = await deps.bankRows()
+        alerts.push(...evaluateBankHealth(rows, deps.now()))
+        await deps.deletions?.(rows.map(row => row.memberId), deps.push, deps.warn, deps.queuesUrl)
       } catch (err) {
         deps.error(`bank health read failed: ${(err as Error)?.message}`)
       }

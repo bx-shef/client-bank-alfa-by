@@ -62,7 +62,7 @@ describe('ключ лока строится ТОЛЬКО хелпером', () 
       const start = m.index!
       const next = store.indexOf('\nexport ', start + 1)
       const body = store.slice(start, next < 0 ? undefined : next)
-      if (/(?:INSERT INTO|UPDATE|DELETE FROM)\s+bank_tokens/.test(body)) writers.add(m[1]!)
+      if (/(?:INSERT INTO|UPDATE|DELETE FROM)\s+bank_tokens/.test(body) || body.includes('deleteWithAudit(')) writers.add(m[1]!)
     }
 
     // Каждому — своя причина. Менять список молча нельзя: это и есть решение.

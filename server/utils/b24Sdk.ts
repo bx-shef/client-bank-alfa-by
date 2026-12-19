@@ -456,12 +456,12 @@ export async function makePortalSdkCall(memberId: string, deps: SdkPortalDeps): 
  *  the SDK POSTing an empty `refresh_token` to the OAuth server (a guaranteed-failing, wasted
  *  round-trip). #123-style retry is also disabled so it fails fast. Either way the caller's
  *  try/catch turns it into the same error response it already returns for a bad token. */
-export function makeFrameRestCall(
+export function makeFrameClient(
   domain: string,
   accessToken: string,
   creds: B24OAuthSecret,
   opts: { now: () => number, scope?: string }
-): RestCall {
+): OAuthCallClient {
   const host = assertPortalHost(domain) // SSRF gate + clean hostname (throws if not allow-listed)
   const nowMs = opts.now()
   const token: PortalToken = {
@@ -472,7 +472,11 @@ export function makeFrameRestCall(
   // A frame token has no refresh path: any auth error is a hard rejection, not "refresh me".
   client.setCustomRefreshAuth(() => Promise.reject(new Error(FRAME_TOKEN_REJECTED)))
   disableSdkRetry(client)
-  return makeSdkRestCall(client)
+  return client
+}
+
+export function makeFrameRestCall(...args: Parameters<typeof makeFrameClient>): RestCall {
+  return makeSdkRestCall(makeFrameClient(...args))
 }
 
 // ── OAuth refresh transport (keep-alive cron, #175) ──────────────────────────────────────

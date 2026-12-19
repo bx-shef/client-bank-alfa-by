@@ -35,7 +35,7 @@ export interface ListAccountsDeps extends BankAccountsDeps {
 }
 
 export interface DisconnectDeps extends BankAccountsDeps {
-  remove: (memberId: string, id: number, expectedAccountKey: string) => Promise<'removed' | 'gone' | 'stale'>
+  remove: (memberId: string, id: number, expectedAccountKey: string, actor: string) => Promise<'removed' | 'gone' | 'stale'>
   /**
    * След в журнале: КТО оборвал связь с банком (#641).
    *
@@ -399,7 +399,7 @@ export async function handleDisconnectBankAccount(deps: DisconnectDeps, input: D
   // `~pending:`-ключ), поэтому удаление по адресу из отрисованного списка не находило строку и
   // отвечало `200 {removed:false}` — тем же, что и честное «уже отключено». Снаружи это выглядело
   // успехом, а приложение продолжало ходить в банк клиента вопреки явному запрету.
-  const outcome = await deps.remove(auth.memberId, id, accountKey)
+  const outcome = await deps.remove(auth.memberId, id, accountKey, auth.userId)
   // ⚠ 409, а не тихий успех и не 404: строка ЕСТЬ, просто она уже не та, что была на экране.
   // Единственный честный ответ — «список устарел», потому что удалять по такому клику значит
   // снести подключение, которое за это время стало рабочим.

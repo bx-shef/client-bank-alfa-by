@@ -33,7 +33,7 @@ export type PortalPurgeReason = 'uninstall' | 'grant-dead'
 
 /** Стирающие функции хранилищ — инъекцией, чтобы порядок проверялся тестом без базы. */
 export interface PortalPurgeDeps {
-  deleteBankTokensForPortal: (q: QueryFn, memberId: string) => Promise<unknown>
+  deleteBankTokensForPortal: (q: QueryFn, memberId: string, reason: PortalPurgeReason) => Promise<unknown>
   deleteToken: (q: QueryFn, memberId: string, eventTs: number) => Promise<unknown>
   deleteImportResultForPortal: (q: QueryFn, memberId: string) => Promise<unknown>
   deleteBatchesForPortal: (q: QueryFn, memberId: string) => Promise<unknown>
@@ -62,9 +62,10 @@ export async function purgePortalStorage(
   q: QueryFn,
   memberId: string,
   eventTs: number,
-  deps: PortalPurgeDeps
+  deps: PortalPurgeDeps,
+  reason: PortalPurgeReason = 'uninstall'
 ): Promise<void> {
-  await deps.deleteBankTokensForPortal(q, memberId) // креды банка — удалённое приложение не держит ни одного
+  await deps.deleteBankTokensForPortal(q, memberId, reason) // креды банка — удалённое приложение не держит ни одного
   await deps.deleteToken(q, memberId, eventTs)
   await deps.deleteImportResultForPortal(q, memberId)
   await deps.deleteBatchesForPortal(q, memberId)

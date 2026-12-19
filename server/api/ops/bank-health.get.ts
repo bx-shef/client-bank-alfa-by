@@ -11,6 +11,7 @@
 //
 // Решение (в т.ч. 503 при недоступной базе) — в чистом `handleBankHealth`; здесь только I/O.
 
+import { recentDeletions } from '../../utils/bankDeletionAudit'
 import { SESSION_COOKIE, operatorAllowed, resolveAuthConfig } from '../../utils/session'
 import { listAllBankAccountInfo } from '../../utils/bankTokenStore'
 import { selectSubscriptionEnded } from '../../utils/tokenStore'
@@ -40,5 +41,7 @@ export default defineEventHandler(async (event) => {
     warn: (m: string) => log.error(m)
   })
   setResponseStatus(event, status)
-  return body
+  if (status !== 200) return body
+  const deletions = await recentDeletions(dbQuery).catch(() => null)
+  return { ...body, deletions }
 })

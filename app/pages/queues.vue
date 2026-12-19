@@ -110,7 +110,10 @@ function previewFetcher(): Promise<QueuesSnapshot> {
 // узнаётся по факту неработающего импорта — то есть позже клиента; критерий приёмки тестовой
 // эксплуатации сформулирован ровно наоборот. Ответ несёт только счётчики: ни номеров счетов, ни
 // идентификаторов порталов — оператору нужно «что-то ломается и у скольких», а не чужие реквизиты.
-const bankHealth = ref<BankHealthOverview | null>(null)
+type HealthReport = BankHealthOverview & {
+  deletions?: { portal: string, provider: string, connection: string, reason: string, actor: string | null, at: string }[] | null
+}
+const bankHealth = ref<HealthReport | null>(null)
 const bankHealthError = ref('')
 // Когда продление токенов последний раз отработало (#504). Живёт рядом с карточкой подключений,
 // потому что отвечает на вопрос про них: «а механизм, который их держит, вообще жив?»
@@ -412,6 +415,31 @@ onBeforeUnmount(() => {
         </p>
 
         <template v-else-if="bankHealth">
+          <details
+            v-if="bankHealth.deletions !== undefined"
+            class="mb-4"
+          >
+            <summary class="cursor-pointer font-semibold">
+              Журнал отключений банков
+            </summary>
+            <p v-if="!bankHealth.deletions">
+              Журнал временно недоступен
+            </p>
+            <p v-else-if="!bankHealth.deletions.length">
+              Записей за последние 90 дней нет
+            </p>
+            <ol v-else>
+              <li
+                v-for="entry in bankHealth.deletions"
+                :key="entry.connection + entry.at"
+                class="py-2 wrap-anywhere"
+              >
+                {{ new Date(entry.at).toLocaleString('ru-RU') }} · {{ entry.reason }} · {{ entry.provider }} ·
+                портал {{ entry.portal }} · подключение № {{ entry.connection }}
+                <span v-if="entry.actor"> · сотрудник {{ entry.actor }}</span>
+              </li>
+            </ol>
+          </details>
           <p
             v-if="!bankHealth.total.connections"
             class="text-sm text-(--ui-color-base-3)"

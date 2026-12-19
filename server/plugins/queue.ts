@@ -21,6 +21,7 @@ import { enqueueFetch } from '../queue/producers'
 import { accountsForPolling, buildDemoFetchJobs, cronIntervalMs, demoTickMs, planFetches, pollSkipReason, pollWindow } from '../queue/cron'
 import { clampSaturationThreshold, fetchBacklogSaturation, type FetchQueueCounts } from '../queue/saturation'
 import { estimateProviderCycles, formatPollCycle, providerRequestBudget } from '../queue/pollCapacity'
+import { deliverDeletions } from '../utils/bankDeletionAudit'
 import { deleteBankToken, deleteBankTokenById, deleteBankTokensForPortal, listAllBankAccountInfo, listBankAccountInfoForPortal } from '../utils/bankTokenStore'
 import { queueRuntimeConfig, envFlag } from '../queue/runtime'
 import { keepAliveIntervalMs, runTokenKeepAlive, selectTokensNearExpiry } from '../utils/tokenKeepAlive'
@@ -115,6 +116,11 @@ export default defineNitroPlugin((nitroApp) => {
   // Поддержка работает и без очередей. Срок хранения не зависит от STATEMENT_SWEEP.
   if (role.cron && process.env.DATABASE_URL) {
     const purge = async () => {
+      try {
+        await dbQuery('DELETE FROM bank_deletion_audit WHERE deleted_at < now() - interval \'90 days\'', [])
+      } catch {
+        retention.error('Не удалось очистить журнал отключений банков')
+      }
       try {
         await dbQuery('DELETE FROM bank_support_inbox WHERE created_at < now() - interval \'30 days\'', [])
       } catch {
@@ -507,7 +513,7 @@ export default defineNitroPlugin((nitroApp) => {
                 await runBankReaper({
                   now: Date.now,
                   listAccounts: () => listAllBankAccountInfo(dbQuery),
-                  remove: (memberId, id, expectedAccountKey) => deleteBankTokenById(dbQuery, memberId, id, expectedAccountKey),
+                  remove: (memberId, id, expectedAccountKey) => deleteBankTokenById(dbQuery, memberId, id, expectedAccountKey, 'expired'),
                   log: (m: string) => retention.info(`[bank-reap] ${m}`),
                   warn: (m: string) => retention.warning(`[bank-reap] ${m}`)
                 }, bankReapDays)
@@ -526,7 +532,7 @@ export default defineNitroPlugin((nitroApp) => {
                   countDue: beforeMs => countSubscriptionCutoff(dbQuery, beforeMs),
                   countPortals: () => countPortals(dbQuery),
                   selectDue: (beforeMs, limit) => selectSubscriptionCutoff(dbQuery, beforeMs, limit),
-                  disconnectBanks: memberId => deleteBankTokensForPortal(dbQuery, memberId),
+                  disconnectBanks: memberId => deleteBankTokensForPortal(dbQuery, memberId, 'subscription'),
                   // ⚠ Живой перезапрос ПЕРЕД необратимым шагом: метку снимает только удачный
                   // прогон crm-sync, а на тихом счёте его не бывает вовсе — без этой проверки
                   // автомат отключил бы банк у портала, оплатившего подписку на второй день.
@@ -685,6 +691,7 @@ export default defineNitroPlugin((nitroApp) => {
             // Умирающие банковские подключения — в тот же канал (#497 §3). Карточку на `/queues`
             // надо ОТКРЫТЬ, а refresh Альфы умирает под утро (#488), когда на экран никто не
             // смотрит: пул-дашборд закрыть критерий «МЫ видим его проблемы» не может.
+            deletions: (...args) => deliverDeletions(dbQuery, ...args),
             bankRows: () => listAllBankAccountInfo(dbQuery),
             // Пульс продления (#504). Каденция берётся ТА ЖЕ, что у самого таймера, — иначе
             // оператор, разредивший продление через env, получал бы ложную тревогу на каждом тике.

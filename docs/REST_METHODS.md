@@ -141,7 +141,8 @@ _Новые REST-методы добавляем сюда до внедрени�
 | `note.collection.add` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Создание базы клиентской версии при наличии права `note`. |
 | `note.document.tree.list` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Сверка корневых статей перед добавлением. |
 | `note.document.add` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Публикация отсутствующих статей в Markdown. |
-| `app.option.get` / `app.option.set` | `actions.v2.call.make` | `app/utils/installGuide.ts` | Номер базы приложения. |
+| `note.document.content.get` / `note.document.content.edit` | `actions.v3.call.make` | `app/utils/installGuide.ts` | Проверка сохранности Markdown и точная замена поставленного текста. |
+| `app.option.get` / `app.option.set` | `actions.v2.call.make` | `app/utils/installGuide.ts` | Номер базы, ID документов и контрольные суммы опубликованных редакций. |
 | `imbot.v2.Bot.update` | `actions.v2.call.make` | `app/utils/installGuide.ts` | Аватар и подписка на события через HTTPS. |
 | `user.get` | `actions.v2.call.make` | `app/composables/useBankInvite.ts` | Имя выбранного сотрудника по ID при отсутствии подписи, право `user_brief`. |
 | `installFinish` | SDK frame | `app/pages/install.vue` | Завершение установки. |

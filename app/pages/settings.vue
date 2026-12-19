@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { provideSettingsOverview } from '~/composables/useSettingsOverview'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { NavigationMenuItem } from '@bxshefby/b24ui-nuxt'
 import { useDistributionEnabled } from '~/composables/useDistributionEnabled'
@@ -27,6 +28,7 @@ const SECTION_ICONS: Record<SettingsSectionId, string> = {
   cleanup: 'i-bx24-outline-trashcan'
 }
 
+const finishOverview = provideSettingsOverview()
 const log = useLogger('settings')
 
 // Активный раздел.
@@ -89,7 +91,9 @@ const NAV_CARD_UI = {
 // Активная вкладка мобильной полосы прокручивается в видимую область: раздел из адреса
 // (`?section=cleanup`) иначе оставался бы за правым краем, и человек не видел бы, где он.
 const tabsEl = ref<HTMLElement | null>(null)
-watch(section, async () => {
+let readyForChanges = false
+watch(section, async (_, previous) => {
+  if (previous !== undefined && readyForChanges) finishOverview()
   await nextTick()
   try {
     tabsEl.value?.querySelector<HTMLElement>('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
@@ -135,6 +139,13 @@ const adminChecked = ref(false)
 const denied = computed(() => adminChecked.value && inPortal.value && !isAdmin.value)
 
 onMounted(async () => {
+  // ⚠ Раздел из адреса разбираем ВНЕ try: он не зависит ни от портала, ни от `setTitle`. Внутри
+  // блока отказ `setTitle` глотал и его — и глубокая ссылка (её даёт экран готовности) молча
+  // открывала раздел по умолчанию.
+  const requested = resolveSettingsSection(route.query.section)
+  section.value = sections.some(s => s.id === requested) ? requested : DEFAULT_SETTINGS_SECTION
+  await nextTick()
+  readyForChanges = true
   try {
     await init()
     checkAdmin()
@@ -148,11 +159,6 @@ onMounted(async () => {
   } finally {
     adminChecked.value = true
   }
-  // ⚠ Раздел из адреса разбираем ВНЕ try: он не зависит ни от портала, ни от `setTitle`. Внутри
-  // блока отказ `setTitle` глотал и его — и глубокая ссылка (её даёт экран готовности) молча
-  // открывала раздел по умолчанию.
-  const requested = resolveSettingsSection(route.query.section)
-  section.value = sections.some(s => s.id === requested) ? requested : DEFAULT_SETTINGS_SECTION
 })
 
 /** Закрыть экран так, как он был открыт: слайдер — свернуть, иначе увести на обзор.

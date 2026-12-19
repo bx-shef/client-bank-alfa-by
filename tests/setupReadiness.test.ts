@@ -403,3 +403,12 @@ describe('missingPaymentSpFields (#46)', () => {
     expect(missingPaymentSpFields(undefined, ['ufCrm13Total'])).toEqual([])
   })
 })
+
+it('предупреждает только после проверки без единого совпадения', () => {
+  expect(buildReadiness(snap()).some(i => i.key === 'counterparties')).toBe(false)
+  for (const allUnmatched of [true, false]) {
+    const row = item(buildReadiness(snap({ allUnmatched })), 'counterparties')
+    expect(row.ok).toBe(!allUnmatched)
+    if (allUnmatched) expect(row.hint).toContain('реквизиты')
+  }
+})
