@@ -155,3 +155,17 @@ it('согласие явно, ключ зашифрован, неудачная
     vi.unstubAllEnvs()
   }
 })
+
+it('продлевает действующую прежнюю установку без повторной отправки согласия', async () => {
+  let state: unknown = null
+  const query: QueryFn = async (sql, params) => {
+    if (sql.startsWith('UPDATE')) state = params![0]
+    return [{ domain, bank_license: state }]
+  }
+  const request = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ ok: true, certificate: certificate() }))
+  expect(await bankLicenseAllows(query, 'member', env, request, publicKey)).toBe(true)
+  const result = await manageLicense(query, 'member', domain, 'id 5', { action: 'renew' }, 'v1', env, request, publicKey)
+  expect(result).toMatchObject({ renewable: true, active: true })
+  expect(request.mock.calls[1]![0]).toContain('/renew')
+  expect(JSON.parse(String(request.mock.calls[1]![1]!.body))).not.toHaveProperty('eula')
+})

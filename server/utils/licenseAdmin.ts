@@ -41,10 +41,11 @@ export async function manageLicense(query: QueryFn, member: string, domain: stri
     if (action !== 'status') return { error: 'configuration' }
     return { domain, version, configured: false, required: true, active: false, damaged: true }
   }
+  const legacyRenew = !!(portal.state?.cert && env.BANK_LICENSE_KEY && env.BANK_LICENSE_ACCEPTED_BY && env.BANK_LICENSE_EULA_VERSION)
   if (action === 'renew') {
-    if (!portal.consent) return { error: 'configuration' }
+    if (!portal.consent && !legacyRenew) return { error: 'configuration' }
     let offline = false
-    await bankLicenseAllows(query, member, licenseEnv(env, domain, portal.consent), request, verifier,
+    await bankLicenseAllows(query, member, portal.consent ? licenseEnv(env, domain, portal.consent) : env, request, verifier,
       () => { offline = true }, undefined, true)
     if (offline) return { error: 'unavailable' }
     portal = await portalLicense(query, member)
@@ -68,7 +69,7 @@ export async function manageLicense(query: QueryFn, member: string, domain: stri
   const payload = active ? JSON.parse(Buffer.from(state!.cert.split('.')[1]!, 'base64url').toString()) : null
   const accepted = consent?.version || (state?.cert && env.BANK_LICENSE_EULA_VERSION) || ''
   return {
-    domain, version, active, renewable: !!consent, expires: payload?.expires_at ?? null, until: payload?.valid_until ?? null,
+    domain, version, active, renewable: !!consent || legacyRenew, expires: payload?.expires_at ?? null, until: payload?.valid_until ?? null,
     accepted, at: consent?.at ?? null, pending: !!state?.pending || !!(accepted && version && accepted !== version),
     configured: !!consent || !!env.BANK_LICENSE_KEY, required: !hosted || !portal.legacy || env.BANK_LICENSE_REQUIRED === 'true'
   }
