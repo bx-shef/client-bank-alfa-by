@@ -20,7 +20,6 @@ export const LANDING_HERO = {
   titleLead: 'Банковские платежи',
   titleAccent: 'в CRM Битрикс24',
   lead: 'Подключите Альфа-Банк или Приорбанк. Приложение найдёт компанию по счёту, запишет платёж в её карточку и сообщит менеджеру в чат.',
-  installCta: 'Установить из Маркета',
   demoCta: 'Проверить выписку',
   otherBanks: 'В демо можно открыть пример или свой файл. Файл разбирается в браузере.'
 } as const
@@ -51,20 +50,16 @@ export const LANDING_CASE = {
   chatText: 'Сообщение о каждом поступлении — в рабочем чате портала.'
 } as const
 
-/** Стоимость установки у клиента отделена от тарифа Маркета. */
+/** Условия установки и внедрения. */
 export const LANDING_PRICING = {
   title: 'Где будет работать приложение',
   client: { tag: 'На вашем сервере', price: '400 BYN в год', text: 'Цена без НДС за один портал Битрикс24. Банковские ключи хранятся на вашем сервере, операции — в CRM. Внедрение рассчитываем отдельно.' },
-  app: { tag: 'В облаке', title: 'По подписке Маркета', text: 'Установите приложение из Маркета Битрикс24. Условия подписки указаны в карточке приложения.' },
   service: { tag: 'Отдельная услуга', title: 'Внедрение и доработка', text: 'Настройка под ваши процессы, другие банки, свой сервер — по заявке.', cta: 'Оставить заявку' }
 } as const
 
 /** Bitrix24 Market listing code (slug) — the single source of truth reused by the
  *  landing promo URL and the in-portal «оцените приложение» modal (marketDetailPath). */
 export const LANDING_MARKET_CODE = 'shef.bankimport'
-
-/** Marketplace listing (import-only hook). */
-export const LANDING_MARKET_URL = `https://www.bitrix24.ru/apps/app/${LANDING_MARKET_CODE}/`
 
 /** Browser-tab title for an in-portal page: "<section> — <app name>". Keeps the
  * brand suffix in one place so per-page `useHead` titles can't drift. */
@@ -216,10 +211,6 @@ export const LANDING_DEMO_SAMPLES: readonly DemoSample[] = [
   { label: 'Паритетбанк', url: '/samples/vypiska-paritet.txt', name: 'vypiska-paritet.txt' },
   { label: '1С', url: '/samples/vypiska-1c.txt', name: 'vypiska-1c.txt' }
 ]
-
-/** «Интеграторам Bitrix24» block (section 5). */
-export const LANDING_INTEGRATORS
-  = 'Забирайте коннектор белорусских банков в свой арсенал: ставьте клиентам сами, а установку в контур клиента и настройку под процессы отдавайте нам — работаем субподрядом.'
 
 /** Banks/formats chips shown under the hero. */
 export const LANDING_FORMATS: readonly string[] = [

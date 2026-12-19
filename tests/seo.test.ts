@@ -6,7 +6,6 @@ import {
 } from '~/utils/seo'
 import { PUBLIC_ROUTES, SERVICE_ROUTES, absoluteUrl } from '~/config/routes'
 import { LANDING_META_DESCRIPTION, LANDING_TITLE } from '~/utils/landing'
-import { PARTNERS_META_DESCRIPTION } from '~/utils/partners'
 
 // SEO-ядро (#425). Уроки взяты из соседнего `ai-price-import` (#292/#304) — там почти каждый из
 // этих кейсов сначала уехал в прод, и только потом стал тестом.
@@ -68,7 +67,7 @@ describe('siteBaseUrl', () => {
 describe('canonicalUrl / ogImageUrl', () => {
   it('корень со слешем, остальное без — одна форма на весь сайт', () => {
     expect(canonicalUrl('/', LANDING_SITE_URL)).toBe(`${LANDING_SITE_URL}/`)
-    expect(canonicalUrl('/partners', LANDING_SITE_URL)).toBe(`${LANDING_SITE_URL}/partners`)
+    expect(canonicalUrl('/example', LANDING_SITE_URL)).toBe(`${LANDING_SITE_URL}/example`)
   })
 
   it('абсолютный путь в аргументе не протаскивает чужой хост', () => {
@@ -171,13 +170,8 @@ describe('crawlerFiles', () => {
 })
 
 describe('тексты для выдачи', () => {
-  it.each([
-    ['главная', LANDING_META_DESCRIPTION],
-    ['партнёры', PARTNERS_META_DESCRIPTION]
-  ])('meta-description (%s) укладывается в практический предел выдачи', (_page, text) => {
-    // Развёрнутые тексты под hero (265 и 180 символов) обрезались бы на полуслове. Проверяем ОБЕ
-    // публичные страницы: главную сократили сразу, а `/partners` осталась с длинным — ровно тот же
-    // дефект уехал бы в выдачу.
+  it('описание главной укладывается в размер сниппета', () => {
+    const text = LANDING_META_DESCRIPTION
     expect(text.length).toBeLessThanOrEqual(160)
     expect(text.length).toBeGreaterThan(50)
   })

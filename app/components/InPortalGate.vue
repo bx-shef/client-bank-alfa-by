@@ -3,7 +3,6 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useB24 } from '~/composables/useB24'
 import { isPreviewQuery, portalGateState } from '~/utils/inPortalGate'
-import { LANDING_MARKET_URL } from '~/utils/landing'
 
 // Гейт «только внутри Bitrix24» (#414). Оборачивает тело страниц приложения.
 //
@@ -121,20 +120,9 @@ onUnmounted(() => {
         Откройте приложение внутри Bitrix24
       </ProseH1>
       <ProseP accent="less">
-        Найдите приложение в левом меню портала — или установите его из
-        Маркета, если ещё не установили.
+        Найдите приложение в левом меню портала. Если его нет, обратитесь к администратору Bitrix24.
       </ProseP>
-      <!-- Обе ссылки внешние и в новой вкладке: внутри iframe портала переход увёл бы сам фрейм на
-           лендинг, откуда в приложение уже не вернуться. -->
       <div class="mt-1 flex flex-wrap items-center justify-center gap-2">
-        <B24Button
-          label="Установить из Маркета"
-          color="air-secondary-accent-2"
-          icon="i-bx24-main-market-1"
-          :href="LANDING_MARKET_URL"
-          target="_blank"
-          rel="noopener"
-        />
         <B24Button
           label="О приложении"
           color="air-secondary-accent"

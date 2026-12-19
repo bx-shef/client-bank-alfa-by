@@ -10,11 +10,9 @@ import {
   LANDING_SECURITY,
   LANDING_CASE,
   LANDING_PRICING,
-  LANDING_INTEGRATORS,
   LANDING_DEMO,
   LANDING_BANK_CONNECT,
-  LANDING_FORMATS,
-  LANDING_MARKET_URL
+  LANDING_FORMATS
 } from '~/utils/landing'
 import { B24_BOOKING_URL } from '~/utils/booking'
 import { useLocalMode } from '~/composables/useLocalMode'
@@ -23,8 +21,7 @@ definePageMeta({ layout: 'landing' })
 
 // SEO лендинга живёт ЗДЕСЬ, а не в корневом `app.vue` (#425): корень применяется и к служебным
 // страницам, и они уносили в выдачу мету главной. Полный набор (canonical, og:url, og:site_name,
-// og:locale, twitter) собирает общий композабл — половину набора легко забыть, что с `/partners`
-// и случилось.
+// og:locale и twitter) собирает общий композабл.
 usePublicPageSeo({
   route: '/',
   title: LANDING_TITLE,
@@ -33,10 +30,7 @@ usePublicPageSeo({
 })
 
 const { reachGoal } = useMetrikaGoal()
-// Локальный режим форка (#39): листинг Маркета — НАШ; на клоне кнопки Маркета скрыты, и главной
-// становится заявка.
 const localMode = useLocalMode()
-
 // Вид v2 (#801): общие классы карточек и подписей — одной строкой, чтобы секции не разъехались.
 const CARD = 'rounded-2xl border border-(--tai-border) bg-(--tai-surface) p-6'
 const EYEBROW = 'text-xs font-semibold uppercase tracking-[0.12em] text-(--tai-accent) mb-2'
@@ -45,8 +39,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
 
 <template>
   <div>
-    <!-- HERO (вид v2, #801): заголовок с перелив-акцентом, ОДНА главная кнопка — установка из
-         Маркета; демо и заявка — второстепенные. Справа — схема пути платежа (синтетика). -->
+    <!-- HERO -->
     <section
       id="hero"
       class="hero-fade-in px-[22px] lg:px-8 pt-[56px] sm:pt-[88px] pb-[48px] sm:pb-[72px]"
@@ -72,17 +65,6 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
 
           <div class="flex flex-wrap items-center gap-3">
             <B24Button
-              v-if="!localMode"
-              :label="LANDING_HERO.installCta"
-              :to="LANDING_MARKET_URL"
-              target="_blank"
-              rel="noopener noreferrer"
-              color="air-primary"
-              size="lg"
-              @click="reachGoal('market_click')"
-            />
-            <B24Button
-              v-else
               label="Оставить заявку"
               href="#brief"
               :external="true"
@@ -102,11 +84,6 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
             />
           </div>
 
-          <a
-            v-if="!localMode"
-            href="#pricing"
-            class="font-medium text-(--tai-accent) hover:underline"
-          >На своём сервере · {{ LANDING_PRICING.client.price }} ↓</a>
           <p class="text-sm text-(--tai-text-3)">
             {{ LANDING_HERO.otherBanks }}
           </p>
@@ -351,7 +328,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
       </div>
     </section>
 
-    <!-- Условия для Маркета и сервера клиента. -->
+    <!-- Условия установки и внедрения. -->
     <section
       id="pricing"
       class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]"
@@ -364,28 +341,6 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
           {{ LANDING_PRICING.title }}
         </h2>
         <div class="grid gap-4 md:grid-cols-2">
-          <!-- Карточка листинга Маркета — НАШ промо-канал, в локальном режиме скрыта (#39). -->
-          <div
-            v-if="!localMode"
-            data-testid="pricing-app"
-            :class="[CARD, 'flex flex-col items-start gap-3']"
-          >
-            <span class="rounded-full px-3 py-1 text-xs font-medium bg-(--tai-accent-soft) text-(--tai-accent-on-soft)">{{ LANDING_PRICING.app.tag }}</span>
-            <h3 class="text-xl font-semibold text-(--tai-text)">
-              {{ LANDING_PRICING.app.title }}
-            </h3>
-            <p class="text-sm text-(--tai-text-3)">
-              {{ LANDING_PRICING.app.text }}
-            </p>
-            <B24Button
-              :label="LANDING_HERO.installCta"
-              :to="LANDING_MARKET_URL"
-              target="_blank"
-              rel="noopener noreferrer"
-              color="air-primary"
-              @click="reachGoal('market_card_click')"
-            />
-          </div>
           <div
             v-if="!localMode"
             data-testid="pricing-client"
@@ -407,7 +362,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
               @click="reachGoal('pricing_brief_click')"
             />
           </div>
-          <div :class="[CARD, 'flex flex-col items-start gap-3', 'md:col-span-2']">
+          <div :class="[CARD, 'flex flex-col items-start gap-3', localMode && 'md:col-span-2']">
             <span class="rounded-full px-3 py-1 text-xs font-medium bg-(--tai-surface-2) text-(--tai-text-2)">{{ LANDING_PRICING.service.tag }}</span>
             <h3 class="text-xl font-semibold text-(--tai-text)">
               {{ LANDING_PRICING.service.title }}
@@ -428,31 +383,6 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
       </div>
     </section>
 
-    <!-- ИНТЕГРАТОРАМ -->
-    <section class="px-[22px] lg:px-8 py-[40px] sm:py-[56px]">
-      <div :class="[CARD, 'max-w-[1080px] mx-auto p-7 sm:p-8']">
-        <h2 :class="[H2, 'mb-3']">
-          Интеграторам Bitrix24
-        </h2>
-        <p class="text-base text-(--tai-text-2) max-w-3xl leading-relaxed mb-5">
-          {{ LANDING_INTEGRATORS }}
-        </p>
-        <B24Button
-          label="Условия для партнёров"
-          to="/partners"
-          color="air-secondary-accent"
-          @click="reachGoal('partners_open')"
-        >
-          <template #trailing>
-            <B24Icon
-              name="i-bx24-outline-arrow-right-l"
-              class="size-5"
-            />
-          </template>
-        </B24Button>
-      </div>
-    </section>
-
     <!-- ФОРМА ЗАЯВКИ -->
     <section
       id="brief"
@@ -464,11 +394,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
             Нужна доработка или внедрение?
           </h2>
           <p class="text-base text-(--tai-text-2)">
-            Ответим в течение рабочего дня. Интеграторам —
-            <NuxtLink
-              to="/partners"
-              class="text-(--tai-accent) underline decoration-(--tai-link-line) underline-offset-2"
-            >условия партнёрства</NuxtLink>.
+            Ответим в течение рабочего дня.
           </p>
           <div>
             <B24Button

@@ -22,7 +22,7 @@ function portal() {
   return { call, pages, options }
 }
 
-it('передаёт в Note вводный текст и каждый ответ /help ровно один раз без инструкции для ИИ', async () => {
+it('передаёт в Note вводный текст и каждый ответ FAQ ровно один раз без инструкции для ИИ', async () => {
   const { call, pages } = portal()
   await publishGuide(call)
   const texts = pages.map(page => String(page.markdown))

@@ -147,19 +147,10 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
 - **Как создавать новые страницы в нужном виде** (лендинг vs in-portal, темы, анимация, форма, a11y,
   процесс) — [`docs/PAGE_GUIDE.md`](docs/PAGE_GUIDE.md). Родственный дизайн-гайд основного сайта — в репо
   `bx-shef/Lp` (`docs/LANDING_GUIDE.md`).
-- `app/pages/index.vue` — публичный лендинг (маркетинговый, по issue #110; вид v2 — #801): hero со
-  схемой пути платежа и ОДНОЙ главной кнопкой «Установить из Маркета» (`LANDING_HERO`; заявка `#brief`
-  — второстепенная, в локальном режиме главной становится она), боль→результат, «Как это работает» (3 шага), **демо `#demo` (`LandingDemo`)**,
-  безопасность, «Почему мы» (6 карточек), кейс (заглушка без цифр), цены (без сумм), блок интеграторам,
-  форма заявки (`BriefForm`), `MobileBriefCta`. Тексты — из `app/utils/landing.ts`. Вторичная кнопка
-  hero — к `#demo`; цели Метрики через `useMetrikaGoal` (у кнопок Маркета свои: `market_click` hero,
-  `market_header_click` шапка, `market_card_click` цены; `pricing_brief_click`). Glow `useCardGlow` — только на `/partners`.
-- `app/pages/partners.vue` — **публичная страница «Интеграторам»** (layout `landing`, в
-  `nitro.prerender.routes`): условия субподряда для интеграторов Bitrix24 — модель работы, лестница
-  вознаграждения, деление зон ответственности. Тексты и данные — в чистом `app/utils/partners.ts`
-  (`PARTNERS_TITLE`/`PARTNERS_MODEL`/`PARTNERS_LADDER`/`PARTNERS_SPLIT`), развёрнутая версия для
-  переговоров — [`docs/PARTNERS.md`](docs/PARTNERS.md). ⚠ Публичных страниц ДВЕ (`/` и `/partners`) —
-  новая страница обязана попасть в `nitro.prerender.routes`, иначе на статике отдаст 404.
+- `app/pages/index.vue` — единственная индексируемая страница. На ней есть демо,
+  заявка на внедрение и в основной сборке стоимость лицензии. Ссылки на собственные
+  библиотеки находятся в меню «Документация». Страницы оператора доступны по прямым
+  адресам с прежней авторизацией. Публичные разделы партнёров и справки удалены.
 - `app/components/LandingDemo.vue` + чистое ядро `app/utils/demoExtract.ts` (карта — [`docs/DEMO_LANDING.md`](docs/DEMO_LANDING.md))
   — **демо на лендинге «Попробуйте на своей выписке»**: прикрепить файл выписки → **разбор в браузере**
   (windows-1251, через готовое `importUpload.ts`: `processUploadBatch`/`dedupItems`/`deferToEventLoop`) →
@@ -746,8 +737,9 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
   `note.document.tree.list` модуль `app/utils/noteGuide.ts` находит корневую статью
   нужной темы в коллекции текущей установки. SDK открывает её через `slider.openPath`.
   При отказе слайдера остаётся ссылка на статью. Права сотрудника не меняются.
-  Вопросы из `app/utils/faq.ts` используются в Note, на публичной странице сайта
-  `/help` и в `llms.txt`. При добавлении вопроса укажите его в `guideTopics`.
+  Вопросы из `app/utils/faq.ts` используются в Note и [справочнике](docs/CLIENT_FAQ.md).
+  При добавлении вопроса укажите его в `guideTopics` и `scripts/client-faq.mjs`.
+  Обновите документ командой `node --experimental-strip-types scripts/client-faq.mjs`.
 - `app/pages/install.vue` — обработчик установки B24 (layout `portal`): `init` → `event.bind`
   (`ONAPPINSTALL`/`ONAPPUNINSTALL` → `${siteUrl}/api/b24/events`, до `installFinish` — так текущая
   установка доставляет `application_token`) → `event.bind ONAPPUSERREADY` (служебный пользователь

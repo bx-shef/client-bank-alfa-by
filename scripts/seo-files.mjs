@@ -50,7 +50,7 @@ mkdirSync(outDir, { recursive: true })
 writeFileSync(join(outDir, 'robots.txt'), robots, 'utf8')
 writeFileSync(join(outDir, 'sitemap.xml'), sitemap, 'utf8')
 
-// `llms.txt` — та же справка, что и на `/help`, но простым текстом для ИИ-агента клиента (#576).
+// `llms.txt` — краткое описание продукта без внутренних инструкций.
 // ⚠ Домен берётся тот же канонический, что и у карты сайта, и по той же причине: адрес
 // РАЗВЁРТЫВАНИЯ здесь ни при чём, а агент, получивший ссылку на staging, отправит туда человека.
 writeFileSync(join(outDir, 'llms.txt'), buildLlmsTxt(LANDING_SITE_URL), 'utf8')

@@ -6,9 +6,6 @@ import { join } from 'node:path'
 import { FAQ, FAQ_AGENT_PROMPT, FAQ_INTRO, buildLlmsTxt } from '~/utils/faq'
 import { LANDING_SITE_URL } from '~/utils/seo'
 
-// Справка — ОДИН источник на две поверхности (#576 п.1). Тест держит ровно это: страница и
-// `llms.txt` обязаны говорить одно и то же, а якоря — оставаться пригодными для ссылок.
-
 describe('справка', () => {
   it('якоря уникальны и пригодны для адреса', () => {
     // ⚠ Якорь уезжает в URL и в контекстные ссылки «Что это значит?». Кириллица или пробел
@@ -36,20 +33,22 @@ describe('справка', () => {
     }
   })
 
-  it('llms.txt несёт ВЕСЬ текст справки, а не выжимку', () => {
-    // ⚠ Это и есть проверка «одного источника»: выборочный экспорт — тот самый способ, которым
-    // агентская копия расходится с человеческой молча.
-    const txt = buildLlmsTxt(LANDING_SITE_URL)
-    expect(txt).toContain(FAQ_INTRO)
-    expect(txt).toContain(FAQ_AGENT_PROMPT)
+  it('сохраняет весь FAQ в документации репозитория', () => {
+    const doc = readFileSync('docs/CLIENT_FAQ.md', 'utf8')
+    expect(doc).toContain(FAQ_INTRO)
+    expect(doc).toContain(FAQ_AGENT_PROMPT)
     for (const e of FAQ) {
-      expect(txt, `нет вопроса ${e.id}`).toContain(e.question)
-      for (const p of e.answer) expect(txt, `нет абзаца из ${e.id}`).toContain(p)
+      expect(doc).toContain(e.question)
+      for (const p of e.answer) expect(doc, e.id).toContain(p)
     }
   })
 
-  it('llms.txt указывает на справку по каноническому домену', () => {
-    expect(buildLlmsTxt(LANDING_SITE_URL)).toContain(`${LANDING_SITE_URL}/help`)
+  it('на сайте остаётся только описание продукта без удалённых страниц', () => {
+    const txt = buildLlmsTxt(LANDING_SITE_URL)
+    expect(txt).toContain(`${LANDING_SITE_URL}/`)
+    expect(txt).not.toMatch(/\/(help|partners)/)
+    expect(txt).not.toContain(FAQ_AGENT_PROMPT)
+    for (const e of FAQ) expect(txt).not.toContain(e.question)
   })
 
   it('без базового URL ссылок нет вовсе, а не относительных', () => {
@@ -70,7 +69,7 @@ describe('llms.txt доезжает до статики', () => {
   // ⚠ Юнит-теста билдера НЕДОСТАТОЧНО, и это измерено мутацией: убрать запись файла из
   // `scripts/seo-files.mjs` — весь набор остаётся зелёным, а на сайте появляется 404, по которому
   // ИИ-агент клиента отвечает своими догадками. Поэтому здесь запускается САМ скрипт сборки.
-  it('генератор пишет непустой llms.txt со ссылкой на справку', () => {
+  it('генератор пишет непустой llms.txt с описанием приложения', () => {
     const out = mkdtempSync(join(tmpdir(), 'seo-llms-'))
     const res = spawnSync(process.execPath, [
       '--experimental-strip-types',
@@ -81,8 +80,8 @@ describe('llms.txt доезжает до статики', () => {
     ], { cwd: process.cwd(), encoding: 'utf8' })
     expect(res.status, res.stderr).toBe(0)
     const txt = readFileSync(join(out, 'llms.txt'), 'utf8')
-    expect(txt).toContain(`${LANDING_SITE_URL}/help`)
-    expect(txt).toContain(FAQ[0]!.question)
+    expect(txt).toContain(`${LANDING_SITE_URL}/`)
+    expect(txt).toContain(FAQ_INTRO)
     rmSync(out, { recursive: true, force: true })
   })
 })
