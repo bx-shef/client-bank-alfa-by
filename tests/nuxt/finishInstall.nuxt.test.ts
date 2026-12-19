@@ -6,6 +6,10 @@ import Finish from '~/pages/finish-install.vue'
 
 const state = { admin: true, profile: true, scope: true }
 let options: Record<string, string> = {}
+const batch = vi.fn(async ({ calls }) => ({
+  isSuccess: true,
+  getData: () => Object.fromEntries(Object.keys(calls).map(key => [key, options[key] ?? null]))
+}))
 const call = vi.fn(async ({ method, params }) => {
   let result: unknown
   switch (method) {
@@ -30,12 +34,13 @@ const call = vi.fn(async ({ method, params }) => {
 })
 vi.mock('~/composables/useB24', async () => {
   const { makeMockB24 } = await import('./helpers/mockB24')
-  return { useB24: () => makeMockB24({ isInit: () => true, isAdmin: state.admin, callMake: call }) }
+  return { useB24: () => makeMockB24({ isInit: () => true, isAdmin: state.admin, batchMake: batch, callMake: call }) }
 })
 
 afterEach(() => {
   state.admin = state.profile = state.scope = true
   options = {}
+  batch.mockClear()
   call.mockClear()
 })
 
@@ -48,7 +53,10 @@ it('сотрудник видит только баннер, прямой пер
   const page = await mountSuspended(Finish)
   await flushPromises()
   expect(page.text()).toContain('Настройка доступна администратору')
-  expect(call.mock.calls.map(([c]) => c.method)).toEqual(['app.option.get'])
+  expect(call).not.toHaveBeenCalled()
+  expect(batch).toHaveBeenCalledOnce()
+  const keys = ['cb_note_collection', 'cb_note_upload', 'cb_note_bank', 'cb_note_crm', 'cb_note_errors']
+  expect(batch.mock.calls[0]![0].calls).toEqual(Object.fromEntries(keys.map(option => [option, { method: 'app.option.get', params: { option } }])))
 })
 
 it('проверяет роль ещё раз непосредственно перед записью', async () => {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useB24 } from '~/composables/useB24'
 import { useIsAdmin } from '~/composables/useIsAdmin'
-import { guideComplete, guideVerified, installCall } from '~/utils/noteGuide'
+import { collectionKey, guideComplete, guideTopics, guideVerified, installCall } from '~/utils/noteGuide'
 
 defineProps<{ fromImport?: boolean }>()
 const { getOrThrow } = useB24()
@@ -12,9 +12,15 @@ onMounted(async () => {
   check()
   if (!inPortal.value) return
   try {
-    const call = installCall(getOrThrow())
-    const options = await call('app.option.get', {})
-    pending.value = isAdmin.value ? !await guideVerified(call, options) : !guideComplete(options)
+    const frame = getOrThrow()
+    // Не загружаем остальные параметры приложения в кадр сотрудника.
+    const keys = [collectionKey, ...Object.keys(guideTopics).map(key => 'cb_note_' + key)]
+    const response = await frame.actions.v2.batch.make({
+      calls: Object.fromEntries(keys.map(option => [option, { method: 'app.option.get', params: { option } }]))
+    })
+    const options = response.getData() as Record<string, unknown> | undefined
+    if (!response.isSuccess || !options) return
+    pending.value = isAdmin.value ? !await guideVerified(installCall(frame), options) : !guideComplete(options)
   } catch {
     // Отказ чтения параметров не доказывает, что установка не завершена.
   }
