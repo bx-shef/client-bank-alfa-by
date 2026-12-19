@@ -14,7 +14,7 @@ async function send() {
   if (sending.value || !consent.value || !message.value.trim() || !email.value.trim()) return
   const auth = frameAuth()
   if (!auth) {
-    error.value = 'Откройте настройки из Битрикс24.'
+    error.value = 'Откройте приложение из Битрикс24.'
     return
   }
   error.value = ''
@@ -96,7 +96,7 @@ async function send() {
       <B24Checkbox
         v-model="consent"
         :disabled="sending"
-        label="Разрешаю передать разработчику текст, почту, мои имя, фамилию, ID и роль, домен, версию и данные лицензии для обработки обращения."
+        label="Разрешаю передать разработчику текст, почту, мои имя, фамилию, ID и роль, домен и версию для обработки обращения. В лицензионной версии также передаются данные лицензии."
       />
       <p
         v-if="error"

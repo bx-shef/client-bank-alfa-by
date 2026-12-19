@@ -38,6 +38,17 @@ CREATE TABLE IF NOT EXISTS portal_tokens (
 
 ALTER TABLE portal_tokens ADD COLUMN IF NOT EXISTS bank_license JSONB;
 
+CREATE TABLE IF NOT EXISTS bank_support_inbox (
+  ticket TEXT PRIMARY KEY,
+  member_id TEXT NOT NULL REFERENCES portal_tokens(member_id) ON DELETE CASCADE,
+  sender_role TEXT NOT NULL,
+  idem TEXT NOT NULL,
+  payload_enc TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (member_id, idem)
+);
+CREATE INDEX IF NOT EXISTS bank_support_created ON bank_support_inbox (created_at);
+
 -- Ordering-guard tombstone (#77): deleted_ts = B24 event ts in SECONDS. Only needs to outlive a
 -- late/retried install for the SAME uninstall (hours), so rows older than TOMBSTONE_TTL_DAYS (~30d,
 -- a months-old tombstone can no longer be raced) are swept — see server/utils/tombstoneSweep.ts.

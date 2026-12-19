@@ -23,10 +23,13 @@ export const loadPdfInBrowser: PdfLoader = async (data) => {
   // воркера в сборку и подставляет его настоящий путь. Ссылка на CDN была бы зависимостью от
   // чужой сети (и упёрлась бы в наш CSP, где `script-src 'self'`), а путь строкой разъехался бы
   // с хешированным именем файла при первой же сборке.
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+  const worker = new URL(
     'pdfjs-dist/build/pdf.worker.mjs',
     import.meta.url
-  ).toString()
+  )
+  // Старый ответ с application/octet-stream кешировался на год как immutable.
+  worker.searchParams.set('mime', 'js')
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.href
   const doc = await pdfjs.getDocument({
     data,
     // ⚠ Отрисовку шрифтов выключаем: нам нужен ТЕКСТ и его координаты, а установка шрифтов в

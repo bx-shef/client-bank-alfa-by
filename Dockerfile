@@ -171,6 +171,7 @@ ENV NUXT_PUBLIC_B24_FORM_SCRIPT_URL=$NUXT_PUBLIC_B24_FORM_SCRIPT_URL
 # Сборка упиралась в умолчание кучи Node (~2 ГБ) — heap out of memory (#797).
 # Только сборочная стадия: в финальный образ переменная не попадает.
 RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm build
+RUN pnpm exec esbuild scripts/support-inbox.mjs --bundle --platform=node --format=cjs --outfile=.output/support-inbox.cjs
 
 FROM node:22-alpine AS backend
 WORKDIR /app

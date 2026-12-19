@@ -10,14 +10,25 @@ const props = withDefaults(defineProps<{
 
 const { getOrThrow } = useB24()
 const pending = ref(false)
-const failed = ref(false)
-const link = ref('')
+const toast = useToast()
+let fallback = ''
+function offerTab(link: string) {
+  toast.add({
+    title: 'Откройте статью в новой вкладке',
+    duration: 10000,
+    actions: [{ label: 'Открыть статью', onClick: () => window.open(link, '_blank', 'noopener,noreferrer') }]
+  })
+}
 
 async function open(): Promise<void> {
   if (pending.value) return
+  if (fallback) {
+    offerTab(fallback)
+    fallback = ''
+    return
+  }
   pending.value = true
-  failed.value = false
-  link.value = ''
+  let link = ''
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const frame = getOrThrow()
@@ -29,17 +40,25 @@ async function open(): Promise<void> {
     ])
     clearTimeout(timer)
     const url = frame.slider.getUrl(path)
-    link.value = url.href
+    link = url.href
     // SDK может ждать закрытия слайдера бессрочно. Дадим открыть ту же статью напрямую.
     const result = await Promise.race([
       frame.slider.openPath(url, 950),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('slider timeout')), 10000)
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 10000)
       })
     ])
-    failed.value = !result.isOpenAtNewWindow && !result.isClose
+    // SDK отвечает при закрытии. Долгое чтение не ошибка. Запасной вариант — при повторном клике.
+    if (!result) fallback = link
+    else if (!result.isOpenAtNewWindow && !result.isClose) offerTab(link)
   } catch {
-    failed.value = true
+    if (link) offerTab(link)
+    else toast.add({
+      title: 'Справка недоступна',
+      description: 'Попросите администратора проверить базу «Импорт выписки в CRM» и ваши права на чтение.',
+      color: 'air-primary-alert',
+      duration: 10000
+    })
   } finally {
     clearTimeout(timer)
     pending.value = false
@@ -60,22 +79,4 @@ async function open(): Promise<void> {
   >
     {{ label }}
   </button>
-  <span
-    v-if="failed"
-    role="status"
-    class="text-sm"
-  >
-    <a
-      v-if="link"
-      :href="link"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="underline"
-    >
-      Открыть статью в новой вкладке
-    </a>
-    <template v-else>
-      Справка недоступна. Попросите администратора проверить базу «Импорт выписки в CRM» и права на чтение.
-    </template>
-  </span>
 </template>

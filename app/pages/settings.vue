@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { NavigationMenuItem } from '@bxshefby/b24ui-nuxt'
-import { useLocalMode } from '~/composables/useLocalMode'
 import { useB24 } from '~/composables/useB24'
 import { useIsAdmin } from '~/composables/useIsAdmin'
 import { APP_SLIDER_PLACE_SETTINGS } from '~/config/b24'
@@ -26,7 +25,6 @@ const SECTION_ICONS: Record<SettingsSectionId, string> = {
   cleanup: 'i-bx24-outline-trashcan'
 }
 
-const localMode = useLocalMode()
 const log = useLogger('settings')
 
 // Активный раздел.
@@ -241,7 +239,7 @@ async function close(): Promise<void> {
               >
                 <button
                   type="button"
-                  class="inline-flex min-h-11 items-center gap-1.5 rounded-t-md border-b-2 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--tai-focus)"
+                  class="inline-flex min-h-11 items-center gap-1.5 rounded-t-md border-b-2 px-3 text-lg outline-none focus-visible:ring-2 focus-visible:ring-(--tai-focus)"
                   :class="section === s.id
                     ? 'border-(--tai-accent) font-semibold text-(--tai-text)'
                     : 'border-transparent text-(--tai-text-2)'"
@@ -279,7 +277,7 @@ async function close(): Promise<void> {
               <!-- ⚠ `v-model:section`, а не односторонний проп: экран готовности внутри формы
                    переключает раздел («перейти и починить»), и без обратной связи эти ссылки
                    молча перестают работать. -->
-              <BankSupport v-if="localMode && inPortal && isAdmin" />
+              <BankSupport v-if="inPortal && isAdmin" />
               <SettingsForm
                 v-model:section="section"
                 @close="close"

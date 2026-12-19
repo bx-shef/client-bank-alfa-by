@@ -112,6 +112,20 @@ export default defineNitroPlugin((nitroApp) => {
   if (role.cron) {
     bankKeepAliveTimer = scheduleBankKeepAlive(process.env.BANK_KEEPALIVE_MINUTES)
   }
+  // Поддержка работает и без очередей. Срок хранения не зависит от STATEMENT_SWEEP.
+  if (role.cron && process.env.DATABASE_URL) {
+    const purge = async () => {
+      try {
+        await dbQuery('DELETE FROM bank_support_inbox WHERE created_at < now() - interval \'30 days\'', [])
+      } catch {
+        retention.error('Не удалось очистить устаревшие обращения поддержки')
+      }
+    }
+    void purge()
+    const timer = setInterval(purge, 30 * 60_000)
+    timer.unref()
+    nitroApp.hooks.hook('close', () => clearInterval(timer))
+  }
   if (!queueEnabled()) {
     log.warning('Redis не настроен — очереди выключены; продление банк-токенов работает независимо')
     return
