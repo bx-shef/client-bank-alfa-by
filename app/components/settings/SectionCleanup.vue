@@ -224,7 +224,7 @@ async function onErase(): Promise<void> {
       />
       <p
         data-testid="erase-activities"
-        class="text-sm text-(--ui-color-base-3)"
+        class="text-lg text-(--ui-color-base-3)"
       >
         Удаляет <strong>только дела, созданные этим приложением</strong> — по служебной метке.
         Звонки, встречи и задачи ваших сотрудников не затрагиваются.
@@ -257,7 +257,7 @@ async function onErase(): Promise<void> {
       <!-- ⚠ Сказать прямо, что стираются ТОЛЬКО дела. Текст выше говорит, чего мы НЕ трогаем у
            клиента, и на этом фоне молчание про наш же смарт-процесс читается как «его тоже
            стёрли». А получилось бы наоборот: дел нет, элементы реестра остались. -->
-      <p class="text-xs text-(--ui-color-base-3)">
+      <p class="text-base text-(--ui-color-base-3)">
         Стираются <strong>только дела</strong>. Элементы смарт-процесса «Платежи»
         остаются — реестр платежей продолжает хранить историю операций.
       </p>
@@ -268,7 +268,7 @@ async function onErase(): Promise<void> {
         aria-label="Опасная зона: удаление дел"
         data-testid="erase-danger-zone"
       >
-        <h3 class="text-sm font-semibold text-(--tai-danger)">
+        <h3 class="text-lg font-semibold text-(--tai-danger)">
           <span aria-hidden="true">⚠ </span>Опасная зона — удаление дел
         </h3>
         <!-- ⚠ Период ОДНИМ полем-диапазоном, а не двумя календарями: два одинаковых месяца рядом
@@ -280,7 +280,7 @@ async function onErase(): Promise<void> {
              действие здесь необратимо. -->
         <B24FormField
           label="Период"
-          hint="Пусто — за всё время: с самого начала по сегодня"
+          description="Без дат будут выбраны дела за всё время."
         >
           <DayRangeField
             v-model:from="from"
@@ -292,7 +292,7 @@ async function onErase(): Promise<void> {
 
         <p
           v-if="periodBad"
-          class="text-xs text-(--tai-danger)"
+          class="text-base text-(--tai-danger)"
         >
           Начало периода позже его конца — проверьте даты.
         </p>
@@ -301,10 +301,10 @@ async function onErase(): Promise<void> {
           v-if="pickable.length"
           class="space-y-2"
         >
-          <div class="text-sm font-medium">
+          <div class="text-lg font-medium">
             Счета
           </div>
-          <p class="text-xs text-(--ui-color-base-3)">
+          <p class="text-base text-(--ui-color-base-3)">
             Ничего не выбрано — стираем по всем счетам.
           </p>
           <div class="flex flex-wrap gap-2">
@@ -314,7 +314,8 @@ async function onErase(): Promise<void> {
               size="xs"
               :color="picked.includes(a.accountKey) ? 'air-primary' : 'air-tertiary-no-accent'"
               :label="`${providerLabel(a.provider)} · ${a.accountKey}`"
-              class="min-h-11 sm:min-h-0"
+              class="h-auto min-h-11 max-w-full py-2"
+              :b24ui="{ label: 'whitespace-normal break-all text-start', labelInner: 'whitespace-normal break-all' }"
               @click="toggle(a.accountKey)"
             />
           </div>
@@ -326,10 +327,12 @@ async function onErase(): Promise<void> {
              плательщика, точным сравнением. Пусто ⇒ фильтр не применяется. -->
         <B24FormField
           label="Счета контрагента (необязательно)"
-          hint="Один счёт на строку. Пусто — не фильтруем по контрагенту. Стираются только дела, где счёт плательщика точно совпал."
+          description="Введите по одному счёту на строку. Пустое поле включает всех контрагентов."
         >
           <B24Textarea
             v-model="counterpartyText"
+            class="w-full"
+            autoresize
             :rows="3"
             placeholder="BY00…"
             @update:model-value="reset"
@@ -337,7 +340,7 @@ async function onErase(): Promise<void> {
         </B24FormField>
         <p
           v-if="counterpartyBad"
-          class="text-xs text-(--tai-danger)"
+          class="text-base text-(--tai-danger)"
         >
           Слишком длинный номер счёта — проверьте, что в строке один счёт.
         </p>
@@ -353,7 +356,7 @@ async function onErase(): Promise<void> {
           />
           <span
             v-if="period"
-            class="text-xs text-(--ui-color-base-3)"
+            class="text-base text-(--ui-color-base-3)"
           >
             {{ periodLabel(period) }}, {{ scopeLabel }}
           </span>
@@ -387,12 +390,12 @@ async function onErase(): Promise<void> {
           class="space-y-3"
           data-testid="erase-confirm"
         >
-          <table class="block w-full text-sm sm:table">
+          <table class="block w-full text-lg sm:table">
             <caption class="sr-only">
               Что будет удалено
             </caption>
             <thead class="hidden sm:table-header-group">
-              <tr class="text-left text-xs text-(--tai-text-2)">
+              <tr class="text-left text-base text-(--tai-text-2)">
                 <th
                   scope="col"
                   class="py-2 pe-3 font-medium"
@@ -416,17 +419,17 @@ async function onErase(): Promise<void> {
             <tbody class="block sm:table-row-group">
               <tr class="flex flex-col gap-3 border-t border-(--tai-border) py-2 sm:table-row">
                 <td class="sm:py-2 sm:pe-3 sm:align-top">
-                  <span class="block text-xs text-(--tai-text-2) sm:hidden">Период</span>
+                  <span class="block text-base text-(--tai-text-2) sm:hidden">Период</span>
                   <!-- Подпись строится из СНИМКА отбора (`confirmed`), а не из живых полей. -->
                   {{ periodLabel(confirmed.period) }}
-                  <span class="block text-xs text-(--tai-text-2)">
+                  <span class="block text-base text-(--tai-text-2)">
                     {{ formatScope(confirmed.accounts, confirmed.counterparty) }}
                   </span>
                 </td>
                 <td class="sm:py-2 sm:pe-3 sm:align-top">
-                  <span class="block text-xs text-(--tai-text-2) sm:hidden">Будет удалено</span>
+                  <span class="block text-base text-(--tai-text-2) sm:hidden">Будет удалено</span>
                   <strong>Под удаление попадёт дел: {{ pending.count }}{{ pending.capped ? ' и более' : '' }}</strong>
-                  <span class="block text-xs text-(--tai-text-2)">
+                  <span class="block text-base text-(--tai-text-2)">
                     Только дела. Элементы «Платежи» остаются.
                   </span>
                 </td>
@@ -444,7 +447,7 @@ async function onErase(): Promise<void> {
               </tr>
             </tbody>
           </table>
-          <p class="text-xs text-(--tai-text-2)">
+          <p class="text-base text-(--tai-text-2)">
             <template v-if="confirmedIsIntersection">
               Удалятся только дела, совпавшие И с нашим счётом, И со счётом плательщика.
             </template>

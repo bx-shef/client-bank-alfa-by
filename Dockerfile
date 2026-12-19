@@ -35,7 +35,9 @@ ENV NUXT_PUBLIC_BUILD_DATE=$NUXT_PUBLIC_BUILD_DATE
 # Локальный режим форка/white-label (#39): NUXT_PUBLIC_LOCAL_MODE=1 запекается в статику и скрывает
 # наши промо/брендинг-баннеры. Суть приложения не меняется. Пусто → обычный режим.
 ARG NUXT_PUBLIC_LOCAL_MODE
+ARG NUXT_PUBLIC_DISTRIBUTION_ENABLED
 ENV NUXT_PUBLIC_LOCAL_MODE=$NUXT_PUBLIC_LOCAL_MODE
+ENV NUXT_PUBLIC_DISTRIBUTION_ENABLED=$NUXT_PUBLIC_DISTRIBUTION_ENABLED
 # ⚠ ВСЕ переменные `NUXT_PUBLIC_*` — BUILD-TIME, и добираться они обязаны СЮДА. Статику пишет
 # `nuxt generate`, то есть значение запекается в артефакт; переменная, заданная только в `.env` на
 # сервере, до сборки не доезжает и молча не делает НИЧЕГО. Ровно так и вышло с
@@ -140,7 +142,9 @@ ENV NUXT_PUBLIC_BUILD_DATE=$NUXT_PUBLIC_BUILD_DATE
 # Локальный режим (#39) — симметрично статике: Nitro пререндерит те же страницы, флаг должен
 # запечься одинаково в оба образа, иначе один показал бы промо, другой нет.
 ARG NUXT_PUBLIC_LOCAL_MODE
+ARG NUXT_PUBLIC_DISTRIBUTION_ENABLED
 ENV NUXT_PUBLIC_LOCAL_MODE=$NUXT_PUBLIC_LOCAL_MODE
+ENV NUXT_PUBLIC_DISTRIBUTION_ENABLED=$NUXT_PUBLIC_DISTRIBUTION_ENABLED
 # Симметрично статике — по той же причине, что и `NUXT_PUBLIC_LOCAL_MODE` выше: Nitro пререндерит
 # те же страницы, и разъехавшиеся значения дали бы два образа с разным содержимым одной страницы.
 # ⚠ ВСЕ переменные `NUXT_PUBLIC_*` — BUILD-TIME, и добираться они обязаны СЮДА. Статику пишет
@@ -171,6 +175,7 @@ ENV NUXT_PUBLIC_B24_FORM_SCRIPT_URL=$NUXT_PUBLIC_B24_FORM_SCRIPT_URL
 # Сборка упиралась в умолчание кучи Node (~2 ГБ) — heap out of memory (#797).
 # Только сборочная стадия: в финальный образ переменная не попадает.
 RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm build
+RUN pnpm exec esbuild scripts/support-inbox.mjs --bundle --platform=node --format=cjs --outfile=.output/support-inbox.cjs
 
 FROM node:22-alpine AS backend
 WORKDIR /app
@@ -200,7 +205,9 @@ ARG NUXT_PUBLIC_B24_APP_CODE
 ENV NUXT_PUBLIC_B24_APP_CODE=$NUXT_PUBLIC_B24_APP_CODE
 # Признак локальной сборки нужен для проверки окружения и защиты при старом оверлее без лицензии.
 ARG NUXT_PUBLIC_LOCAL_MODE
+ARG NUXT_PUBLIC_DISTRIBUTION_ENABLED
 ENV NUXT_PUBLIC_LOCAL_MODE=$NUXT_PUBLIC_LOCAL_MODE
+ENV NUXT_PUBLIC_DISTRIBUTION_ENABLED=$NUXT_PUBLIC_DISTRIBUTION_ENABLED
 # Nitro's node-server output is self-contained (deps bundled) — copy only .output.
 COPY --from=builder-server /app/.output ./.output
 COPY THIRD-PARTY-NOTICES.md /app/THIRD-PARTY-NOTICES.md

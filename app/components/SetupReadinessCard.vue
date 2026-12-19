@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDistributionEnabled } from '~/composables/useDistributionEnabled'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSetupStatus } from '~/composables/useSetupStatus'
@@ -41,6 +42,7 @@ const inFrame = computed(() => setup.inFrame.value)
 const route = useRoute()
 const showPreview = computed(() => !inFrame.value && isPreviewQuery(route.query.preview))
 
+const distributionEnabled = useDistributionEnabled()
 const builtItems = computed(() => buildReadiness({
   settings: chatSettings.settings,
   connectedAccounts: setup.status.value.connectedAccounts,
@@ -58,8 +60,11 @@ const builtItems = computed(() => buildReadiness({
   // ⚠ #46: без этого поля строка смарт-процессов не увидит нехватки полей реестра — ровно та
   // забытая проводка, что уже случилась с `unhealthyAccounts`/`pausedAccounts` (см. выше).
   spFieldNames: setup.status.value.spFieldNames
-}))
-const items = computed(() => (showPreview.value ? [...PREVIEW_READINESS] : builtItems.value))
+}, distributionEnabled))
+const items = computed(() => {
+  const rows = showPreview.value ? [...PREVIEW_READINESS] : builtItems.value
+  return distributionEnabled ? rows : rows.filter(i => i.key !== 'recognition')
+})
 const progress = computed(() => readinessProgress(items.value))
 /** Показываем ли чек-лист (а с ним счётчик и полосу): только когда данные настоящие или это превью. */
 const listShown = computed(() => showPreview.value
@@ -132,7 +137,7 @@ onBeforeUnmount(() => {
         <HelpLink anchor="not-working" />
         <span
           v-if="listShown"
-          class="ms-auto text-sm text-(--ui-color-base-3)"
+          class="ms-auto text-lg text-(--ui-color-base-3)"
           data-testid="readiness-count"
         >{{ progress.label }}</span>
       </div>
@@ -173,7 +178,6 @@ onBeforeUnmount(() => {
       />
       <ProseP
         accent="less"
-        small
       >
         Проверяем настройку…
       </ProseP>
@@ -197,7 +201,7 @@ onBeforeUnmount(() => {
       <!-- ⚠ Синтетика обязана быть ПОМЕЧЕНА: без пометки «5 из 7» читается как состояние портала. -->
       <p
         v-if="showPreview"
-        class="mb-3 rounded-md border border-(--ui-color-design-tinted-na-stroke) px-3 py-2 text-xs text-(--ui-color-base-3)"
+        class="mb-3 rounded-md border border-(--ui-color-design-tinted-na-stroke) px-3 py-2 text-base text-(--ui-color-base-3)"
         data-testid="readiness-preview-example"
       >
         Пример: так выглядит готовность внутри портала Bitrix24. Данные вымышленные.
@@ -216,15 +220,15 @@ onBeforeUnmount(() => {
             v-if="i.ok"
             name="i-bx24-main-check"
             aria-hidden="true"
-            class="mt-1 text-(--ui-color-green-95) dark:text-(--ui-color-accent-main-success) size-5"
+            class="mt-1 shrink-0 text-(--ui-color-green-95) dark:text-(--ui-color-accent-main-success) size-5"
           />
           <B24Icon
             v-else
             name="i-bx24-actions-cross-30"
             aria-hidden="true"
-            class="mt-1 text-(--ui-color-red-80) dark:text-(--ui-color-red-50) size-5"
+            class="mt-1 shrink-0 text-(--ui-color-red-80) dark:text-(--ui-color-red-50) size-5"
           />
-          <div class="min-w-0">
+          <div class="min-w-0 wrap-anywhere">
             <!-- `flex-wrap`: деталь строки — это номер счёта или название чата, на 375 px
                  в одну строку с заголовком они не помещаются, а `nowrap` распирал бы блок. -->
             <div class="flex flex-row flex-wrap items-baseline justify-start gap-x-2">
@@ -236,7 +240,6 @@ onBeforeUnmount(() => {
               </ProseP>
               <ProseP
                 accent="less"
-                small
                 class="mb-0 min-w-0"
               >
                 — {{ i.detail }}
@@ -245,7 +248,6 @@ onBeforeUnmount(() => {
             </div>
             <ProseP
               v-if="i.hint"
-              small
               accent="less"
             >
               {{ i.hint }}
@@ -256,10 +258,10 @@ onBeforeUnmount(() => {
                  переходить незачем: настраивать нечего. -->
             <B24Button
               v-if="!i.ok && sectionForReadiness(i.key)"
-              size="xs"
+              size="sm"
               color="air-tertiary"
               :label="`Перейти: ${sectionLabel(i.key)}`"
-              :normal-case="false"
+              normal-case
               class="mt-1"
               :data-testid="`readiness-goto-${i.key}`"
               @click="emit('openSection', sectionForReadiness(i.key)!)"
@@ -280,7 +282,7 @@ onBeforeUnmount(() => {
            загрузку файла — иначе портал без единого подключения читал бы «последний опрос». -->
       <ProseP
         v-if="setup.loadedOk.value && setup.status.value.pollEnabled"
-        accent="accent"
+        accent="default"
       >
         Опрос банков каждые {{ setup.status.value.pollIntervalMin }} мин.
         <template v-if="lastRun">
@@ -292,7 +294,6 @@ onBeforeUnmount(() => {
       </ProseP>
       <ProseP
         v-else-if="setup.loadedOk.value"
-        small
         accent="less"
       >
         Автоматический опрос банков выключен, выписка не забирается сама. Ручная загрузка файла работает всегда.

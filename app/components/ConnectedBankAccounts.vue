@@ -410,7 +410,7 @@ defineExpose({ reload: load })
     data-testid="connected-accounts"
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="text-sm font-semibold">
+      <h3 class="text-lg font-semibold">
         Подключённые счета<template v-if="accounts.length">
           · <span data-testid="accounts-counter">{{ counter }}</span>
         </template>
@@ -442,7 +442,7 @@ defineExpose({ reload: load })
 
     <p
       v-if="loading && !loaded"
-      class="text-sm text-(--ui-color-base-3)"
+      class="text-lg text-(--ui-color-base-3)"
       role="status"
       aria-live="polite"
     >
@@ -472,7 +472,7 @@ defineExpose({ reload: load })
          владельца счёта в интернет-банк на подключение, которое уже есть. -->
     <p
       v-if="loaded && !error && !accounts.length"
-      class="text-sm text-(--ui-color-base-3)"
+      class="text-lg text-(--ui-color-base-3)"
       data-testid="accounts-empty"
     >
       Пока ничего не подключено. Подключите счёт ниже — после этого он появится здесь.
@@ -489,14 +489,14 @@ defineExpose({ reload: load })
            по всем счетам разом, не видел его в момент решения вовсе, а при нескольких подключениях
            оно ещё и уезжает за экран. -->
       <span
-        class="text-xs text-(--ui-color-base-4)"
+        class="text-base text-(--ui-color-base-4)"
         data-testid="pause-all-hint"
       >{{ bulk.hint }}</span>
       <!-- ⚠ Живой регион существует ВСЕГДА, а текст появляется внутри него. Регион, созданный
            вместе с содержимым, скринридеры обычно не объявляют — а это единственная обратная связь
            о частичном отказе. Тот же приём, что у алерта ошибок двумя блоками выше. -->
       <span
-        class="text-xs text-(--ui-color-base-3)"
+        class="text-base text-(--ui-color-base-3)"
         role="status"
         aria-live="polite"
         data-testid="pause-all-note"
@@ -510,7 +510,7 @@ defineExpose({ reload: load })
          переставал рисоваться. -->
     <p
       v-if="accounts.length && !shownAccounts.length"
-      class="text-sm text-(--ui-color-base-3)"
+      class="text-lg text-(--ui-color-base-3)"
       data-testid="accounts-search-empty"
     >
       По запросу «{{ search.trim() }}» счетов нет.
@@ -531,7 +531,7 @@ defineExpose({ reload: load })
               <span class="font-medium">{{ providerLabel(a.provider) }}</span>
               <span
                 v-if="!isPendingAccountKey(a.accountKey)"
-                class="min-w-0 truncate font-mono text-xs text-(--ui-color-base-3)"
+                class="min-w-0 break-all font-mono text-base text-(--ui-color-base-3)"
               >{{ a.accountKey }}</span>
               <!-- Два РАЗНЫХ состояния, поэтому разные цвета и оба показываются вместе: у Приора
                    refresh часто пуст, и раньше после привязки счёта бейдж «счёт не выбран» сменялся
@@ -580,7 +580,7 @@ defineExpose({ reload: load })
                 class="flex w-full flex-wrap items-center gap-2"
                 data-testid="account-suggestions"
               >
-                <span class="text-xs text-(--ui-color-base-3)">Банк отдал:</span>
+                <span class="text-base text-(--ui-color-base-3)">Банк отдал:</span>
                 <B24Button
                   v-for="s in suggestionsFor(a)"
                   :key="s.number"
@@ -597,7 +597,7 @@ defineExpose({ reload: load })
               <B24Input
                 v-model="drafts[rowKey(a)]"
                 placeholder="BY00ALFA00000000000000000000"
-                class="w-full max-w-xs font-mono text-xs"
+                class="w-full max-w-xs font-mono text-base"
                 :aria-label="`Номер счёта для подключения ${providerLabel(a.provider)}`"
               />
               <B24Button
@@ -629,7 +629,7 @@ defineExpose({ reload: load })
               >
                 <!-- ⚠ Не «Банк отдал»: список уже отфильтрован от подключённых, то есть банк на
                      самом деле назвал больше. Плюс это жаргон, а читает бухгалтер. -->
-                <span class="text-xs text-(--ui-color-base-3)">Ещё не подключены:</span>
+                <span class="text-base text-(--ui-color-base-3)">Ещё не подключены:</span>
                 <B24Button
                   v-for="s in suggestionsFor(a)"
                   :key="s.number"
@@ -646,7 +646,7 @@ defineExpose({ reload: load })
               <B24Input
                 v-model="addDrafts[rowKey(a)]"
                 placeholder="BY00ALFA00000000000000000000"
-                class="w-full max-w-xs font-mono text-xs"
+                class="w-full max-w-xs font-mono text-base"
                 :aria-label="`Номер добавляемого счёта для ${providerLabel(a.provider)}`"
                 :aria-describedby="`add-hint-${a.id}`"
                 :disabled="adding === rowKey(a)"
@@ -656,7 +656,7 @@ defineExpose({ reload: load })
                    пробелами, и «допустимы буквы и цифры» человек читает, глядя на буквы и цифры. -->
               <span
                 :id="`add-hint-${a.id}`"
-                class="w-full text-xs text-(--ui-color-base-3)"
+                class="w-full text-base text-(--ui-color-base-3)"
               >
                 Номер — как в реквизитах компании, без пробелов.
               </span>
@@ -684,7 +684,7 @@ defineExpose({ reload: load })
                  текст причины и сроков раскрывается по запросу. Нативный `<details>` — текст при
                  этом остаётся в документе, его находит поиск по странице и читатель экрана. -->
             <details
-              class="mt-1 text-xs"
+              class="mt-1 text-base"
               :open="consentSoon(a) || undefined"
             >
               <summary class="inline-flex min-h-11 cursor-pointer items-center text-(--ui-color-base-3) sm:min-h-0">
@@ -700,7 +700,7 @@ defineExpose({ reload: load })
                    счёт (замерено скриншотом). -->
               <p
                 v-if="showsHint(a)"
-                class="mt-1 text-xs text-(--ui-color-base-3)"
+                class="mt-1 text-base text-(--ui-color-base-3)"
                 :data-testid="`health-hint-${a.id}`"
               >
                 {{ healthHint(a) }} {{ attemptNote(a) }}
@@ -712,7 +712,7 @@ defineExpose({ reload: load })
                    вовсе, разницы человек не видит и объяснять нечего. -->
               <div
                 v-if="!isPendingAccountKey(a.accountKey) && a.grantId === '' && hasGrantedAccount"
-                class="mt-1 text-xs text-(--ui-color-base-3)"
+                class="mt-1 text-base text-(--ui-color-base-3)"
                 :data-testid="`no-grant-${a.id}`"
               >
                 Добавить второй счёт к этому подключению нельзя — оно сделано до появления такой
@@ -724,7 +724,7 @@ defineExpose({ reload: load })
               </div>
               <div
                 v-if="connectedAgo(a.connectedAt)"
-                class="text-xs text-(--ui-color-base-3)"
+                class="text-base text-(--ui-color-base-3)"
               >
                 подключён {{ connectedAgo(a.connectedAt) }}
               </div>
@@ -732,7 +732,7 @@ defineExpose({ reload: load })
                    владелец счёта из интернет-банка — поэтому предупреждаем заранее, а не по факту. -->
               <div
                 v-if="consentLine(a)"
-                class="text-xs"
+                class="text-base"
                 :class="consentSoon(a)
                   ? 'text-(--ui-color-accent-main-warning)'
                   : 'text-(--ui-color-base-3)'"
@@ -750,7 +750,7 @@ defineExpose({ reload: load })
                  а не `confirm()` (тот блокируется в части фреймов). -->
             <template v-if="confirming === rowKey(a)">
               <span
-                class="text-xs text-(--ui-color-base-3)"
+                class="text-base text-(--ui-color-base-3)"
                 role="status"
                 aria-live="polite"
               >Отключить?</span>
@@ -823,7 +823,7 @@ defineExpose({ reload: load })
          номер через «Отключить» + «Добавить счёт». На экране висит именно пугающая формулировка,
          поэтому админ не пошёл бы тем путём, который мы для него и задумали. -->
     <!-- Одна серая подпись + «Подробнее» (#797) вместо абзаца под списком. -->
-    <details class="text-xs text-(--ui-color-base-3)">
+    <details class="text-base text-(--ui-color-base-3)">
       <summary class="inline-flex min-h-11 cursor-pointer items-center sm:min-h-0">
         Пауза останавливает только опрос; пропущенные дни загрузите файлом. Подробнее
       </summary>
@@ -848,7 +848,7 @@ defineExpose({ reload: load })
           class="space-y-3"
           data-testid="fetch-day-modal"
         >
-          <p class="text-sm text-(--ui-color-base-2)">
+          <p class="text-lg text-(--ui-color-base-2)">
             Если операции за какой-то день не подтянулись — выберите его и заберите повторно.
             Дубликатов не будет: уже записанные операции приложение узнаёт по самому делу.
             Интервал не поддерживается намеренно — это нагрузка на общий лимит запросов к банку.
@@ -857,7 +857,7 @@ defineExpose({ reload: load })
             label="День"
             required
             :error="fetchDayError"
-            hint="Сегодняшний или прошедший — будущий выбрать нельзя"
+            description="Сегодняшний или прошедший — будущий выбрать нельзя"
           >
             <DayField v-model="fetchDay" />
           </B24FormField>
@@ -902,7 +902,7 @@ defineExpose({ reload: load })
 
     <p
       v-if="pollMessage"
-      class="text-xs text-(--ui-color-accent-main-success)"
+      class="text-base text-(--ui-color-accent-main-success)"
       role="status"
       aria-live="polite"
       data-testid="fetch-day-done"
@@ -912,7 +912,7 @@ defineExpose({ reload: load })
 
     <p
       v-if="added"
-      class="text-xs text-(--ui-color-accent-main-success)"
+      class="text-base text-(--ui-color-accent-main-success)"
       role="status"
       aria-live="polite"
       data-testid="add-account-done"
@@ -937,7 +937,7 @@ defineExpose({ reload: load })
          Лекарство есть и оно рядом: ручная загрузка файла выписки за нужный период. -->
     <p
       v-if="accounts.some(a => a.pollPaused)"
-      class="text-xs text-(--ui-color-accent-main-warning)"
+      class="text-base text-(--ui-color-accent-main-warning)"
       role="status"
     >
       Пока опрос на паузе, операции за пропущенные дни в CRM не попадут: приложение забирает

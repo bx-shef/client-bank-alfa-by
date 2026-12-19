@@ -87,10 +87,10 @@ watch(model, () => {
     :data-testid="testid"
   >
     <div>
-      <div class="text-sm font-medium">
+      <div class="text-lg font-medium">
         {{ label }}
       </div>
-      <p class="text-xs text-(--ui-color-base-3)">
+      <p class="text-base text-(--ui-color-base-3)">
         {{ hint }} Можно по одному или через {{ split === 'account' ? 'запятую' : 'точку с запятой' }}.
       </p>
     </div>
@@ -104,7 +104,7 @@ watch(model, () => {
         <li
           v-for="rule in model"
           :key="rule"
-          class="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-(--ui-color-design-tinted-na-bg) ps-2 text-xs"
+          class="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-(--ui-color-design-tinted-na-bg) ps-2 text-base"
           :data-testid="`${testid}-chip`"
         >
           <span
@@ -127,13 +127,13 @@ watch(model, () => {
             />
             <template #content>
               <div
-                class="max-w-72 space-y-2 p-3 text-sm"
+                class="max-w-72 space-y-2 p-3 text-lg"
                 :data-testid="`${testid}-remove-confirm`"
               >
                 <p class="font-semibold">
                   Убрать из исключений?
                 </p>
-                <p class="text-xs text-(--ui-color-base-3)">
+                <p class="text-base text-(--ui-color-base-3)">
                   Операции с «{{ rule }}» перестанут пропускаться: со следующего опроса или загрузки
                   файла они могут снова попасть в CRM.
                 </p>
@@ -168,7 +168,7 @@ watch(model, () => {
           v-model="draft"
           :placeholder="placeholder"
           class="min-w-40 flex-1 sm:w-64 sm:flex-none"
-          :class="mono ? 'font-mono text-xs' : 'text-xs'"
+          :class="mono ? 'font-mono text-base' : 'text-base'"
           :aria-label="`${label}: новое правило`"
           @keydown.enter.prevent="askAdd"
         />
@@ -188,13 +188,13 @@ watch(model, () => {
           />
           <template #content>
             <div
-              class="max-w-72 space-y-2 p-3 text-sm"
+              class="max-w-72 space-y-2 p-3 text-lg"
               :data-testid="`${testid}-add-confirm`"
             >
               <p class="font-semibold">
                 Добавить {{ noun }} в исключения?
               </p>
-              <p class="text-xs text-(--ui-color-base-3)">
+              <p class="text-base text-(--ui-color-base-3)">
                 Новые такие операции не пойдут в CRM. Уже записанные дела останутся — их убирает
                 раздел «Очистка».
               </p>

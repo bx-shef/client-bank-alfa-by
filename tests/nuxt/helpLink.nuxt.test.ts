@@ -1,8 +1,21 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import HelpLink from '~/components/HelpLink.vue'
 import { guideTopics } from '~/utils/noteGuide'
+
+const add = vi.hoisted(() => vi.fn())
+mockNuxtImport('useToast', () => () => ({ add }))
+
+function checkAction(url: string) {
+  const open = vi.spyOn(window, 'open').mockReturnValue(null)
+  try {
+    add.mock.calls[0]![0].actions[0].onClick()
+    expect(open).toHaveBeenCalledWith(url, '_blank', 'noopener,noreferrer')
+  } finally {
+    open.mockRestore()
+  }
+}
 
 const { getOrThrow, openPath, tree } = vi.hoisted(() => ({
   getOrThrow: vi.fn(), openPath: vi.fn(), tree: vi.fn()
@@ -42,14 +55,15 @@ it('открывает статью по теме на текущем порта
 
 it('при отказе слайдера оставляет прямую ссылку на вводную статью', async () => {
   openPath.mockRejectedValue(new Error('slider'))
-  const w = await click()
-  expect(w.get('a').attributes('href')).toBe('https://portal.example/note/document/456/')
+  await click()
+  checkAction('https://portal.example/note/document/456/')
 })
 
 it('при отсутствии доступа объясняет, к кому обратиться', async () => {
   tree.mockRejectedValue(new Error('access'))
   const w = await click('my-company')
-  expect(w.text()).toContain('администратора')
+  expect(w.text()).not.toContain('администратора')
+  expect(add).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining('администратора'), color: 'air-primary-alert' }))
   expect(w.find('a').exists()).toBe(false)
   expect(openPath).not.toHaveBeenCalled()
 })
@@ -61,7 +75,9 @@ it('при молчании портала возвращает кнопку и 
     const w = await click('exclusions')
     await vi.advanceTimersByTimeAsync(10000)
     expect(w.get('button').attributes('disabled')).toBeUndefined()
-    expect(w.get('a').attributes('href')).toBe('https://portal.example/note/document/123/')
+    expect(add).not.toHaveBeenCalled()
+    await w.get('button').trigger('click')
+    checkAction('https://portal.example/note/document/123/')
   } finally {
     vi.useRealTimers()
   }

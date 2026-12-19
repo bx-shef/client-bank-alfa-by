@@ -142,7 +142,7 @@ async function cancel(): Promise<void> {
   <template v-else>
     <B24Form
       :state="settings"
-      class="space-y-4 flex-1"
+      class="@container/form min-w-0 space-y-4 flex-1"
     >
       <B24Alert
         v-if="!enabled"
@@ -165,7 +165,7 @@ async function cancel(): Promise<void> {
         data-testid="settings-load-failed"
       />
 
-      <div class="flex flex-col lg:flex-row items-start justify-between gap-4">
+      <div class="grid min-w-0 items-start gap-4 @min-[840px]/form:grid-cols-[minmax(0,1fr)_minmax(320px,36%)]">
         <div class="w-full min-w-0 space-y-3">
           <!-- ⚠ `KeepAlive` здесь несущий, а не «для скорости»: раздел «Подключение банка» при
                монтировании сверяет счета, а сверка ходит В БАНК. Без кэша каждое переключение
@@ -185,7 +185,7 @@ async function cancel(): Promise<void> {
           </KeepAlive>
         </div>
 
-        <div class="w-full lg:max-w-105 shrink-0 flex flex-col gap-4">
+        <div class="w-full min-w-0 flex flex-col gap-4">
           <!-- Готовность — на КАЖДОМ разделе (#530): она отвечает на вопрос «что ещё не
                настроено», и он одинаково уместен, в каком бы разделе человек ни находился. -->
           <!-- Красная строка готовности ведёт прямо в свой раздел: от «что не так» до «где это

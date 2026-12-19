@@ -241,3 +241,6 @@ describe('раздел из адреса (#530)', () => {
     expect(active[0]!.text().trim()).toBe(expected)
   })
 })
+
+// Полный режим с включённым распределением.
+vi.mock('~/composables/useDistributionEnabled', () => ({ useDistributionEnabled: () => true }))

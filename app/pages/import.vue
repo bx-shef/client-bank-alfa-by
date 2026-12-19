@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useLocalMode } from '~/composables/useLocalMode'
 import { useB24 } from '~/composables/useB24'
 import { APP_SLIDER_PLACE_IMPORT } from '~/config/b24'
 import { pageTitle } from '~/utils/landing'
@@ -22,7 +21,6 @@ useHead({
 })
 
 const b24 = useB24()
-const localMode = useLocalMode()
 const inPortal = ref(false)
 
 // Экран открывается двумя способами, и «назад» у них разное. Слайдером портала (`place`
@@ -66,14 +64,13 @@ onMounted(async () => {
       <h1 class="text-2xl font-semibold">
         Загрузка выписки
       </h1>
-      <p class="mt-2 text-sm text-(--ui-color-base-3)">
+      <p class="mt-2 text-lg text-(--ui-color-base-3)">
         Когда нет онлайн-подключения к банку — загрузите файл выписки, приложение
         разберёт операции. Формат и кодировка определяются автоматически.
       </p>
 
       <ClientOnly>
-        <ImportShareLink v-if="inPortal" />
-        <BankSupport v-if="localMode && inPortal" />
+        <BankSupport v-if="inPortal" />
         <StatementUpload class="mt-6" />
       </ClientOnly>
     </main>

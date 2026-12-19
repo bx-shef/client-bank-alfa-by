@@ -9,7 +9,6 @@ import { useSetupStatus } from '~/composables/useSetupStatus'
 import { useRecentOperations } from '~/composables/useRecentOperations'
 import { useActivityImportMetrics } from '~/composables/useActivityImportMetrics'
 import { useSliderRedirect } from '~/composables/useSliderRedirect'
-import { useLocalMode } from '~/composables/useLocalMode'
 import { useIsAdmin } from '~/composables/useIsAdmin'
 import { useChatSettings } from '~/composables/useChatSettings'
 import { useSettingsSync } from '~/composables/useSettingsSync'
@@ -716,7 +715,6 @@ const status = computed<ImportRunSummary>(() =>
     : liveStatus.value)
 
 // Admin gate (drives which setup banner shows). Resolved after useB24().init().
-const localMode = useLocalMode()
 const { inPortal, isAdmin, check: checkAdmin } = useIsAdmin()
 // Кнопка «Настройки» и действие «Проверить настройки» — только тому, кто может настраивать (#775):
 // не-админ попадал в отказ «Настройки доступны только администратору».
@@ -1031,7 +1029,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
         </div>
 
         <ImportShareLink v-if="inPortal && !isLauncher && !previewMode" />
-        <BankSupport v-if="localMode && inPortal && !isLauncher && !previewMode" />
+        <BankSupport v-if="inPortal && !isLauncher && !previewMode" />
 
         <!-- Ручная загрузка в мобильном — ОТДЕЛЬНОЙ кнопкой в теле, а не в шапке: шапки там нет,
              а загрузка файла с телефона — ровно то, ради чего приложение и открывают в дороге. -->
@@ -1109,7 +1107,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
               <p class="mt-2">
                 {{ activitiesCreated === null ? 'Нет данных о созданных делах' : `Создано дел: ${activitiesCreated}` }}
               </p>
-              <p class="mt-2 text-sm text-(--ui-color-base-3)">
+              <p class="mt-2 text-lg text-(--ui-color-base-3)">
                 Накопительные счётчики с последнего сброса; выбранный период на них не влияет. При сбое записи счётчики могут быть неполными.
                 Суммы и список операций могут быть доступны в реестре «Платежи».
               </p>
@@ -1158,7 +1156,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
                 Операций пока нет
               </h2>
               <!-- Не-админу «подключите банк» не говорим: подключать ему нельзя, совет вёл бы в отказ. -->
-              <p class="mt-1 max-w-md text-sm text-(--ui-color-base-3)">
+              <p class="mt-1 max-w-md text-lg text-(--ui-color-base-3)">
                 {{ canOpenSettings
                   ? 'Подключите банк, и выписка будет приходить сама. Или загрузите файл выписки вручную.'
                   : 'Операции появятся после первого импорта. Файл выписки можно загрузить вручную.' }}
@@ -1197,7 +1195,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
                 </h2>
                 <!-- ⚠ Подпись периода — не украшение: без неё список и сводка над ним не отвечают
                      на первый вопрос бухгалтера «а это за какой срок?». -->
-                <span class="text-xs text-(--ui-color-base-3)">{{ periodCaption }}</span>
+                <span class="text-base text-(--ui-color-base-3)">{{ periodCaption }}</span>
               </div>
             </template>
 
@@ -1223,7 +1221,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
               class="mt-3 flex items-center gap-2"
               data-testid="account-filter"
             >
-              <span class="shrink-0 text-xs text-(--ui-color-base-3)">Реквизит:</span>
+              <span class="shrink-0 text-base text-(--ui-color-base-3)">Реквизит:</span>
               <SegmentedControl
                 :options="[{ value: '', label: 'Все' }, ...accountOptions.map(o => ({ value: o.value, label: o.label }))]"
                 :model-value="accountFilter"
@@ -1266,14 +1264,14 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
                    с длиной списка объявляло бы обрезку там, где её нет). -->
               <p
                 v-else-if="!recentLoading && recentTruncated"
-                class="mt-3 text-xs text-(--ui-color-base-3)"
+                class="mt-3 text-base text-(--ui-color-base-3)"
               >
                 В периоде {{ totalLabel }} — загружены последние {{ recentOps.length }}. Более короткий срок покажет остальные; весь реестр целиком — в смарт-процессе «Платежи».{{ accountOptions.length ? ' Фильтр по реквизиту отбирает только из загруженных.' : '' }}
               </p>
             </div>
 
             <!-- Column header -->
-            <div class="mt-4 flex items-center justify-between border-b border-(--ui-color-design-tinted-na-stroke) pb-2 text-xs text-(--ui-color-base-3)">
+            <div class="mt-4 flex items-center justify-between border-b border-(--ui-color-design-tinted-na-stroke) pb-2 text-base text-(--ui-color-base-3)">
               <span>Контрагент и назначение</span>
               <span data-testid="amount-header">{{ headerCurrency ? `Сумма, ${headerCurrency}` : 'Сумма' }}</span>
             </div>
@@ -1310,7 +1308,7 @@ watch(() => [items.value.length, activityMetricsLoaded.value, activityMetricsFai
               class="mt-4 flex flex-wrap items-center justify-between gap-2"
             >
               <span
-                class="text-xs text-(--ui-color-base-3)"
+                class="text-base text-(--ui-color-base-3)"
                 data-testid="page-caption"
               >{{ pageCaption }}</span>
               <B24Pagination

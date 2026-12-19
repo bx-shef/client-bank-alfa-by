@@ -1,3 +1,4 @@
+import { distributionEnabled } from '../../../app/utils/distributionEnabled'
 // POST /api/distribution/recompute — recompute «осталось распределить» for every payment carrier of
 // the portal (#109 §3/§9.2 «пересчитать» — the manual recovery backstop). Auth = the B24 FRAME access
 // token (Authorization: Bearer) + X-B24-Domain, admin-gated. Single-flight per portal (a lease, same as provisioning).
@@ -59,6 +60,7 @@ function liveRecomputeDeps(): RecomputeRequestDeps {
 // Outer http-route span (телеметрия, DEFAULT OFF): latency + PII-safe outcome + hashed portal id;
 // the inner `ledger-recompute` span carries the SP writes.
 export default defineEventHandler(async (event) => {
+  if (!distributionEnabled(process.env.NUXT_PUBLIC_DISTRIBUTION_ENABLED)) throw createError({ statusCode: 404 })
   const token = bearerToken(getHeader(event, 'authorization'))
   const domain = (getHeader(event, 'x-b24-domain') || '').trim()
   return withFrameRouteSpan(

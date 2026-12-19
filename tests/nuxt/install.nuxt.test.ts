@@ -37,7 +37,8 @@ vi.mock('~/composables/useB24', async () => {
   }
 })
 
-vi.mock('~/composables/useLocalMode', () => ({ useLocalMode: () => true }))
+const local = vi.hoisted(() => ({ value: false }))
+vi.mock('~/composables/useLocalMode', () => ({ useLocalMode: () => local.value }))
 
 const InstallPage = await import('~/pages/install.vue').then(m => m.default)
 
@@ -84,7 +85,8 @@ describe('install.vue — inside a B24 frame', () => {
     state.inFrame = true
   })
 
-  it.each([true, false])('подписывает бота на события и завершает установку при доступности Note %s', async (available) => {
+  it.each([[false, true], [false, false], [true, true], [true, false]] as const)('режим local=%s, установка при доступности Note %s', async (mode, available) => {
+    local.value = mode
     const location = vi.spyOn(window, 'location', 'get').mockReturnValue(new URL('https://bank.test/install') as unknown as Location)
     batchSpy.mockImplementation(async () => ({
       ...await defaultBatch(),

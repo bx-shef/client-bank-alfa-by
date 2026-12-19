@@ -45,7 +45,7 @@ const previewSummary = computed(() => {
     </template>
 
     <p
-      class="mb-3 text-sm text-(--ui-color-base-3)"
+      class="mb-3 text-lg text-(--ui-color-base-3)"
       aria-live="polite"
       data-testid="preview-summary"
     >
@@ -67,7 +67,7 @@ const previewSummary = computed(() => {
       <li
         v-for="row in preview"
         :key="row.item.docId"
-        class="flex items-center justify-between gap-3 text-sm"
+        class="flex items-center justify-between gap-3 text-lg"
       >
         <span class="truncate">{{ row.item.counterparty.name }}</span>
         <B24Badge

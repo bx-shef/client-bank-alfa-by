@@ -235,11 +235,11 @@ function stateColor(state: MatrixRow['state']) {
 <template>
   <section
     ref="rootEl"
-    class="space-y-3"
+    class="@container/matrix min-w-0 space-y-3"
     data-testid="account-matrix"
   >
     <div class="flex items-baseline gap-3 flex-wrap">
-      <h3 class="text-sm font-semibold">
+      <h3 class="text-lg font-semibold">
         Сверка счетов: CRM ↔ банк
       </h3>
       <!-- ⚠ Самый частый вопрос («почему дела в моей компании») отвечается именно этим экраном, и
@@ -271,7 +271,7 @@ function stateColor(state: MatrixRow['state']) {
 
     <p
       v-if="loading && !loaded"
-      class="text-sm text-(--ui-color-base-3)"
+      class="text-lg text-(--ui-color-base-3)"
       role="status"
       aria-live="polite"
     >
@@ -302,7 +302,7 @@ function stateColor(state: MatrixRow['state']) {
 
     <p
       v-if="loaded && !rows.length && !error"
-      class="text-sm text-(--ui-color-base-3)"
+      class="text-lg text-(--ui-color-base-3)"
       data-testid="matrix-empty"
     >
       {{ emptyNote }}
@@ -312,7 +312,7 @@ function stateColor(state: MatrixRow['state']) {
     <p
       v-else-if="loaded && clean && rows.length"
       :class="bankSilent ? 'text-(--ui-color-base-3)' : 'text-(--ui-color-accent-main-success)'"
-      class="text-sm"
+      class="text-lg"
       data-testid="matrix-clean"
     >
       {{ cleanNote }}
@@ -324,14 +324,14 @@ function stateColor(state: MatrixRow['state']) {
     <table
       v-if="problems.length || fixedRows.length"
       role="table"
-      class="block w-full text-xs sm:table"
+      class="block w-full text-base @min-[820px]/matrix:table-fixed @min-[820px]/matrix:table"
       aria-label="Расхождения счетов: реквизиты CRM и счета банка"
       data-testid="matrix-problems"
     >
       <caption class="sr-only">
         Расхождения счетов: реквизиты CRM, счета банка и что сделать
       </caption>
-      <thead class="hidden sm:table-header-group">
+      <thead class="hidden @min-[820px]/matrix:table-header-group">
         <tr class="text-left text-(--ui-color-base-3)">
           <th
             scope="col"
@@ -358,32 +358,32 @@ function stateColor(state: MatrixRow['state']) {
       </thead>
       <tbody
         role="rowgroup"
-        class="block sm:table-row-group"
+        class="block @min-[820px]/matrix:table-row-group"
       >
         <tr
           v-for="(r, i) in problems"
           :key="`${r.state}-${r.crm?.number ?? ''}-${r.bank?.number ?? ''}-${i}`"
           role="row"
-          class="flex flex-col gap-1 border-t border-(--ui-color-design-tinted-na-stroke) py-2 sm:table-row"
+          class="flex flex-col gap-1 border-t border-(--ui-color-design-tinted-na-stroke) py-2 @min-[820px]/matrix:table-row"
           :data-testid="`matrix-row-${r.state}`"
         >
           <td
             role="cell"
-            class="min-w-0 break-all font-mono sm:py-2 sm:pe-2 sm:align-top sm:break-normal sm:whitespace-nowrap"
+            class="min-w-0 break-all font-mono @min-[820px]/matrix:py-2 @min-[820px]/matrix:pe-2 @min-[820px]/matrix:align-top"
           >
-            <span class="text-(--ui-color-base-3) sm:hidden">В реквизитах CRM: </span>{{ r.crm?.number || '—' }}
+            <span class="text-(--ui-color-base-3) @min-[820px]/matrix:hidden">В реквизитах CRM: </span>{{ r.crm?.number || '—' }}
           </td>
           <td
             role="cell"
-            class="min-w-0 break-all font-mono sm:py-2 sm:pe-2 sm:align-top sm:break-normal sm:whitespace-nowrap"
+            class="min-w-0 break-all font-mono @min-[820px]/matrix:py-2 @min-[820px]/matrix:pe-2 @min-[820px]/matrix:align-top"
           >
-            <span class="text-(--ui-color-base-3) sm:hidden">Отдаёт банк: </span>{{ r.bank?.number || '—' }}
+            <span class="text-(--ui-color-base-3) @min-[820px]/matrix:hidden">Отдаёт банк: </span>{{ r.bank?.number || '—' }}
           </td>
           <td
             role="cell"
-            class="sm:py-2 sm:align-top"
+            class="@min-[820px]/matrix:py-2 @min-[820px]/matrix:align-top"
           >
-            <span class="text-(--ui-color-base-3) sm:hidden">Что сделать: </span>
+            <span class="text-(--ui-color-base-3) @min-[820px]/matrix:hidden">Что сделать: </span>
             <div class="flex flex-wrap items-center gap-2">
               <B24Badge
                 :color="stateColor(r.state)"
@@ -405,7 +405,7 @@ function stateColor(state: MatrixRow['state']) {
             <template v-if="canUpdate(r)">
               <B24Button
                 v-if="!isActive(r)"
-                class="mt-2 min-h-11 sm:min-h-0"
+                class="mt-2 min-h-11 @min-[820px]/matrix:min-h-0"
                 size="xs"
                 color="air-secondary-accent"
                 label="Исправить в CRM"
@@ -444,7 +444,7 @@ function stateColor(state: MatrixRow['state']) {
                 </p>
                 <div class="flex flex-wrap gap-2">
                   <B24Button
-                    class="min-h-11 sm:min-h-0"
+                    class="min-h-11 @min-[820px]/matrix:min-h-0"
                     size="xs"
                     color="air-primary"
                     label="Записать"
@@ -453,7 +453,7 @@ function stateColor(state: MatrixRow['state']) {
                     @click="confirmUpdate(r)"
                   />
                   <B24Button
-                    class="min-h-11 sm:min-h-0"
+                    class="min-h-11 @min-[820px]/matrix:min-h-0"
                     size="xs"
                     color="air-tertiary"
                     label="Отмена"
@@ -471,7 +471,7 @@ function stateColor(state: MatrixRow['state']) {
             <template v-else-if="canAdd(r)">
               <B24Button
                 v-if="!isActive(r)"
-                class="mt-2 min-h-11 sm:min-h-0"
+                class="mt-2 min-h-11 @min-[820px]/matrix:min-h-0"
                 size="xs"
                 color="air-secondary-accent"
                 label="Добавить в CRM"
@@ -515,7 +515,7 @@ function stateColor(state: MatrixRow['state']) {
                     <B24Select
                       :model-value="addForm.companyId"
                       :items="companyOptions"
-                      class="w-full min-h-11 sm:min-h-0"
+                      class="w-full min-h-11 @min-[820px]/matrix:min-h-0"
                       data-testid="matrix-add-company"
                       @update:model-value="(v: unknown) => onCompanyChange(String(v ?? ''))"
                     />
@@ -539,7 +539,7 @@ function stateColor(state: MatrixRow['state']) {
                         @click="openCompany($event, addForm.companyId)"
                       >Открыть карточку компании ↗<span class="sr-only"> (откроется в карточке компании)</span></a>
                       <B24Button
-                        class="min-h-11 sm:min-h-0"
+                        class="min-h-11 @min-[820px]/matrix:min-h-0"
                         size="xs"
                         color="air-tertiary"
                         label="Обновить сверку"
@@ -556,7 +556,7 @@ function stateColor(state: MatrixRow['state']) {
                     <B24Select
                       v-model="addForm.requisiteId"
                       :items="requisiteOptions"
-                      class="w-full min-h-11 sm:min-h-0"
+                      class="w-full min-h-11 @min-[820px]/matrix:min-h-0"
                       data-testid="matrix-add-requisite"
                     />
                   </label>
@@ -566,14 +566,14 @@ function stateColor(state: MatrixRow['state']) {
                       v-model="addForm.name"
                       placeholder="Расчётный счёт"
                       class="w-full"
-                      :b24ui="{ base: 'min-h-11 sm:min-h-0' }"
+                      :b24ui="{ base: 'min-h-11 @min-[820px]/matrix:min-h-0' }"
                       data-testid="matrix-add-name"
                     />
                   </label>
                 </template>
                 <div class="flex flex-wrap gap-2">
                   <B24Button
-                    class="min-h-11 sm:min-h-0"
+                    class="min-h-11 @min-[820px]/matrix:min-h-0"
                     size="xs"
                     color="air-primary"
                     label="Далее"
@@ -582,7 +582,7 @@ function stateColor(state: MatrixRow['state']) {
                     @click="toConfirm(r)"
                   />
                   <B24Button
-                    class="min-h-11 sm:min-h-0"
+                    class="min-h-11 @min-[820px]/matrix:min-h-0"
                     size="xs"
                     color="air-tertiary"
                     label="Отмена"
@@ -621,7 +621,7 @@ function stateColor(state: MatrixRow['state']) {
                 </p>
                 <div class="flex flex-wrap gap-2">
                   <B24Button
-                    class="min-h-11 sm:min-h-0"
+                    class="min-h-11 @min-[820px]/matrix:min-h-0"
                     size="xs"
                     color="air-primary"
                     label="Записать"
@@ -630,7 +630,7 @@ function stateColor(state: MatrixRow['state']) {
                     @click="confirmAdd(r)"
                   />
                   <B24Button
-                    class="min-h-11 sm:min-h-0"
+                    class="min-h-11 @min-[820px]/matrix:min-h-0"
                     size="xs"
                     color="air-tertiary"
                     label="Отмена"
@@ -648,24 +648,24 @@ function stateColor(state: MatrixRow['state']) {
           v-for="f in fixedRows"
           :key="`fixed-${f.key}`"
           role="row"
-          class="flex flex-col gap-1 border-t border-(--ui-color-design-tinted-na-stroke) py-2 sm:table-row"
+          class="flex flex-col gap-1 border-t border-(--ui-color-design-tinted-na-stroke) py-2 @min-[820px]/matrix:table-row"
           data-testid="matrix-row-fixed"
         >
           <td
             role="cell"
-            class="min-w-0 break-all font-mono sm:py-2 sm:pe-2 sm:align-top sm:break-normal sm:whitespace-nowrap"
+            class="min-w-0 break-all font-mono @min-[820px]/matrix:py-2 @min-[820px]/matrix:pe-2 @min-[820px]/matrix:align-top"
           >
-            <span class="text-(--ui-color-base-3) sm:hidden">В реквизитах CRM: </span>{{ f.row.bank?.number || '—' }}
+            <span class="text-(--ui-color-base-3) @min-[820px]/matrix:hidden">В реквизитах CRM: </span>{{ f.row.bank?.number || '—' }}
           </td>
           <td
             role="cell"
-            class="min-w-0 break-all font-mono sm:py-2 sm:pe-2 sm:align-top sm:break-normal sm:whitespace-nowrap"
+            class="min-w-0 break-all font-mono @min-[820px]/matrix:py-2 @min-[820px]/matrix:pe-2 @min-[820px]/matrix:align-top"
           >
-            <span class="text-(--ui-color-base-3) sm:hidden">Отдаёт банк: </span>{{ f.row.bank?.number || '—' }}
+            <span class="text-(--ui-color-base-3) @min-[820px]/matrix:hidden">Отдаёт банк: </span>{{ f.row.bank?.number || '—' }}
           </td>
           <td
             role="cell"
-            class="sm:py-2 sm:align-top"
+            class="@min-[820px]/matrix:py-2 @min-[820px]/matrix:align-top"
           >
             <p
               tabindex="-1"
@@ -692,7 +692,7 @@ function stateColor(state: MatrixRow['state']) {
          строку, которую никто не проверял, значит повторить исходную ошибку с другой стороны. -->
     <p
       v-if="loaded && unchecked.length"
-      class="text-xs text-(--ui-color-base-3)"
+      class="text-base text-(--ui-color-base-3)"
       data-testid="matrix-unchecked-count"
     >
       {{ uncheckedNote }}
@@ -700,7 +700,7 @@ function stateColor(state: MatrixRow['state']) {
 
     <p
       v-if="loaded && matchedCount && (problems.length || unchecked.length)"
-      class="text-xs text-(--ui-color-base-3)"
+      class="text-base text-(--ui-color-base-3)"
       data-testid="matrix-matched-count"
     >
       {{ matchedNote }}

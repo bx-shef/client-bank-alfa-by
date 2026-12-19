@@ -57,3 +57,6 @@ describe('SectionDistribution', () => {
     expect(wrapper.find('[data-testid="ledger-unprovisioned"]').exists()).toBe(false)
   })
 })
+
+// Полный режим с включённым распределением.
+vi.mock('~/composables/useDistributionEnabled', () => ({ useDistributionEnabled: () => true }))

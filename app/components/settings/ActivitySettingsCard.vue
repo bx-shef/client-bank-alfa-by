@@ -79,7 +79,7 @@ async function pickUser() {
       >
         <div class="space-y-2">
           <p
-            class="text-sm"
+            class="text-lg"
             data-testid="activity-responsible-user"
           >
             {{ userLabel || 'Не выбран — пока будет ответственный за компанию' }}
@@ -94,7 +94,7 @@ async function pickUser() {
           />
           <p
             v-if="pickError"
-            class="text-xs text-(--tai-danger)"
+            class="text-base text-(--tai-danger)"
             role="alert"
           >
             {{ pickError }}

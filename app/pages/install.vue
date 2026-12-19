@@ -73,7 +73,6 @@ const checkingBackend = ref(false)
 const triggerRegistered = ref('')
 // Best-effort chat-bot registration outcome (#496), same shape as the trigger above.
 const botRegistered = ref('')
-const localMode = useLocalMode()
 const guideStatus = ref('')
 /** Подписка на событие о служебном пользователе (`ONAPPUSERREADY`): '' — не пытались, 'ok',
  *  'уже подписано' или текст ошибки. ⚠ Это подписка, а не сам служебный пользователь: событие
@@ -457,7 +456,7 @@ async function runInstall() {
     // чем от случайного сотрудника, но ради них не стоит валить установку, которая уже удалась.
     caption.value = 'Регистрация чат-бота…'
     const botId = await registerChatBot()
-    const note = localMode && !!initData.value.scope?.includes('note')
+    const note = !!initData.value.scope?.includes('note')
     if (botId || note) {
       caption.value = note ? 'Добавляем инструкции в Базу знаний…' : 'Настраиваем уведомления…'
       try {
@@ -470,7 +469,7 @@ async function runInstall() {
         log.warning(guideStatus.value)
       }
     }
-    if (!guideStatus.value && localMode && !note) guideStatus.value = 'Для справки предоставьте приложению право «База знаний» и повторите установку.'
+    if (!guideStatus.value && !note) guideStatus.value = 'Для справки предоставьте приложению право «База знаний» и повторите установку.'
 
     // Обработчик ССЫЛКИ на экраны приложения (#19). Стоит последним из best-effort шагов: он
     // ничего не доставляет и ничего не открывает сам — лишь позволяет открыть приложение ссылкой
@@ -655,7 +654,7 @@ onMounted(runInstall)
                 <span class="break-all">{{ diagnostics.targetOrigin }}</span>
                 <span class="text-(--ui-color-base-3)">Обработчик событий:</span>
                 <span class="break-all">{{ diagnostics.eventHandler }}</span>
-                <template v-if="guideStatus && localMode">
+                <template v-if="guideStatus">
                   <span>База знаний:</span>
                   <span>{{ guideStatus }}</span>
                 </template>

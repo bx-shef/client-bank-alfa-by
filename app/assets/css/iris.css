@@ -279,3 +279,9 @@ html:not(.dark) .iris-shell .menu-item-vertical { --menu-item-background-active:
   outline: 2px solid var(--tai-focus);
   outline-offset: 2px;
 }
+
+/* В портале используем системную гарнитуру B24 UI. Лендинг остаётся на Inter Tight. */
+.iris-shell.portal-ui,
+.iris-shell.portal-ui .base-mode {
+  font-family: var(--ui-font-family-system);
+}

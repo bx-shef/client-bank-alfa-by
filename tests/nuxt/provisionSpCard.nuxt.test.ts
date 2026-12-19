@@ -261,3 +261,6 @@ describe('ProvisionSpCard: ошибка важнее предупреждени�
     }
   })
 })
+
+// Полный режим с включённым распределением.
+vi.mock('~/composables/useDistributionEnabled', () => ({ useDistributionEnabled: () => true }))
