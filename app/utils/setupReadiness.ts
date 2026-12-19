@@ -21,7 +21,7 @@ import { pluralRu } from '~/utils/importStatus'
 
 /** One checklist line. `ok` drives the icon; `hint` is what to DO when it isn't ok. */
 export interface ReadinessItem {
-  key: 'my-company' | 'bank' | 'chat' | 'error-chat' | 'recognition' | 'smart-process' | 'poll'
+  key: 'counterparties' | 'my-company' | 'bank' | 'chat' | 'error-chat' | 'recognition' | 'smart-process' | 'poll'
   title: string
   ok: boolean
   /** Short state description («2 счёта», «не выбран»). */
@@ -63,6 +63,7 @@ export interface ReadinessSnapshot {
   /** Есть ли в CRM компания «моя» с расчётным счётом (#493). `undefined` — не спрашивали
    *  (старый сервер / проверка не прошла), и тогда строка не показывается вовсе: пустая
    *  галочка честнее выдуманной. */
+  allUnmatched?: boolean
   myCompany?: 'ok' | 'no-company' | 'no-account'
   /**
    * Последний прогон упёрся в неверную карту распознавания (#595) — портал отверг поле или
@@ -186,6 +187,13 @@ export function buildReadiness(snap: ReadinessSnapshot, distributionEnabled = tr
   const paused = snap.pausedAccounts ?? 0
 
   return [
+    ...(snap.allUnmatched === undefined ? [] : [{
+      key: 'counterparties' as const,
+      title: 'Распознавание контрагентов',
+      ok: !snap.allUnmatched,
+      detail: snap.allUnmatched ? 'никого не нашли при последней проверке' : 'при последней проверке найдены совпадения',
+      hint: snap.allUnmatched ? 'Добавьте расчётные счета в реквизиты компаний в CRM. Статус обновится при обработке новых операций.' : undefined
+    }]),
     // «Моя компания» идёт ПЕРВОЙ, раньше банка, и это порядок действий, а не важности: без неё
     // подключение банка проходит целиком — с паролем от интернет-банка и согласием на доступ к
     // деньгам — и не может создать ни одной записи. На боевом портале это дало «117 обработано,

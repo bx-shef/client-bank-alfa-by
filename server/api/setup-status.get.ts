@@ -25,6 +25,8 @@ import { SETTINGS_KEY, parsePortalSettings } from '../../app/utils/settings'
 import { paymentSpRef } from '../../app/config/distributionSp'
 
 function liveDeps(): SetupStatusDeps {
+  let result: ReturnType<typeof getImportResult> | undefined
+  const latest = (memberId: string) => result ??= getImportResult(dbQuery, memberId)
   const interval = Number(process.env.CRON_INTERVAL_MIN ?? NaN)
   return {
     memberIdByDomain: domain => getMemberIdByDomain(dbQuery, domain),
@@ -73,8 +75,9 @@ function liveDeps(): SetupStatusDeps {
     // сам хендлер: строка тогда не рисуется, а остальной экран остаётся полезным.
     myCompany: async (domain, accessToken) =>
       myCompanyGate(await findMyCompanyAccounts((method, params) => frameRestCall(domain, accessToken, method, params))),
+    allUnmatched: async memberId => (await latest(memberId))?.allUnmatched,
     lastRunMs: async (memberId) => {
-      const run = await getImportResult(dbQuery, memberId)
+      const run = await latest(memberId)
       if (!run?.lastSyncAt) return null
       const ms = Date.parse(run.lastSyncAt)
       return Number.isFinite(ms) ? ms : null

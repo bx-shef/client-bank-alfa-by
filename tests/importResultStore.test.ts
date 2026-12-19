@@ -201,3 +201,11 @@ describe('SQL-контракт: анти-воскрешение удалённо
     expect(seen.join('\n')).toContain('EXISTS (SELECT 1 FROM portal_tokens WHERE member_id = $1)')
   })
 })
+
+it('отличает ноль совпадений от отсутствия поиска', async () => {
+  const { counterpartyStatus } = await import('../server/utils/importResultStore')
+  const run = { processed: 5, skipped: 1, directionSkipped: 1, excluded: 1, nonPayment: 1, unreadableAmount: 1, unmatched: 0 }
+  expect(counterpartyStatus(run)).toBeNull()
+  expect(counterpartyStatus({ ...run, processed: 6, unmatched: 1 })).toBe(true)
+  expect(counterpartyStatus({ ...run, processed: 7, unmatched: 1 })).toBe(false)
+})

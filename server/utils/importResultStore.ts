@@ -100,10 +100,10 @@ export async function getRecognitionMisconfig(
 }
 
 /** Read the last import run for a portal, or null if none has been recorded yet. */
-export async function getImportResult(query: QueryFn, memberId: string): Promise<ImportRunSummary | null> {
+export async function getImportResult(query: QueryFn, memberId: string): Promise<(ImportRunSummary & { allUnmatched?: boolean }) | null> {
   const rows = await query(
     `SELECT state, last_sync_at, operations, activities_created, chat_notified, errors,
-            last_fetch_at, last_fetch_ops
+            last_fetch_at, last_fetch_ops, all_unmatched
      FROM import_result WHERE member_id = $1`,
     [memberId]
   )
@@ -112,6 +112,7 @@ export async function getImportResult(query: QueryFn, memberId: string): Promise
   const lastSyncAt = row.last_sync_at
   return {
     state: coerceState(row.state),
+    ...(typeof row.all_unmatched === 'boolean' ? { allUnmatched: row.all_unmatched } : {}),
     lastSyncAt: lastSyncAt == null ? null : new Date(lastSyncAt as string | number | Date).toISOString(),
     operations: Number(row.operations) || 0,
     activitiesCreated: Number(row.activities_created) || 0,
@@ -128,11 +129,11 @@ export async function getImportResult(query: QueryFn, memberId: string): Promise
  * `lastSyncAt` is an ISO string (stamped by the caller/worker, not this pure store).
  * `errors` is serialized to jsonb. A later run overwrites the previous one.
  */
-export async function saveImportResult(query: QueryFn, memberId: string, summary: ImportRunSummary): Promise<void> {
+export async function saveImportResult(query: QueryFn, memberId: string, summary: ImportRunSummary, allUnmatched: boolean | null = null): Promise<void> {
   await query(
     `INSERT INTO import_result
-       (member_id, state, last_sync_at, operations, activities_created, chat_notified, errors, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, now())
+       (member_id, state, last_sync_at, operations, activities_created, chat_notified, errors, all_unmatched, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, now())
      ON CONFLICT (member_id) DO UPDATE SET
        state = EXCLUDED.state,
        last_sync_at = EXCLUDED.last_sync_at,
@@ -140,6 +141,7 @@ export async function saveImportResult(query: QueryFn, memberId: string, summary
        activities_created = EXCLUDED.activities_created,
        chat_notified = EXCLUDED.chat_notified,
        errors = EXCLUDED.errors,
+       all_unmatched = COALESCE(EXCLUDED.all_unmatched, import_result.all_unmatched),
        updated_at = now()`,
     [
       memberId,
@@ -148,7 +150,8 @@ export async function saveImportResult(query: QueryFn, memberId: string, summary
       summary.operations,
       summary.activitiesCreated,
       summary.chatNotified,
-      JSON.stringify(summary.errors ?? [])
+      JSON.stringify(summary.errors ?? []),
+      allUnmatched
     ]
   )
 }
@@ -185,4 +188,14 @@ export async function selectAutoErasePortals(query: QueryFn, limit: number): Pro
   return rows
     .map(r => String((r as { member_id?: unknown }).member_id ?? ''))
     .filter(id => id !== '')
+}
+
+// Ветви до findCompany в обработчике взаимоисключающие. Если поиска не было,
+// сохраняем состояние последнего прогона с проверенными контрагентами.
+export function counterpartyStatus(run: {
+  processed: number, directionSkipped: number, excluded: number, nonPayment: number,
+  unreadableAmount: number, skipped: number, unmatched: number
+}) {
+  const checked = run.processed - run.directionSkipped - run.excluded - run.nonPayment - run.unreadableAmount - run.skipped
+  return checked > 0 ? run.unmatched === checked : null
 }

@@ -56,6 +56,7 @@ const builtItems = computed(() => buildReadiness({
   pollEnabled: setup.status.value.pollEnabled,
   pollIntervalMin: setup.status.value.pollIntervalMin,
   lastRunMs: setup.status.value.lastRunMs,
+  allUnmatched: setup.status.value.allUnmatched,
   recognitionMisconfig: setup.status.value.recognitionMisconfig,
   // ⚠ #46: без этого поля строка смарт-процессов не увидит нехватки полей реестра — ровно та
   // забытая проводка, что уже случилась с `unhealthyAccounts`/`pausedAccounts` (см. выше).
@@ -251,6 +252,10 @@ onBeforeUnmount(() => {
               accent="less"
             >
               {{ i.hint }}
+              <HelpLink
+                v-if="i.key === 'counterparties'"
+                anchor="no-client"
+              />
             </ProseP>
             <!-- ⚠ Ссылка ТОЛЬКО у непорядка и только там, где раздел вообще есть (#530). Строка
                  «Моя компания» чинится в карточке компании в CRM, а не в настройках приложения —

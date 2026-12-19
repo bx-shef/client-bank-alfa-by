@@ -32,6 +32,7 @@ export interface SetupStatus {
   myCompany?: 'ok' | 'no-company' | 'no-account'
   /** Последний прогон упёрся в неверную карту распознавания (#595). `undefined` — наблюдения нет
    *  (или старый сервер); строка карты тогда зависит только от числа шаблонов. */
+  allUnmatched?: boolean
   recognitionMisconfig?: { slot: string }
   /** Имена полей смарт-процесса «Платежи», как их отдал портал (#46). Отсутствует ⇒ не спрашивали. */
   spFieldNames?: string[]
@@ -110,6 +111,7 @@ export function useSetupStatus() {
         pollIntervalMin: Number(res?.pollIntervalMin) || DEFAULTS.pollIntervalMin,
         autoEraseDays: Number(res?.autoEraseDays) || DEFAULTS.autoEraseDays,
         lastRunMs: typeof res?.lastRunMs === 'number' ? res.lastRunMs : null,
+        ...(typeof res?.allUnmatched === 'boolean' ? { allUnmatched: res.allUnmatched } : {}),
         ...(res?.myCompany ? { myCompany: res.myCompany } : {}),
         // ⚠ Переносим ТОЛЬКО непустое: пустая строка на экране читалась бы как «вот ваш client_id»,
         // и человек вписал бы в кабинет банка пустоту.

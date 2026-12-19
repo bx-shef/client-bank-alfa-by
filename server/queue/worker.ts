@@ -49,7 +49,7 @@ import { dbQuery } from '../db/client'
 import { getApplicationToken, getSystemUserId, saveToken, setSystemUserId, clearSubscriptionEnded } from '../utils/tokenStore'
 import { applySystemUserClaim, withElementResponsible } from '../utils/systemUser'
 import type { ResponsibleResolver } from '../utils/distributionLedgerWrite'
-import { markBankFetch, markRecognitionMisconfig, saveImportResult } from '../utils/importResultStore'
+import { counterpartyStatus, markBankFetch, markRecognitionMisconfig, saveImportResult } from '../utils/importResultStore'
 import { saveBatchError, saveBatchResult } from '../utils/importBatchStore'
 import { isFinalAttempt } from '../utils/jobAttempt'
 import { FEEDBACK_METRICS, bumpCounter, bumpCounters, metricsFromSummary } from '../utils/metricsStore'
@@ -1147,7 +1147,7 @@ async function markFetchOutcome(job: FetchJob, ops: number): Promise<void> {
 
 async function persistImportResult(
   job: CrmSyncJob,
-  summary: { processed: number, created: number, notified: number, misconfigReason?: string }
+  summary: Parameters<typeof counterpartyStatus>[0] & { created: number, notified: number, misconfigReason?: string }
 ): Promise<void> {
   const account = job.items[0]?.account ?? ''
   if (!account || isDemoAccount(account)) return
@@ -1159,7 +1159,7 @@ async function persistImportResult(
       activitiesCreated: summary.created,
       chatNotified: summary.notified,
       errors: []
-    })
+    }, counterpartyStatus(summary))
   } catch (e) {
     crmLog.error(`import_result save failed, portal ${job.memberId}: ${(e as Error)?.message}`)
   }
