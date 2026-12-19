@@ -232,7 +232,7 @@ function clearAll() {
   <div class="space-y-6">
     <!-- Шаги (#796): только индикатор, не навигация — шаг задаёт состояние, а не клик. -->
     <ol
-      class="flex flex-wrap items-center gap-2 text-sm"
+      class="flex flex-wrap items-center gap-2 text-lg"
       aria-label="Шаги загрузки"
       data-testid="import-steps"
     >
@@ -243,7 +243,7 @@ function clearAll() {
         :aria-current="i === step ? 'step' : undefined"
       >
         <span
-          class="flex size-6 items-center justify-center rounded-full text-xs font-semibold"
+          class="flex size-6 items-center justify-center rounded-full text-base font-semibold"
           :class="i === step
             ? 'bg-(--ui-color-design-filled-bg) text-(--ui-color-design-filled-content)'
             : i < step ? 'bg-(--ui-color-design-tinted-na-bg) text-(--ui-color-base-1)' : 'border border-(--ui-color-base-4) text-(--ui-color-base-3)'"
@@ -281,15 +281,16 @@ function clearAll() {
       />
       <!-- Заголовок и одна короткая строка: на 390 px перечень кодов формата переносился бы
            по строкам. Банки — текстом, без логотипов (решение владельца, #802). -->
-      <p class="mb-1 font-medium">
+      <p class="mb-1 text-xl font-medium">
         Перетащите файл выписки сюда
       </p>
-      <p class="text-sm text-(--ui-color-base-3)">
+      <p class="text-lg text-(--ui-color-base-3)">
         {{ UPLOAD_FORMATS_LINE }} · {{ ACCEPTED_EXTENSIONS.join(', ') }}
       </p>
-      <div class="mt-4 flex items-center justify-center gap-3">
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
         <B24Button
           label="Выбрать файлы"
+          size="lg"
           color="air-primary"
           :loading="busy"
           class="min-h-11 sm:min-h-0"
@@ -299,6 +300,7 @@ function clearAll() {
         <B24Button
           v-if="results.length || batchFiles.length"
           label="Очистить"
+          size="lg"
           color="air-secondary-no-accent"
           class="min-h-11 sm:min-h-0"
           data-testid="clear"
@@ -338,7 +340,7 @@ function clearAll() {
         <li
           v-for="(r, i) in results"
           :key="`${r.name}:${i}`"
-          class="flex items-start justify-between gap-3 rounded-lg border border-(--ui-color-base-4) px-3 py-2 text-sm"
+          class="flex items-start justify-between gap-3 rounded-lg border border-(--ui-color-base-4) px-3 py-2 text-lg"
         >
           <span class="min-w-0 flex-1 break-words">
             {{ r.name }}
@@ -404,7 +406,7 @@ function clearAll() {
       />
       <p
         v-else-if="skippedByDirection.length"
-        class="text-sm text-(--ui-color-base-3)"
+        class="text-lg text-(--ui-color-base-3)"
         data-testid="skipped-by-direction"
       >
         Не попадут в CRM: {{ skippedByDirection.length }}
@@ -428,7 +430,7 @@ function clearAll() {
         <p
           role="status"
           aria-live="polite"
-          class="text-sm text-(--ui-color-base-3)"
+          class="text-lg text-(--ui-color-base-3)"
           data-testid="summary"
         >
           Файлов: {{ okCount }}{{ errCount ? ` (ошибок: ${errCount})` : '' }} ·
@@ -442,35 +444,35 @@ function clearAll() {
           data-testid="import-tiles"
         >
           <div class="rounded-xl border border-(--ui-color-base-4) p-4">
-            <p class="text-sm text-(--ui-color-base-3)">
+            <p class="text-lg text-(--ui-color-base-3)">
               Операций к записи
             </p>
             <p class="text-2xl font-semibold tabular-nums">
               {{ allItems.length }}
             </p>
-            <p class="text-xs text-(--ui-color-base-3)">
+            <p class="text-base text-(--ui-color-base-3)">
               из {{ okCount }} {{ pluralRu(okCount, ['файла', 'файлов', 'файлов']) }}
             </p>
           </div>
           <div class="rounded-xl border border-(--ui-color-base-4) p-4">
-            <p class="text-sm text-(--ui-color-base-3)">
+            <p class="text-lg text-(--ui-color-base-3)">
               Приходы
             </p>
             <p class="break-words text-2xl font-semibold tabular-nums text-(--ui-color-green-95) dark:text-(--ui-color-accent-main-success)">
               {{ incomeLine }}
             </p>
-            <p class="text-xs text-(--ui-color-base-3)">
+            <p class="text-base text-(--ui-color-base-3)">
               {{ totals.credits.length }} шт.
             </p>
           </div>
           <div class="rounded-xl border border-(--ui-color-base-4) p-4">
-            <p class="text-sm text-(--ui-color-base-3)">
+            <p class="text-lg text-(--ui-color-base-3)">
               Расходы
             </p>
             <p class="break-words text-2xl font-semibold tabular-nums text-(--ui-color-red-80) dark:text-(--ui-color-red-50)">
               {{ expenseLine }}
             </p>
-            <p class="text-xs text-(--ui-color-base-3)">
+            <p class="text-base text-(--ui-color-base-3)">
               {{ totals.debits.length }} шт.
             </p>
           </div>
@@ -520,7 +522,7 @@ function clearAll() {
             data-testid="write-crm"
             @click="writeToCrm()"
           />
-          <span class="text-xs text-(--ui-color-base-3)">
+          <span class="text-base text-(--ui-color-base-3)">
             Операции разобраны в браузере; файлы уйдут в портал, запись в CRM пойдёт в фоне.
           </span>
         </div>
@@ -555,7 +557,7 @@ function clearAll() {
           </h2>
         </template>
 
-        <ul class="space-y-2 text-sm">
+        <ul class="space-y-2 text-lg">
           <li
             v-for="r in batches.results.value"
             :key="r.batchId"
@@ -574,13 +576,13 @@ function clearAll() {
 
         <p
           v-if="batchSummary"
-          class="mt-3 text-sm text-(--ui-color-base-3)"
+          class="mt-3 text-lg text-(--ui-color-base-3)"
         >
           {{ batchSummary }}
         </p>
         <p
           v-else-if="batches.polling.value"
-          class="mt-3 text-sm text-(--ui-color-base-3)"
+          class="mt-3 text-lg text-(--ui-color-base-3)"
         >
           Обрабатываем загрузку…
         </p>

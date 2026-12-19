@@ -8,7 +8,7 @@ import { ru } from '@bxshefby/b24ui-nuxt/locale'
 
 // Палитра дизайна v2 (#794) — на <body>, чтобы её видели и телепортированные оверлеи b24ui
 // (модалки, поповеры, тосты рендерятся в body, мимо контейнера страницы). См. iris.css.
-useHead({ bodyAttrs: { class: 'iris-shell' } })
+useHead({ bodyAttrs: { class: 'iris-shell portal-ui' } })
 </script>
 
 <template>

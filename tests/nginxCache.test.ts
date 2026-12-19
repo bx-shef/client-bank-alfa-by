@@ -19,6 +19,13 @@ function block(header: string): string {
 }
 
 describe('nginx: кэширование', () => {
+  it('отдаёт модуль PDF-воркера как JavaScript при nosniff', () => {
+    const assets = block('location /_nuxt/ {')
+    expect(assets).toContain('location ~ \\.mjs$ {')
+    expect(assets).toContain('types { application/javascript mjs; }')
+    expect(assets).toContain('X-Content-Type-Options "nosniff"')
+  })
+
   it('HTML отдаётся с no-cache — иначе выкат доезжает не до всех', () => {
     // Заголовок стоит на уровне server (не в `location /`): add_header внутри location отменяет
     // весь унаследованный набор, и туда пришлось бы дублировать CSP.

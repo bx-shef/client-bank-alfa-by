@@ -11,7 +11,7 @@ defineProps<{ title: string, hint?: string }>()
     </h3>
     <p
       v-if="hint"
-      class="mt-0.5 text-xs text-(--ui-color-base-3)"
+      class="mt-0.5 text-base text-(--ui-color-base-3)"
     >
       {{ hint }}
     </p>

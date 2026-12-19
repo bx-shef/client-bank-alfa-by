@@ -92,6 +92,7 @@ export default defineNuxtConfig({
       // скрываются НАШИ промо/брендинг-баннеры (cross-sell, визитка, карточка Маркета) и попап
       // «оцените приложение». BUILD-TIME: запекается в статику, поэтому задаётся build-arg
       // NUXT_PUBLIC_LOCAL_MODE=1 (Dockerfile/CI форка). Пустое/0 → обычный режим.
+      distributionEnabled: process.env.NUXT_PUBLIC_DISTRIBUTION_ENABLED || '',
       localMode: process.env.NUXT_PUBLIC_LOCAL_MODE || '',
       // Репозиторий ЭТОЙ сборки — для подписи «сборка <sha>» и для `/api/health`. Пусто ⇒ апстрим
       // (`REPO_URL` в `app/utils/build.ts`). Задаётся у КЛОНА (docs/DEPLOY_BITRIXVM.md): иначе

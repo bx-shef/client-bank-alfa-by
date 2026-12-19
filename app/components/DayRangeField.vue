@@ -72,7 +72,7 @@ function clear(): void {
 <template>
   <!-- ⚠ На телефоне поле, кнопка календаря и «Очистить» — не ниже 44 px (#811): общий компонент
        забора за день и очистки, палец по 32-пиксельной цели промахивается. С `sm` — прежний размер. -->
-  <div class="flex items-center gap-2">
+  <div class="flex min-w-0 flex-wrap items-center gap-2">
     <B24InputDate
       ref="inputDate"
       v-model="value"
@@ -80,7 +80,7 @@ function clear(): void {
       :max-value="maxValue"
       size="sm"
       locale="ru"
-      :b24ui="{ base: 'min-h-11 sm:min-h-0' }"
+      :b24ui="{ base: 'w-full min-w-0 min-h-11 flex-wrap sm:min-h-0' }"
       data-testid="day-range-input"
     >
       <template #trailing>

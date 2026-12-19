@@ -22,22 +22,26 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>
   * { margin: 0; box-sizing: border-box; }
   body { width: ${WIDTH}px; height: ${HEIGHT}px; }
   .card {
-    width: ${WIDTH}px; height: ${HEIGHT}px; padding: 84px 88px;
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-    color: #fff; display: flex; flex-direction: column; justify-content: center;
-    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    height: 630px; padding: 68px 80px; position: relative; overflow: hidden;
+    background: linear-gradient(120deg, #4939c8 0%, #235cc1 60%, #10787a);
+    color: white; font-family: Arial, sans-serif;
   }
-  .eyebrow { font-size: 32px; font-weight: 600; letter-spacing: 3px;
-    text-transform: uppercase; color: #93c5fd; }
-  .title { font-size: 80px; font-weight: 800; line-height: 1.04; margin-top: 26px; }
-  .banks { font-size: 40px; color: #e2e8f0; margin-top: 40px; }
-  .foot { font-size: 30px; color: #94a3b8; margin-top: auto; }
+  .card::before, .card::after {
+    position: absolute; content: ""; width: 710px; height: 710px;
+    border-radius: 50%; border: 2px solid #ffffff32; top: -190px; right: -390px;
+    box-shadow: 0 0 0 64px #ffffff09, 0 0 0 130px #ffffff08;
+  }
+  .card::after { top: 240px; right: -470px; }
+  .brand { font-weight: bold; font-size: 42px; letter-spacing: -1px; }
+  .brand span { color: #88ffec; }
+  .title { margin-top: 88px; font-size: 78px; font-weight: 700; line-height: 1.08; letter-spacing: -2px; }
+  .banks { display: flex; gap: 16px; margin-top: 66px; }
+  .banks span { padding: 14px 25px; border-radius: 50px; font-size: 30px; background: #ffffff22; border: 1px solid #ffffff70; }
 </style></head><body>
   <div class="card">
-    <div class="eyebrow">Bitrix24</div>
-    <div class="title">Импорт выписки<br>клиент-банка в Bitrix24</div>
-    <div class="banks">Альфа-Банк Беларусь · Приорбанк · клиент-банк / 1С</div>
-    <div class="foot">Оплаты сами закрывают сделки, счета и заказы</div>
+    <div class="brand"><span>shef.</span>bankimport</div>
+    <div class="title">Банковские выписки<br>в CRM Битрикс24</div>
+    <div class="banks"><span>Альфа-Банк</span><span>Приорбанк</span><span>Файлы 1С</span></div>
   </div>
 </body></html>`
 

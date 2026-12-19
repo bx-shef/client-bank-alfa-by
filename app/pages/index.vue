@@ -347,7 +347,7 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
     </section>
     <section id="faq">
       <div class="wrap">
-        <h2>Частые вопросы</h2>
+        <h2>Вопросы</h2>
         <details
           v-for="[question, answer] in LANDING_QUESTIONS"
           :key="question"
@@ -414,9 +414,36 @@ const H2 = 'text-2xl sm:text-3xl font-bold tracking-tight text-(--tai-text)'
 .tag { background:var(--tai-accent-soft); color:var(--tai-accent-on-soft); border-radius:99px; padding:3px 10px; font-size:12px; font-weight:600; }
 .amount { font-size:32px; font-weight:700; margin:8px 0; }
 .amount small { font-size:14px; font-weight:500; color:var(--tai-text-3); }
-details { padding:18px 0; border-bottom:1px solid var(--tai-border); }
-summary { cursor:pointer; font-size:18px; font-weight:600; }
-details p { margin-top:10px; max-width:75ch; }
+#faq h2 { margin-bottom: 32px; }
+#faq details { max-width: 820px; border-bottom: 1px solid var(--tai-border); }
+#faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 10px 18px 0;
+  list-style: none;
+  cursor: pointer;
+  font-size: 17px;
+  font-weight: 600;
+}
+#faq summary::-webkit-details-marker { display: none; }
+#faq summary::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid var(--tai-accent);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#faq details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+@media (prefers-reduced-motion: no-preference) {
+  #faq summary::after { transition: transform .2s; }
+}
+#faq summary:focus:not(:focus-visible) { outline: none; }
+#faq summary:focus-visible { outline: 2px solid var(--tai-accent); outline-offset: 3px; }
+#faq details p { margin: 0 0 18px; max-width: 75ch; }
 .final { background:var(--tai-iris-fill); color:white; border-radius:28px; padding:44px; gap:32px; }
 .final h2, .final a, .final .lead { color:white; }
 .request { background:white; color:var(--tai-text); border-radius:20px; padding:20px; min-width:0; }

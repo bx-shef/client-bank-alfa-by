@@ -152,7 +152,8 @@ defineExpose({ refresh })
     :placeholder="placeholder"
     :disabled="disabled"
     :clear="clearProps"
-    class="w-full"
+    :b24ui="{ root: 'w-full min-w-0 max-w-full' }"
+    class="w-full min-w-0 max-w-full"
     @update:open="onOpenChange"
   >
     <!-- Forward SelectMenu item slots so consumers can render avatars/subtitles. -->

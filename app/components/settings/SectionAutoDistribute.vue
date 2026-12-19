@@ -99,7 +99,7 @@ const codeError = computed(() => triggerCodeError(settings.allocation.triggerCod
             <B24Input
               v-model="invoicePaidStageModel"
               placeholder="DT31_11:P"
-              class="w-full font-mono text-xs"
+              class="w-full font-mono text-base"
               data-testid="invoice-paid-stage"
             />
           </SettingsRow>
@@ -116,7 +116,7 @@ const codeError = computed(() => triggerCodeError(settings.allocation.triggerCod
           />
           <div
             v-if="confirmReplace"
-            class="space-y-2 rounded-md border border-(--ui-color-design-tinted-na-stroke) p-3 text-xs"
+            class="space-y-2 rounded-md border border-(--ui-color-design-tinted-na-stroke) p-3 text-base"
             role="alert"
             data-testid="trigger-replace-confirm"
           >
@@ -146,7 +146,7 @@ const codeError = computed(() => triggerCodeError(settings.allocation.triggerCod
           <!-- ⚠ Зарегистрирован ли триггер на портале, интерфейс не знает (регистрация идёт на
                установке, best-effort, и её исход сюда не доезжает) — поэтому не выдумываем бейдж,
                а говорим, где проверить. -->
-          <div class="rounded-md border border-(--ui-color-design-tinted-na-stroke) p-3 text-xs">
+          <div class="rounded-md border border-(--ui-color-design-tinted-na-stroke) p-3 text-base">
             <p class="text-(--ui-color-base-3)">
               Приложение регистрирует триггер «{{ paymentTrigger.name }}» при установке. Проверить
               можно в роботах: он должен быть в списке триггеров.
@@ -182,14 +182,14 @@ const codeError = computed(() => triggerCodeError(settings.allocation.triggerCod
                   <B24Input
                     v-model="triggerCodeModel"
                     :placeholder="paymentTrigger.code"
-                    class="w-full font-mono text-xs"
+                    class="w-full font-mono text-base"
                     :aria-invalid="codeError ? true : undefined"
                     data-testid="trigger-code"
                   />
                 </SettingsRow>
                 <p
                   v-if="codeError"
-                  class="text-xs text-(--tai-danger)"
+                  class="text-base text-(--tai-danger)"
                   role="alert"
                   data-testid="trigger-code-error"
                 >
@@ -197,7 +197,7 @@ const codeError = computed(() => triggerCodeError(settings.allocation.triggerCod
                 </p>
                 <p
                   v-else-if="hasCustomCode"
-                  class="text-xs text-(--ui-color-base-3)"
+                  class="text-base text-(--ui-color-base-3)"
                   data-testid="trigger-code-custom"
                 >
                   Задан свой код — сигнал пойдёт в него, а не в «{{ paymentTrigger.name }}».

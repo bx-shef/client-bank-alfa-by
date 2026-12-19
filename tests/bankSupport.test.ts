@@ -7,6 +7,7 @@ function setup() {
   return {
     env: { ...process.env, BANK_LICENSE_MODE: 'client', BANK_LICENSE_KEY: 'test', BANK_LICENSE_PORTAL: domain },
     member: vi.fn(async () => 'member'),
+    sameApp: vi.fn(async () => true),
     profile: vi.fn(async () => ({ ADMIN: true, ID: '17' })),
     licensed: vi.fn(async () => true),
     request: vi.fn<typeof fetch>()
@@ -75,4 +76,51 @@ it('повтор той же заявки в новом запросе сохр�
   expect(keys).toHaveLength(3)
   expect(keys[0]).toBe(keys[1])
   expect(keys[2]).not.toBe(keys[0])
+})
+
+describe('поддержка в обычной сборке', () => {
+  function cloud() {
+    const deps = setup()
+    return { ...deps, env: {}, acceptHosted: vi.fn(async () => ({ status: 200, ticket: 'B-123' })) }
+  }
+
+  it.each([true, false])('проверяет пользователя и сохраняет только разрешённые поля (admin=%s)', async (admin) => {
+    const deps = cloud()
+    deps.profile.mockResolvedValue({ ADMIN: admin, ID: '42' })
+    expect(await bankSupport(deps, domain, 'secret', { ...body, sender: 'x', archive: 'raw' }))
+      .toEqual({ status: 200, ticket: 'B-123' })
+    expect(deps.acceptHosted).toHaveBeenCalledWith({
+      member: 'member', domain, role: admin ? 'admin' : 'employee', id: 42, name: '',
+      summary: body.message, email: body.email, idem: expect.any(String), version: '1.0.0'
+    })
+    expect(deps.request).not.toHaveBeenCalled()
+  })
+
+  it('отклоняет чужой портал, отсутствие согласия и некорректную конфигурацию клиента', async () => {
+    const deps = cloud()
+    deps.sameApp.mockResolvedValueOnce(false)
+    expect((await bankSupport(deps, domain, 'other-app', body)).status).toBe(401)
+    deps.member.mockResolvedValueOnce('')
+    expect((await bankSupport(deps, domain, 'token', body)).status).toBe(401)
+    expect((await bankSupport(deps, domain, 'token', { ...body, consent: false })).status).toBe(400)
+    for (const env of [{ NUXT_PUBLIC_LOCAL_MODE: '1' }, { BANK_LICENSE_MODE: 'client' }, { BANK_LICENSE_KEY: 'x' }]) {
+      expect((await bankSupport({ ...deps, env }, domain, 'token', body)).status).toBe(404)
+    }
+    expect(deps.acceptHosted).not.toHaveBeenCalled()
+  })
+
+  it('не подтверждает приём при недоступной БД', async () => {
+    const deps = cloud()
+    deps.acceptHosted.mockRejectedValue(new Error('private'))
+    expect(await bankSupport(deps, domain, 'token', body)).toEqual({ status: 503 })
+  })
+})
+
+it('клиентская поддержка использует активированный ключ даже без ключа в окружении', async () => {
+  const deps = setup()
+  deps.env.BANK_LICENSE_KEY = ''
+  deps.request.mockResolvedValueOnce(Response.json({ ok: true, ticket: 'S-261219-0001' }))
+  const res = await bankSupport({ ...deps, storedKey: async () => 'stored-test' }, domain, 'token', body)
+  expect(res.status).toBe(200)
+  expect(JSON.parse(String(deps.request.mock.calls[0]![1]?.body)).key).toBe('stored-test')
 })

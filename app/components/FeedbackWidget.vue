@@ -132,14 +132,14 @@ async function rate(kind: 'up' | 'down'): Promise<void> {
         v-if="open"
         class="mt-1 flex flex-col gap-1"
       >
-        <textarea
+        <B24Textarea
           v-model="comment"
-          rows="2"
-          maxlength="5000"
+          :rows="2"
+          :maxlength="5000"
           aria-label="Что пошло не так"
           placeholder="Что пошло не так? (необязательно)"
           data-testid="feedback-comment"
-          class="w-full rounded border border-(--ui-color-base-5) p-1.5 text-xs"
+          class="mt-1 w-full"
         />
         <!-- Consent to attach the raw statement file (#198). Shown only when a file is available
              (fileText). Default OFF — the statement holds client financial data, so attaching it

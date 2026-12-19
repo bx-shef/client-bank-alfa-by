@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { NavigationMenuItem } from '@bxshefby/b24ui-nuxt'
-import { useLocalMode } from '~/composables/useLocalMode'
+import { useDistributionEnabled } from '~/composables/useDistributionEnabled'
 import { useB24 } from '~/composables/useB24'
 import { useIsAdmin } from '~/composables/useIsAdmin'
 import { APP_SLIDER_PLACE_SETTINGS } from '~/config/b24'
@@ -23,10 +23,10 @@ const SECTION_ICONS: Record<SettingsSectionId, string> = {
   exclusions: 'i-bx24-outline-filter',
   auto: 'i-bx24-outline-robot',
   recognition: 'i-bx24-outline-search',
+  license: 'i-bx24-outline-key',
   cleanup: 'i-bx24-outline-trashcan'
 }
 
-const localMode = useLocalMode()
 const log = useLogger('settings')
 
 // Активный раздел.
@@ -37,6 +37,8 @@ const log = useLogger('settings')
 // этим риском за кнопку «назад», которой в слайдере портала нет, незачем.
 
 const route = useRoute()
+const distributionEnabled = useDistributionEnabled()
+const sections = SETTINGS_SECTIONS.filter(s => distributionEnabled || (s.id !== 'auto' && s.id !== 'recognition'))
 const section = ref<SettingsSectionId>(DEFAULT_SETTINGS_SECTION)
 
 // Открыт ли МОБИЛЬНЫЙ оверлей со списком разделов.
@@ -57,7 +59,7 @@ const open = ref(false)
 // reka-ui, и тип прямо просит не оставлять её индексной.
 
 const navItems = computed<NavigationMenuItem[]>(() =>
-  SETTINGS_SECTIONS.map(s => ({
+  sections.map(s => ({
     label: s.label,
     value: s.id,
     icon: SECTION_ICONS[s.id],
@@ -78,8 +80,10 @@ const navItems = computed<NavigationMenuItem[]>(() =>
 // Меню разделов на широком экране — карточками со значками (#811, макет v2).
 const NAV_CARD_UI = {
   list: 'space-y-1.5',
-  linkLabel: 'whitespace-normal text-start leading-tight',
-  link: 'rounded-lg border border-(--tai-border) bg-(--tai-surface) px-3 py-2.5 data-[active]:border-(--tai-accent) data-[active]:bg-(--tai-accent-soft)'
+  linkLabelWrapper: 'h-auto min-w-0',
+  linkLabel: 'whitespace-normal text-start text-lg leading-snug',
+  linkLeadingIcon: 'shrink-0 text-current',
+  link: 'h-auto min-h-11 rounded-lg px-3 py-2.5 text-(--tai-text-2) hover:bg-(--tai-surface) data-[active]:bg-(--tai-accent-soft) data-[active]:text-(--tai-accent-on-soft) data-[active]:font-semibold'
 }
 
 // Активная вкладка мобильной полосы прокручивается в видимую область: раздел из адреса
@@ -147,7 +151,8 @@ onMounted(async () => {
   // ⚠ Раздел из адреса разбираем ВНЕ try: он не зависит ни от портала, ни от `setTitle`. Внутри
   // блока отказ `setTitle` глотал и его — и глубокая ссылка (её даёт экран готовности) молча
   // открывала раздел по умолчанию.
-  section.value = resolveSettingsSection(route.query.section)
+  const requested = resolveSettingsSection(route.query.section)
+  section.value = sections.some(s => s.id === requested) ? requested : DEFAULT_SETTINGS_SECTION
 })
 
 /** Закрыть экран так, как он был открыт: слайдер — свернуть, иначе увести на обзор.
@@ -181,7 +186,7 @@ async function close(): Promise<void> {
         v-model:open="open"
         mode="slideover"
         resizable
-        class="border-e"
+        class="border-e border-(--tai-border)"
       >
         <template #header>
           <ProseH2 class="mb-0 text-5.5 font-semibold text-(--ui-color-base-1)">
@@ -221,7 +226,7 @@ async function close(): Promise<void> {
          тела. Не заводить здесь `fitWindow`/`resizeWindow`. -->
       <B24DashboardPanel
         id="settings"
-        :b24ui="{ root: 'min-h-0', body: 'min-h-0 px-4 pb-4' }"
+        :b24ui="{ root: 'min-h-0', body: 'min-h-0 min-w-0 px-4 pb-4' }"
       >
         <template #header>
           <!-- Мобильная навигация (#811): горизонтальная полоса вкладок НАД заголовком вместо
@@ -236,12 +241,12 @@ async function close(): Promise<void> {
           >
             <ul class="flex gap-1 whitespace-nowrap">
               <li
-                v-for="s in SETTINGS_SECTIONS"
+                v-for="s in sections"
                 :key="s.id"
               >
                 <button
                   type="button"
-                  class="inline-flex min-h-11 items-center gap-1.5 rounded-t-md border-b-2 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-(--tai-focus)"
+                  class="inline-flex min-h-11 items-center gap-1.5 rounded-t-md border-b-2 px-3 text-lg outline-none focus-visible:ring-2 focus-visible:ring-(--tai-focus)"
                   :class="section === s.id
                     ? 'border-(--tai-accent) font-semibold text-(--tai-text)'
                     : 'border-transparent text-(--tai-text-2)'"
@@ -279,7 +284,7 @@ async function close(): Promise<void> {
               <!-- ⚠ `v-model:section`, а не односторонний проп: экран готовности внутри формы
                    переключает раздел («перейти и починить»), и без обратной связи эти ссылки
                    молча перестают работать. -->
-              <BankSupport v-if="localMode && inPortal && isAdmin" />
+              <BankSupport v-if="inPortal && isAdmin" />
               <SettingsForm
                 v-model:section="section"
                 @close="close"

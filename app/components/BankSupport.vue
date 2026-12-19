@@ -14,7 +14,7 @@ async function send() {
   if (sending.value || !consent.value || !message.value.trim() || !email.value.trim()) return
   const auth = frameAuth()
   if (!auth) {
-    error.value = 'Откройте настройки из Битрикс24.'
+    error.value = 'Откройте приложение из Битрикс24.'
     return
   }
   error.value = ''
@@ -79,12 +79,12 @@ async function send() {
         />
       </label>
       <label class="block">Что произошло?
-        <textarea
+        <B24Textarea
           v-model="message"
           required
-          rows="4"
-          maxlength="2000"
-          class="mt-1 block w-full rounded-md border border-gray-300 p-2"
+          :rows="4"
+          :maxlength="2000"
+          class="mt-1 w-full"
           :disabled="sending"
           aria-describedby="support-warning"
         />
@@ -96,7 +96,7 @@ async function send() {
       <B24Checkbox
         v-model="consent"
         :disabled="sending"
-        label="Разрешаю передать разработчику текст, почту, мои имя, фамилию, ID и роль, домен, версию и данные лицензии для обработки обращения."
+        label="Разрешаю передать разработчику текст, почту, мои имя, фамилию, ID и роль, домен и версию для обработки обращения. В лицензионной версии также передаются данные лицензии."
       />
       <p
         v-if="error"

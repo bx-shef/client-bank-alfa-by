@@ -27,7 +27,8 @@ describe('SetupReadinessCard — предпросмотр', () => {
     expect(mark.exists()).toBe(true)
     expect(mark.classes()).not.toContain('sr-only')
     expect(mark.text()).toContain('Пример')
-    expect(w.find('[data-testid="readiness-count"]').text()).toBe('5 из 7')
+    expect(w.find('[data-testid="readiness-count"]').text()).toBe('4 из 6')
+    expect(w.text()).not.toContain('Карта распознавания')
     // Полоса декоративная — число уже озвучено текстом.
     expect(w.find('[data-testid="readiness-progress"]').attributes('aria-hidden')).toBe('true')
   })

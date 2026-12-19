@@ -112,6 +112,20 @@ export default defineNitroPlugin((nitroApp) => {
   if (role.cron) {
     bankKeepAliveTimer = scheduleBankKeepAlive(process.env.BANK_KEEPALIVE_MINUTES)
   }
+  // Поддержка работает и без очередей. Срок хранения не зависит от STATEMENT_SWEEP.
+  if (role.cron && process.env.DATABASE_URL) {
+    const purge = async () => {
+      try {
+        await dbQuery('DELETE FROM bank_support_inbox WHERE created_at < now() - interval \'30 days\'', [])
+      } catch {
+        retention.error('Не удалось очистить устаревшие обращения поддержки')
+      }
+    }
+    void purge()
+    const timer = setInterval(purge, 30 * 60_000)
+    timer.unref()
+    nitroApp.hooks.hook('close', () => clearInterval(timer))
+  }
   if (!queueEnabled()) {
     log.warning('Redis не настроен — очереди выключены; продление банк-токенов работает независимо')
     return
@@ -244,7 +258,10 @@ export default defineNitroPlugin((nitroApp) => {
       // rather than a mystery backlog (docs/OPERATIONS.md). Threshold clamped so an env typo
       // can't silence it. Runs only here (single cron instance) → no duplicate warnings.
       const satThreshold = clampSaturationThreshold(Number(process.env.QUEUE_FETCH_SATURATION_THRESHOLD ?? NaN))
+      let polling = false
       const poll = async () => {
+        if (polling) return
+        polling = true
         try {
           // Cron root span (#78) — groups the poll's pg scan + Redis enqueues under one trace
           // (otherwise they float as orphan child spans). No-op when telemetry off.
@@ -256,10 +273,23 @@ export default defineNitroPlugin((nitroApp) => {
             // ни разу. Цена отказа от неё названа и принята: лишние переиздания пары, которые
             // Альфа переживает сама (переспрашивание токена на 401 + пауза перед повтором).
             const rows = await listAllBankAccountInfo(dbQuery)
+            const now = new Date()
+            const { dateFrom, dateTo } = pollWindow(now, lookback)
+            let planned = 0
+            const candidates = accountsForPolling(rows)
             const byPortal = []
-            for (const portal of accountsForPolling(rows)) {
-              if (await checkBankLicense(portal.memberId)) byPortal.push(portal)
-              else fetchLog.warning('license_required — опрос пропущен до продления лицензии')
+            // До трёх параллельных проверок. Сбой одного портала не прерывает общий опрос.
+            for (let i = 0; i < candidates.length; i += 3) {
+              const batch = candidates.slice(i, i + 3)
+              const allowed = await Promise.all(batch.map(portal => checkBankLicense(portal.memberId).catch(() => false)))
+              const ready = batch.filter((_, index) => allowed[index])
+              if (ready.length !== batch.length) fetchLog.warning('license_required — проверьте лицензию портала и доступность сервера')
+              byPortal.push(...ready)
+              // Не задерживаем постановку готовых заданий до завершения всего обхода.
+              for (const job of planFetches(ready, dateFrom, dateTo)) {
+                await enqueueFetch(job)
+                planned++
+              }
             }
             if (byPortal.length === 0) {
               // ⚠ НЕ МОЛЧА (#488). Прежде здесь стоял голый `return`, и на боевом стенде это дало
@@ -280,16 +310,12 @@ export default defineNitroPlugin((nitroApp) => {
               if (why) fetchLog.info(why)
               return
             }
-            const now = new Date()
-            const { dateFrom, dateTo } = pollWindow(now, lookback)
             // NO per-tick epoch: the jobId must stay STABLE per (portal, account, window) so this
             // enqueue is idempotent. At marketplace scale a sweep takes far longer than a tick
             // (the bank rate cap is shared by every portal), so a per-tick-unique id would stack a
             // fresh copy of every account each tick and grow the queue without bound. With a stable
             // id, re-adding an account that is still pending is a silent no-op and the completed
             // job frees its id for the next tick — see FETCH_JOB_RETENTION.
-            const jobs = planFetches(byPortal, dateFrom, dateTo)
-            for (const job of jobs) await enqueueFetch(job)
             // Capacity, not just count: at scale the RATE CAP sets the real cadence, not this timer.
             // PER PROVIDER — each drains from its own queue/limiter, in parallel, so one serial
             // total would charge Prior's ~10× requests against Alfa's budget and misreport both.
@@ -304,7 +330,7 @@ export default defineNitroPlugin((nitroApp) => {
                 ? providerRequestBudget(provider, role.priorFetchRate)
                 : providerRequestBudget(provider, role.fetchRate)
             ), pollMs)
-            log.info(`real poll: planned ${jobs.length} fetch jobs (${dateFrom}..${dateTo}, tick ${pollMs / 60_000} min) — ${cycles.map(c => `${c.provider}: ${formatPollCycle(c.accounts, c.cycle)}`).join(' | ')}`)
+            log.info(`real poll: planned ${planned} fetch jobs (${dateFrom}..${dateTo}, tick ${pollMs / 60_000} min) — ${cycles.map(c => `${c.provider}: ${formatPollCycle(c.accounts, c.cycle)}`).join(' | ')}`)
             for (const c of cycles) {
               if (!c.cycle.exceedsInterval) continue
               log.warning(`${c.provider} poll sweep (${Math.round(c.cycle.cycleMs / 60_000)} min) is longer than the tick (${Math.round(pollMs / 60_000)} min) — the bank rate cap sets the real statement freshness for this provider, not CRON_INTERVAL_MIN. Queue growth is bounded (stable jobIds dedupe pending accounts); raise CRON_LOOKBACK_DAYS so a slower sweep cannot miss operations (docs/OPERATIONS.md).`)
@@ -327,6 +353,8 @@ export default defineNitroPlugin((nitroApp) => {
           })
         } catch (err) {
           log.error(`real poll tick failed: ${(err as Error)?.message}`)
+        } finally {
+          polling = false
         }
       }
       pollTimer = setInterval(poll, pollMs)

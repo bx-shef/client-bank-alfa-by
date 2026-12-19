@@ -1,7 +1,8 @@
+import { acceptHosted } from '../utils/supportInbox'
 import { bankSupport } from '../utils/bankSupport'
 import { bearerToken } from '../utils/settingsHandler'
-import { frameRestCall } from '../utils/liveDeps'
-import { getMemberIdByDomain } from '../utils/tokenStore'
+import { licenseFrame } from '../utils/licenseFrame'
+import { portalLicense } from '../utils/portalLicense'
 import { checkBankLicense } from '../utils/checkBankLicense'
 import { dbQuery } from '../db/client'
 
@@ -14,9 +15,10 @@ export default defineEventHandler(async (event) => {
   }
   const body = await readBody<Record<string, unknown>>(event).catch(() => null)
   const result = await bankSupport({
-    member: host => getMemberIdByDomain(dbQuery, host),
-    profile: async (host, auth) => (await frameRestCall(host, auth, 'profile', {}))?.result as { ADMIN?: unknown, ID?: unknown, NAME?: unknown, LAST_NAME?: unknown },
+    ...licenseFrame,
+    storedKey: async member => (await portalLicense(dbQuery, member))?.consent?.key,
     licensed: member => checkBankLicense(member),
+    acceptHosted,
     request: fetch,
     env: process.env
   }, domain, token || '', body ?? {})

@@ -16,10 +16,12 @@ it.each([true, false])('показывает ссылку на импорт бе
   state.copy.mockResolvedValue(ok)
   const wrapper = await mountSuspended(ImportShareLink)
   const url = 'https://portal.test/marketplace/view/local.123/?useRestVersion=Y&params[place]=app-import'
-  expect(wrapper.get('input').element.value).toBe(url)
+  expect(wrapper.find('input').exists()).toBe(false)
   await wrapper.get('button').trigger('click')
   await flushPromises()
   expect(state.copy).toHaveBeenCalledWith(url)
+  expect(wrapper.find('input').exists()).toBe(!ok)
+  if (!ok) expect(wrapper.get('input').element.value).toBe(url)
   expect(wrapper.get('[role="status"]').text()).toContain(ok ? 'скопирована' : 'вручную')
   wrapper.unmount()
 })

@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { defineComponent, h } from 'vue'
+import { LANDING_QUESTIONS } from '~/utils/landing'
 import { injectHead } from '#imports'
 // `@unhead/vue` объявлен devDependency ровно ради этого импорта: пакет и так приезжает с Nuxt,
 // но без явной строки в package.json TypeScript его не резолвит.
@@ -24,10 +25,14 @@ async function mountWithSeo(opts: Parameters<typeof usePublicPageSeo>[0]) {
       return () => h('div')
     }
   })
-  await mountSuspended(Page)
+  const wrapper = await mountSuspended(Page)
   const { headTags } = await renderSSRHead(head!)
+  wrapper.unmount()
   return headTags
 }
+
+const local = vi.hoisted(() => ({ value: false }))
+vi.mock('~/composables/useLocalMode', () => ({ useLocalMode: () => local.value }))
 
 const base = {
   route: '/',
@@ -65,7 +70,7 @@ describe('usePublicPageSeo', () => {
   it('og:image абсолютный — относительный скрейперы выбрасывают, превью будет пустым', async () => {
     const head = await mountWithSeo(base)
     const tag = head.match(/<meta[^>]*property="og:image"[^>]*content="([^"]*)"/)?.[1] ?? ''
-    expect(tag).toBe(`${LANDING_SITE_URL}/og.png`)
+    expect(tag).toBe(`${LANDING_SITE_URL}/og.png?v=2`)
   })
 
   it('twitter-набор на месте — без него ссылка в X разворачивается голой строкой', async () => {
@@ -82,11 +87,28 @@ describe('usePublicPageSeo', () => {
     const data = JSON.parse(raw) as Record<string, unknown>
     expect(data['@type']).toBe('SoftwareApplication')
     expect(data.url).toBe(`${LANDING_SITE_URL}/`)
-    expect(data.image).toBe(`${LANDING_SITE_URL}/og.png`)
-    // Цены в структурированных данных быть НЕ должно (#436): приложение перешло на подписку
-    // Маркета, своей цены у него не бывает вовсе, а цена из JSON-LD уезжает в выдачу поисковика.
-    // Тест держит именно отсутствие ключа — иначе `price: '0'` вернулся бы незамеченным.
-    expect('offers' in data).toBe(false)
+    expect(data.image).toBe(`${LANDING_SITE_URL}/og.png?v=2`)
+    expect(data.offers).toMatchObject({ price: 400, priceCurrency: 'BYN', eligibleRegion: 'BY' })
+    expect(data.alternateName).toBe('shef.bankimport')
+    const blocks = Array.from(head.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g), m => JSON.parse(m[1]!))
+    expect(blocks.find(b => b['@type'] === 'FAQPage')?.mainEntity).toEqual(
+      LANDING_QUESTIONS.map(([name, text]) => ({
+        '@type': 'Question', name, 'acceptedAnswer': { '@type': 'Answer', 'text': text }
+      }))
+    )
+    expect(head).toContain(`property="og:image:secure_url" content="${LANDING_SITE_URL}/og.png?v=2"`)
+    expect(head).toContain(`type="text/markdown" href="${LANDING_SITE_URL}/index.md"`)
     expect((data.publisher as Record<string, unknown>).name).toBe(LANDING_PUBLISHER)
+  })
+
+  it('в клиентской копии скрытая цена отсутствует и в разметке', async () => {
+    local.value = true
+    try {
+      const head = await mountWithSeo({ ...base, softwareApplication: true })
+      expect(head).toContain('SoftwareApplication')
+      expect(head).not.toContain('"offers"')
+    } finally {
+      local.value = false
+    }
   })
 })

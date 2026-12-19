@@ -1,5 +1,5 @@
 import { LANDING_PUBLISHER, canonicalUrl, ldJson, ogImageUrl } from '~/utils/seo'
-import { LANDING_TITLE } from '~/utils/landing'
+import { LANDING_TITLE, LANDING_QUESTIONS, LANDING_PRICING } from '~/utils/landing'
 
 /**
  * Полный SEO-набор публичной страницы (#425): title/description, canonical, OpenGraph, Twitter.
@@ -22,11 +22,15 @@ export function usePublicPageSeo(opts: {
   /** Добавить JSON-LD `SoftwareApplication` (только главная — приложение одно). */
   softwareApplication?: boolean
 }): void {
+  const localMode = useLocalMode()
   const canonical = canonicalUrl(opts.route)
   const ogImage = ogImageUrl()
 
   useHead({
-    link: [{ rel: 'canonical', href: canonical }]
+    link: [
+      { rel: 'canonical', href: canonical },
+      { rel: 'alternate', type: 'text/markdown', href: canonicalUrl('/index.md') }
+    ]
   })
 
   useSeoMeta({
@@ -40,6 +44,7 @@ export function usePublicPageSeo(opts: {
     ogSiteName: LANDING_PUBLISHER,
     ogLocale: 'ru_RU',
     ogImage,
+    ogImageSecureUrl: ogImage,
     ogImageWidth: 1200,
     ogImageHeight: 630,
     ogImageType: 'image/png',
@@ -49,7 +54,7 @@ export function usePublicPageSeo(opts: {
     twitterDescription: opts.description,
     twitterImage: ogImage,
     twitterImageAlt: opts.title
-  })
+  }, { tagPriority: 15 })
 
   // Структурированные данные (#425). Только на главной: карточка описывает ПРИЛОЖЕНИЕ, и повторять
   // её на каждой странице — размывать сигнал.
@@ -77,15 +82,28 @@ export function usePublicPageSeo(opts: {
           'applicationCategory': 'BusinessApplication',
           'operatingSystem': 'Bitrix24',
           'inLanguage': 'ru',
-          'publisher': { '@type': 'Organization', 'name': LANDING_PUBLISHER }
-          // ⚠ `offers` НЕ объявляем (#436). Раньше здесь стоял `price: '0'` — приложение
-          // распространялось бесплатно. С переходом на подписку Маркета это утверждение стало
-          // ложным, а цена в структурированных данных попадает в выдачу поисковика: строка
-          // «Бесплатно» под ссылкой пережила бы любую правку лендинга и вводила бы в заблуждение
-          // ровно там, где читатель принимает решение. ⚠ Блок НЕ вернуть «когда назовут тариф»:
-          // своей цены у приложения в облачном Маркете не бывает — клиент покупает подписку на
-          // весь каталог, её номинал назначает Битрикс и меняет без нас. Отсутствие `offers`
-          // схемой допускается, а `Offer` без `price` невалиден — то есть верного значения нет.
+          'alternateName': 'shef.bankimport',
+          'publisher': { '@type': 'Organization', 'name': LANDING_PUBLISHER, 'url': 'https://offer.bx-shef.by/' },
+          'offers': localMode
+            ? undefined
+            : {
+                '@type': 'Offer',
+                'name': 'Годовая лицензия на один портал',
+                'price': LANDING_PRICING.client.amount,
+                'priceCurrency': 'BYN',
+                'eligibleRegion': 'BY',
+                'url': canonical + '#price'
+              }
+        })
+      }, {
+        type: 'application/ld+json',
+        innerHTML: ldJson({
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          'url': canonical + '#faq',
+          'mainEntity': LANDING_QUESTIONS.map(([name, text]) => ({
+            '@type': 'Question', name, 'acceptedAnswer': { '@type': 'Answer', 'text': text }
+          }))
         })
       }]
     })

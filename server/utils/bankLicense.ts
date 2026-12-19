@@ -1,4 +1,5 @@
 import { createHash, createPublicKey, verify } from 'node:crypto'
+import { openConsent, sealConsent, type Consent, type LicenseState } from './portalLicense'
 import type { QueryFn } from './tokenStore'
 
 // Лицензионная версия продукта ведётся отдельно от версии оболочки Nuxt.
@@ -41,7 +42,9 @@ export function bankIdentity(memberId: string, portal: string) {
 
 /** Клиентский стек обслуживает один портал. Маркет использует собственную подписку.
  * Домен берём только из установленного портала, сверяем с настройкой владельца до активации. */
-export async function bankLicenseAllows(query: QueryFn, memberId: string, env = process.env, request = fetch, verifier = publicKey, onUnavailable?: () => void): Promise<boolean> {
+export async function bankLicenseAllows(query: QueryFn, memberId: string, env = process.env, request = fetch, verifier = publicKey, onUnavailable?: () => void,
+  manual?: { action: 'activate' | 'accept', consent: Consent, fail: (code: string) => void }, forceRenew = false
+): Promise<boolean> {
   const version = env.BANK_LICENSE_EULA_VERSION?.trim()
   const key = env.BANK_LICENSE_KEY?.trim()
   const by = env.BANK_LICENSE_ACCEPTED_BY?.trim()
@@ -51,18 +54,20 @@ export async function bankLicenseAllows(query: QueryFn, memberId: string, env = 
   const tag = sha(JSON.stringify([key, fp, version, by]))
   const [row] = await query('SELECT domain, bank_license FROM portal_tokens WHERE member_id = $1', [memberId])
   if (!row || bankPortalHost(String(row.domain)) !== domain) return false
-  const saved = row.bank_license as { tag: string, cert: string, next: number, pending?: boolean, unavailable?: boolean } | null
+  const saved = row.bank_license as LicenseState | null
   const cache = saved?.tag === tag ? saved : null
   const now = () => Math.floor(Date.now() / 1000)
   const valid = (cert: string) => validBankCertificate(cert, fp, domain, now(), verifier)
-  if (cache && cache.next > now() && (!cache.cert || valid(cache.cert))) {
+  if (!manual && !forceRenew && cache && cache.next > now() && (!cache.cert || valid(cache.cert))) {
     if (!cache.cert && cache.unavailable) onUnavailable?.()
     return !!cache.cert
   }
 
-  const action = cache?.cert ? 'renew' : 'activate'
+  const action = manual?.action ?? (forceRenew || cache?.cert || saved?.sealed ? 'renew' : 'activate')
+  const consent = manual?.consent ?? openConsent(saved, memberId, String(row.domain))
+  const sealed = consent ? sealConsent(consent, memberId, String(row.domain)) : undefined
   const payload = { ...identity, key, fp_ver: 2,
-    ...(action === 'activate' ? { eula: { accepted: true, by, version } } : {}) }
+    ...(action !== 'renew' ? { eula: { accepted: true, by, version } } : {}) }
   let cert = ''
   let retry: boolean
   let pending = cache?.pending ?? false
@@ -72,6 +77,11 @@ export async function bankLicenseAllows(query: QueryFn, memberId: string, env = 
       redirect: 'error', signal: AbortSignal.timeout(5000)
     })
     retry = res.status >= 500 || res.status === 429
+    if (manual && !res.ok) {
+      const error = await res.json().catch(() => null)
+      manual.fail(retry ? 'unavailable' : ['eula_version', 'bound_elsewhere', 'expired', 'revoked'].includes(error?.error) ? error.error : 'invalid')
+      return false
+    }
     if (res.ok) {
       const data = await res.json() as { ok: boolean, certificate?: string, eula_pending?: unknown }
       pending = !!data.eula_pending
@@ -80,13 +90,17 @@ export async function bankLicenseAllows(query: QueryFn, memberId: string, env = 
   } catch {
     retry = true
   }
+  if (manual && (!cert || pending)) {
+    manual.fail(pending ? 'eula_version' : 'unavailable')
+    return false
+  }
   // Сбой сети не обрывает действующий сертификат. Явный отказ сбрасывает кэш.
   if (retry && cache && valid(cache.cert)) cert = cache.cert
-  const state = { tag, cert, pending, unavailable: retry && !cert, next: now() + (!cert ? 60 : retry ? 3600 : 86400) }
+  const state = { sealed, sealedAt: sealed ? Date.now() : undefined, tag, cert, pending, unavailable: retry && !cert, next: now() + (!cert ? 60 : retry ? 3600 : 86400) }
   const updated = await query(
-    'UPDATE portal_tokens SET bank_license = $1 WHERE member_id = $2 AND domain = $3 AND bank_license IS NOT DISTINCT FROM $4::jsonb RETURNING member_id',
+    'UPDATE portal_tokens SET bank_license = $1, bank_legacy_import = false WHERE member_id = $2 AND domain = $3 AND bank_license IS NOT DISTINCT FROM $4::jsonb RETURNING member_id',
     [state, memberId, row.domain, saved ?? null]
   )
-  if (updated.length && state.unavailable) onUnavailable?.()
+  if (updated.length && (state.unavailable || (forceRenew && retry))) onUnavailable?.()
   return updated.length > 0 && !!cert && valid(cert)
 }

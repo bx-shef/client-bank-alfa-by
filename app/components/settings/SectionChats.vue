@@ -63,7 +63,7 @@ const notifyDebit = directionModel('debit')
           :fetcher="chatFetcher"
           :selected-option="notifyOption"
           clearable
-          placeholder="Начните вводить название чата"
+          placeholder="Название чата"
           data-testid="notify-chat"
           @update:selected-option="(o: any) => (settings.chat.title = o?.label as string | undefined)"
         />
@@ -98,7 +98,7 @@ const notifyDebit = directionModel('debit')
           :fetcher="chatFetcher"
           :selected-option="errorOption"
           clearable
-          placeholder="Начните вводить название чата"
+          placeholder="Название чата"
           data-testid="error-chat"
           @update:selected-option="(o: any) => (settings.errorChat.title = o?.label as string | undefined)"
         />

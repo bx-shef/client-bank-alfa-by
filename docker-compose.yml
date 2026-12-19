@@ -10,6 +10,7 @@ services:
         NUXT_PUBLIC_COMMIT_SHA: ${NUXT_PUBLIC_COMMIT_SHA:-}
         # Локальный режим форка/white-label (#39): 1 скрывает наши промо/брендинг-баннеры.
         NUXT_PUBLIC_LOCAL_MODE: ${NUXT_PUBLIC_LOCAL_MODE:-}
+        NUXT_PUBLIC_DISTRIBUTION_ENABLED: ${NUXT_PUBLIC_DISTRIBUTION_ENABLED:-}
         # ⚠ Все `NUXT_PUBLIC_*` — BUILD-TIME (запекаются в артефакт), поэтому идут сюда, а не в
         # `environment`. Подробности и гард — Dockerfile + tests/publicEnvBuildArgs.test.ts.
         NUXT_PUBLIC_REPO_URL: ${NUXT_PUBLIC_REPO_URL:-}
@@ -43,6 +44,7 @@ services:
         NUXT_PUBLIC_COMMIT_SHA: ${NUXT_PUBLIC_COMMIT_SHA:-}
         # Локальный режим (#39) — симметрично статике: Nitro пререндерит те же страницы.
         NUXT_PUBLIC_LOCAL_MODE: ${NUXT_PUBLIC_LOCAL_MODE:-}
+        NUXT_PUBLIC_DISTRIBUTION_ENABLED: ${NUXT_PUBLIC_DISTRIBUTION_ENABLED:-}
         # ⚠ Все `NUXT_PUBLIC_*` — BUILD-TIME (запекаются в артефакт), поэтому идут сюда, а не в
         # `environment`. Подробности и гард — Dockerfile + tests/publicEnvBuildArgs.test.ts.
         NUXT_PUBLIC_REPO_URL: ${NUXT_PUBLIC_REPO_URL:-}

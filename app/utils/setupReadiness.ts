@@ -171,9 +171,9 @@ function matrixWord(n: number): string {
  * manual upload), pick a chat, provision smart processes, then confirm polling is on. Manual upload
  * never depends on any of this, which the bank hint says out loud.
  */
-export function buildReadiness(snap: ReadinessSnapshot): ReadinessItem[] {
+export function buildReadiness(snap: ReadinessSnapshot, distributionEnabled = true): ReadinessItem[] {
   const cfg = snap.settings.recognition?.configFields
-  const spReady = paymentSpEtid(cfg) !== null && distributionSpEtid(cfg) !== null
+  const spReady = paymentSpEtid(cfg) !== null && (!distributionEnabled || distributionSpEtid(cfg) !== null)
 
   const chatId = snap.settings.chat?.dialogId ?? ''
   const errorChatId = snap.settings.errorChat?.dialogId ?? ''
@@ -269,7 +269,7 @@ function smartProcessLine(snap: ReadinessSnapshot, spReady: boolean): ReadinessI
   if (spReady && missing.length > 0) {
     return {
       key: 'smart-process',
-      title: 'Смарт-процессы распределения настроены',
+      title: 'Смарт-процессы настроены',
       ok: false,
       detail: `созданы, но нет ${missing.length} ${fieldsWord(missing.length)}`,
       // ⚠ Поля названы ПОИМЕННО: «не хватает полей» отправляет искать наугад, а список сразу
@@ -281,10 +281,10 @@ function smartProcessLine(snap: ReadinessSnapshot, spReady: boolean): ReadinessI
   }
   return {
     key: 'smart-process',
-    title: 'Смарт-процессы распределения настроены',
+    title: 'Смарт-процессы настроены',
     ok: spReady,
     detail: spReady ? 'созданы' : 'не созданы',
-    hint: spReady ? '' : 'Нажмите «Настроить смарт-процессы». Без них приложение не сможет вести учёт распределения оплат.'
+    hint: spReady ? '' : 'Нажмите «Настроить смарт-процессы». Они нужны для реестра платежей.'
   }
 }
 
