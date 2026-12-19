@@ -235,7 +235,7 @@ CMD ["node", ".output/server/index.mjs"]
 # MUST stay the LAST stage: it is the default `docker build` target, so the GHCR
 # deploy (.github/workflows/ci.yml, no explicit --target) publishes the LANDING
 # image, not the backend. CI also pins `target: runner` for clarity.
-FROM nginx/nginx-unprivileged:1.31.9-alpine AS runner
+FROM nginx/nginx-unprivileged:1.31.11-alpine AS runner
 COPY --from=builder /app/.output/public /usr/share/nginx/html
 COPY THIRD-PARTY-NOTICES.md /usr/share/nginx/html/THIRD-PARTY-NOTICES.md
 COPY --from=builder /app/nginx.conf /etc/nginx/conf.d/default.conf
