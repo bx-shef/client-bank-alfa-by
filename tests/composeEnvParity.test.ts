@@ -56,9 +56,23 @@ describe('переменные крон-плагина и воркера объ�
     // Зашивается в образ на сборке (`Dockerfile`: ARG + ENV, значение из repo-переменной CI), а не
     // подаётся рантаймом. Объявить её в compose означало бы дать пустую строку поверх запечённого
     // значения — то есть сломать то, что работает.
+    NUXT_PUBLIC_DISTRIBUTION_ENABLED: 'единый параметр сборки интерфейса и всех воркеров',
     NUXT_PUBLIC_SITE_URL: 'baked into the image by Dockerfile ARG/ENV',
     NUXT_PUBLIC_COMMIT_SHA: 'baked into the image by Dockerfile ARG/ENV (CI passes github.sha)'
   }
+
+  it('передаёт переключатель распределения обоим образам из одной переменной CI', () => {
+    const dockerfile = readFileSync(join(ROOT, 'Dockerfile'), 'utf8')
+    const workflow = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')
+    const flag = 'NUXT_PUBLIC_DISTRIBUTION_ENABLED'
+    for (const stage of ['builder', 'builder-server', 'backend']) {
+      const body = dockerfile.split(' AS ' + stage + '\n')[1]?.split('\nFROM ')[0]
+      expect(body).toContain('ARG ' + flag)
+      expect(body).toContain('ENV ' + flag + '=$' + flag)
+    }
+    expect(workflow).toContain(flag + '=${{ vars.' + flag + ' }}')
+    expect(envDeclared().has(flag)).toBe(false)
+  })
 
   it('каждая прочитанная переменная доезжает до контейнера', () => {
     const declared = envDeclared()
