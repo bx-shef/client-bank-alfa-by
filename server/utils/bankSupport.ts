@@ -42,7 +42,11 @@ export async function bankSupport(deps: SupportDeps, domain: string, token: stri
   if (!hosted && !await deps.licensed(member)) return { status: 402 }
   const identity = bankIdentity(member, domain)
   const idem = createHash('sha256').update(JSON.stringify([identity.product, id, body.id, email, summary])).digest('hex')
-  key = await deps.storedKey?.(member) || key
+  try {
+    key = await deps.storedKey?.(member) || key || undefined
+  } catch {
+    return { status: 503 }
+  }
   if (!hosted && !key) return { status: 402 }
   const data = {
     ...identity, key, module: identity.product, versions: { [identity.product]: identity.version },

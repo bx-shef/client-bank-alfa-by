@@ -1,6 +1,6 @@
 import { incrementWithTtl, queueEnabled } from '../queue/connection'
 import { bearerToken } from '../utils/settingsHandler'
-import { licenseFrame } from '../utils/licenseFrame'
+import { FrameAccessDenied, FrameTokenRejected, licenseFrame } from '../utils/licenseFrame'
 import { currentEula, licenseAdmin, licenseHost, manageLicense } from '../utils/licenseAdmin'
 import { withAdvisoryLock } from '../utils/dbLock'
 
@@ -30,7 +30,9 @@ export default defineEventHandler(async (event) => {
     const version = await currentEula()
     const { member, by } = admin
     return await withAdvisoryLock('bank-license:' + member, query => manageLicense(query, member, domain, by, body, version))
-  } catch {
+  } catch (error) {
+    if (error instanceof FrameTokenRejected) return fail(401, 'frame_token')
+    if (error instanceof FrameAccessDenied) return fail(403, 'frame_admin')
     return fail(503)
   }
 })

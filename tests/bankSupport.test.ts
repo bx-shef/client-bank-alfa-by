@@ -82,7 +82,7 @@ it('повтор той же заявки в новом запросе сохр�
 describe('поддержка в обычной сборке', () => {
   function cloud() {
     const deps = setup()
-    return { ...deps, env: {}, authorizeHosted: vi.fn(async () => true) }
+    return { ...deps, env: { BANK_LICENSE_KEY: '' }, authorizeHosted: vi.fn(async () => true) }
   }
 
   it.each([true, false])('проверяет пользователя и сохраняет только разрешённые поля (admin=%s)', async (admin) => {
@@ -101,11 +101,27 @@ describe('поддержка в обычной сборке', () => {
     expect(JSON.parse(raw).key).toBeUndefined()
   })
 
+  it('после потери ответа меняет подтверждение, но сохраняет ключ повтора', async () => {
+    const deps = cloud()
+    deps.request.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(Response.json({ ok: true, ticket: 'S-261221-0001' }))
+    expect((await bankSupport(deps, domain, 'token', body)).status).toBe(200)
+    const [first, second] = deps.request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
+    expect(first.hosted_nonce).not.toBe(second.hosted_nonce)
+    expect(first.idempotency_key).toBe(second.idempotency_key)
+    expect(deps.authorizeHosted).toHaveBeenCalledTimes(2)
+  })
+
   it('общая установка с ключом обращается к серверу лицензий без подтверждения через Redis', async () => {
     const deps = cloud()
     deps.request.mockResolvedValueOnce(Response.json({ ok: true, ticket: 'B-local' }))
     expect(await bankSupport({ ...deps, storedKey: async () => 'activated' }, domain, 'token', body)).toEqual({ status: 502 })
     expect(JSON.parse(String(deps.request.mock.calls[0]![1]?.body)).key).toBe('activated')
+    deps.request.mockResolvedValueOnce(Response.json({ ok: true, ticket: 'S-261221-0002' }))
+    expect(await bankSupport({ ...deps, storedKey: async () => 'activated' }, domain, 'token', body))
+      .toEqual({ status: 200, ticket: 'S-261221-0002' })
+    const storedKey = vi.fn().mockRejectedValue(new Error('license_binding'))
+    expect(await bankSupport({ ...deps, storedKey }, domain, 'token', body)).toEqual({ status: 503 })
+    expect(deps.request).toHaveBeenCalledTimes(2)
     expect(deps.authorizeHosted).not.toHaveBeenCalled()
   })
 
