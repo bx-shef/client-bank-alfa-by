@@ -25,7 +25,7 @@ async function send() {
       method: 'POST', headers: frameAuthHeaders(auth), retry: 0,
       body: { id: requestId, message: message.value, email: email.value, consent: consent.value }
     })
-    if (!result.ticket) throw new Error()
+    if (!result.ticket || !/^S-\d{6}-\d{4,}$/.test(result.ticket)) throw new Error()
     ticket.value = result.ticket
     requestId = ''
     message.value = email.value = ''
@@ -96,7 +96,7 @@ async function send() {
       <B24Checkbox
         v-model="consent"
         :disabled="sending"
-        label="Разрешаю передать разработчику текст, почту, мои имя, фамилию, ID и роль, домен и версию для обработки обращения. В лицензионной версии также передаются данные лицензии."
+        label="Разрешаю передать на сервер лицензий разработчика текст обращения, почту, имя, фамилию, ID, роль, домен, идентификатор установки, версию и данные лицензии при её наличии для обработки обращения."
       />
       <p
         v-if="error"

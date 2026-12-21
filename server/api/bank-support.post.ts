@@ -1,4 +1,4 @@
-import { acceptHosted } from '../utils/supportInbox'
+import { claimCooldownSlot } from '../queue/connection'
 import { bankSupport } from '../utils/bankSupport'
 import { bearerToken } from '../utils/settingsHandler'
 import { licenseFrame } from '../utils/licenseFrame'
@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
     ...licenseFrame,
     storedKey: async member => (await portalLicense(dbQuery, member))?.consent?.key,
     licensed: member => checkBankLicense(member),
-    acceptHosted,
+    authorizeHosted: digest => claimCooldownSlot('support-proof:' + digest, 45),
     request: fetch,
     env: process.env
   }, domain, token || '', body ?? {})

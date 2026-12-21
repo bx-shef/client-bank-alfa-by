@@ -122,6 +122,13 @@ export async function claimCooldownSlot(key: string, ttlSec: number): Promise<bo
   return res === 'OK'
 }
 
+// Одноразовое подтверждение только для сервера лицензий. Ни текста, ни контактов.
+export async function consumeSupportProof(digest: string): Promise<boolean> {
+  if (!/^[a-f0-9]{64}$/.test(digest)) return false
+  const client = await redisClient() as unknown as { del: (key: string) => Promise<number> }
+  return await client.del('cooldown:support-proof:' + digest) === 1
+}
+
 /** Increment a counter `key` and return the new value, setting a TTL on first creation (Redis
  *  `INCR` then `EXPIRE` when the value is 1). A self-expiring per-window counter — used by the
  *  program feedback hourly cap (docs/FEEDBACK.md) and the per-minute cap on unverified system-user

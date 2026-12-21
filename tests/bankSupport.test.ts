@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { bankSupport } from '../server/utils/bankSupport'
 
@@ -81,19 +82,31 @@ it('повтор той же заявки в новом запросе сохр�
 describe('поддержка в обычной сборке', () => {
   function cloud() {
     const deps = setup()
-    return { ...deps, env: {}, acceptHosted: vi.fn(async () => ({ status: 200, ticket: 'B-123' })) }
+    return { ...deps, env: {}, authorizeHosted: vi.fn(async () => true) }
   }
 
   it.each([true, false])('проверяет пользователя и сохраняет только разрешённые поля (admin=%s)', async (admin) => {
     const deps = cloud()
     deps.profile.mockResolvedValue({ ADMIN: admin, ID: '42' })
+    deps.request.mockResolvedValueOnce(Response.json({ ok: true, ticket: 'S-261219-0001' }))
     expect(await bankSupport(deps, domain, 'secret', { ...body, sender: 'x', archive: 'raw' }))
-      .toEqual({ status: 200, ticket: 'B-123' })
-    expect(deps.acceptHosted).toHaveBeenCalledWith({
-      member: 'member', domain, role: admin ? 'admin' : 'employee', id: 42, name: '',
-      summary: body.message, email: body.email, idem: expect.any(String), version: '1.0.0'
+      .toEqual({ status: 200, ticket: 'S-261219-0001' })
+    const raw = String(deps.request.mock.calls[0]![1]?.body)
+    expect(deps.authorizeHosted).toHaveBeenCalledWith(createHash('sha256').update(raw).digest('hex'))
+    expect(JSON.parse(raw)).toMatchObject({
+      domain, sender: { role: admin ? 'admin' : 'employee', id: 42, email: body.email },
+      summary: body.message, hosted_nonce: expect.any(String)
     })
-    expect(deps.request).not.toHaveBeenCalled()
+    expect(raw).not.toContain('secret')
+    expect(JSON.parse(raw).key).toBeUndefined()
+  })
+
+  it('общая установка с ключом обращается к серверу лицензий без подтверждения через Redis', async () => {
+    const deps = cloud()
+    deps.request.mockResolvedValueOnce(Response.json({ ok: true, ticket: 'B-local' }))
+    expect(await bankSupport({ ...deps, storedKey: async () => 'activated' }, domain, 'token', body)).toEqual({ status: 502 })
+    expect(JSON.parse(String(deps.request.mock.calls[0]![1]?.body)).key).toBe('activated')
+    expect(deps.authorizeHosted).not.toHaveBeenCalled()
   })
 
   it('отклоняет чужой портал, отсутствие согласия и некорректную конфигурацию клиента', async () => {
@@ -106,12 +119,12 @@ describe('поддержка в обычной сборке', () => {
     for (const env of [{ NUXT_PUBLIC_LOCAL_MODE: '1' }, { BANK_LICENSE_MODE: 'client' }, { BANK_LICENSE_KEY: 'x' }]) {
       expect((await bankSupport({ ...deps, env }, domain, 'token', body)).status).toBe(404)
     }
-    expect(deps.acceptHosted).not.toHaveBeenCalled()
+    expect(deps.authorizeHosted).not.toHaveBeenCalled()
   })
 
-  it('не подтверждает приём при недоступной БД', async () => {
+  it('не подтверждает приём при недоступном подтверждении', async () => {
     const deps = cloud()
-    deps.acceptHosted.mockRejectedValue(new Error('private'))
+    deps.authorizeHosted.mockRejectedValue(new Error('private'))
     expect(await bankSupport(deps, domain, 'token', body)).toEqual({ status: 503 })
   })
 })

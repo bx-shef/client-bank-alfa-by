@@ -3,6 +3,8 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import SettingsLicense from '~/components/SettingsLicense.vue'
 
+const refreshAuth = vi.hoisted(() => vi.fn(async () => true))
+vi.mock('~/composables/useB24', () => ({ useB24: () => ({ getOrThrow: () => ({ auth: { refreshAuth } }) }) }))
 vi.mock('~/composables/useFrameAuth', () => ({
   frameAuth: () => ({ token: 'T', domain: 'portal.test' }),
   frameAuthHeaders: () => ({ 'authorization': 'Bearer T', 'x-b24-domain': 'portal.test' })
@@ -47,5 +49,27 @@ it('новая редакция требует отдельного соглас
   expect(w.text()).toContain('Проверьте ключ')
   expect(w.text()).toContain('Лицензия действует')
   expect((w.get('input[type=password]').element as HTMLInputElement).value).toBe('')
+  w.unmount()
+})
+
+it('после 401 обновляет сессию ровно один раз и открывает ввод первого ключа', async () => {
+  const post = vi.fn().mockRejectedValueOnce({ status: 401 }).mockResolvedValueOnce({ configured: false, version: 'v1', domain: 'portal.test' })
+  vi.stubGlobal('$fetch', post)
+  const w = await mountSuspended(SettingsLicense)
+  await flushPromises()
+  expect(refreshAuth).toHaveBeenCalled()
+  expect(post.mock.calls.map(c => c[1].body)).toEqual([{ action: 'status' }, { action: 'status' }])
+  expect(w.find('input[type=password]').exists()).toBe(true)
+  w.unmount()
+})
+
+it('при отсутствии привязки объясняет причину, не зацикливается и не пишет данные', async () => {
+  const post = vi.fn().mockRejectedValue({ status: 401, data: { error: 'frame_install' } })
+  vi.stubGlobal('$fetch', post)
+  const w = await mountSuspended(SettingsLicense)
+  await flushPromises()
+  expect(post).toHaveBeenCalledTimes(2)
+  expect(w.text()).toContain('Не найдена установка')
+  expect(w.find('input[type=password]').exists()).toBe(false)
   w.unmount()
 })
