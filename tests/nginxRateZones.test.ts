@@ -34,6 +34,7 @@ const READS = [
  */
 const ACTIONS = [
   '/api/bank-license',
+  '/api/support-proof',
   '/api/bank-support',
   '/api/import', '/api/poll-now', '/api/bank/connect', '/api/bank/connect-key',
   '/api/bank/disconnect', '/api/bank/set-account', '/api/bank/add-account', '/api/bank/pause',

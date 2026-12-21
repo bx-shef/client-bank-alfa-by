@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useB24 } from '~/composables/useB24'
 import { frameAuth, frameAuthHeaders } from '~/composables/useFrameAuth'
 
 interface Status {
@@ -15,6 +16,7 @@ interface Status {
   pending: boolean
   required: boolean
 }
+const b24 = useB24()
 const state = ref<Status>()
 const busy = ref(false)
 const key = ref('')
@@ -23,6 +25,10 @@ const replacing = ref(false)
 const error = ref('')
 const toast = useToast()
 const messages: Record<string, string> = {
+  frame_token: 'Сессия Битрикс24 недоступна. Закройте приложение и откройте его заново.',
+  frame_domain: 'Не удалось определить домен портала. Откройте приложение из меню Битрикс24.',
+  frame_install: 'Не найдена установка для этого домена. Обратитесь в поддержку для проверки привязки портала.',
+  frame_admin: 'Управлять лицензией может администратор этого приложения в Битрикс24.',
   configuration: 'Проверьте домен портала и режим лицензирования на сервере приложения.',
   bound_elsewhere: 'Ключ привязан к другому порталу. Для переноса обратитесь в поддержку.',
   eula_version: 'Редакция соглашения изменилась. Обновите сведения и прочитайте новую редакцию.',
@@ -52,10 +58,21 @@ async function run(action: 'status' | 'activate' | 'accept' | 'renew') {
   busy.value = true
   error.value = ''
   try {
-    const result = await $fetch<Status & { error?: string }>('/api/bank-license', {
-      method: 'POST', headers: frameAuthHeaders(auth), retry: 0,
+    const send = (session: NonNullable<typeof auth>) => $fetch<Status & { error?: string }>('/api/bank-license', {
+      method: 'POST', headers: frameAuthHeaders(session), retry: 0,
       body: { action, ...(write ? { accepted: true, version: state.value?.version } : {}),
         ...(action === 'activate' ? { key: key.value.trim() } : {}) }
+    })
+    const result = await send(auth).catch(async (error) => {
+      if (action !== 'status' || (error.status ?? error.statusCode) !== 401) throw error
+      try {
+        await b24.getOrThrow().auth.refreshAuth()
+      } catch {
+        throw error
+      }
+      const fresh = frameAuth()
+      if (!fresh) throw error
+      return send(fresh)
     })
     if (result.error) {
       error.value = messages[result.error] || 'Не удалось подтвердить лицензию. Обновите сведения и попробуйте снова.'
@@ -65,7 +82,12 @@ async function run(action: 'status' | 'activate' | 'accept' | 'renew') {
     reset()
     if (write) toast.add({ title: action === 'activate' ? 'Лицензия активирована' : 'Соглашение принято' })
   } catch (e) {
-    error.value = (e as { status?: number }).status === 429 ? 'Слишком много попыток. Повторите через минуту.' : 'Нет доступа к лицензии. Проверьте права администратора и соединение с сервером.'
+    const failure = e as { status?: number, statusCode?: number, data?: { error?: string } }
+    const status = failure.status ?? failure.statusCode
+    if (status === 401 || status === 403) state.value = undefined
+    error.value = status === 429
+      ? 'Слишком много попыток. Повторите через минуту.'
+      : messages[failure.data?.error || ''] || (status === 401 ? messages.frame_token! : status === 403 ? messages.frame_admin! : 'Сервис лицензирования недоступен. Обновите сведения позже.')
   } finally {
     busy.value = false
     accepted.value = false

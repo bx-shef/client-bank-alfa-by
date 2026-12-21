@@ -1,4 +1,4 @@
-import { currentEula, licenseAdmin, manageLicense } from '../server/utils/licenseAdmin'
+import { currentEula, licenseAdmin, licenseHost, manageLicense } from '../server/utils/licenseAdmin'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { bankLicenseAllows, validBankCertificate } from '../server/utils/bankLicense'
@@ -168,4 +168,9 @@ it('продлевает действующую прежнюю установк�
   expect(result).toMatchObject({ renewable: true, active: true })
   expect(request.mock.calls[1]![0]).toContain('/renew')
   expect(JSON.parse(String(request.mock.calls[1]![1]!.body))).not.toHaveProperty('eula')
+})
+
+it('нормализует адрес портала перед поиском установки, не принимает посторонние части URL', () => {
+  for (const raw of ['https://BEL.bitrix24.by/', 'Bel.Bitrix24.by:443', 'bel.bitrix24.by.']) expect(licenseHost(raw)).toBe('bel.bitrix24.by')
+  for (const raw of ['bel.bitrix24.by@other.by', 'http://portal.test', 'portal.test/path', 'portal.test:8000']) expect(licenseHost(raw)).toBe('')
 })

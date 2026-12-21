@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { isLocalMode } from '../../app/utils/localMode'
-import type { HostedRequest } from './supportInbox'
+
 import { bankIdentity, bankPortalHost } from './bankLicense'
 
 // /support требует ZIP. В нём только фиксированный README.txt, без файлов установки.
@@ -12,7 +12,7 @@ interface SupportDeps {
   profile: (domain: string, token: string) => Promise<{ ADMIN?: unknown, ID?: unknown, NAME?: unknown, LAST_NAME?: unknown } | undefined>
   storedKey?: (member: string) => Promise<string | undefined>
   licensed: (memberId: string) => Promise<boolean>
-  acceptHosted?: (entry: HostedRequest) => Promise<{ status: number, ticket?: string }>
+  authorizeHosted?: (digest: string) => Promise<boolean>
   request: typeof fetch
   env: NodeJS.ProcessEnv
 }
@@ -42,28 +42,31 @@ export async function bankSupport(deps: SupportDeps, domain: string, token: stri
   if (!hosted && !await deps.licensed(member)) return { status: 402 }
   const identity = bankIdentity(member, domain)
   const idem = createHash('sha256').update(JSON.stringify([identity.product, id, body.id, email, summary])).digest('hex')
-  if (hosted) {
-    if (!deps.acceptHosted) return { status: 503 }
-    return deps.acceptHosted({ member, role, idem, domain, id, name, email, summary, version: identity.version })
-      .catch(() => ({ status: 503 }))
+  try {
+    key = await deps.storedKey?.(member) || key || undefined
+  } catch {
+    return { status: 503 }
   }
-  key = await deps.storedKey?.(member) || key
-  if (!key) return { status: 402 }
-  const payload = JSON.stringify({
+  if (!hosted && !key) return { status: 402 }
+  const data = {
     ...identity, key, module: identity.product, versions: { [identity.product]: identity.version },
     sender: { role, id, email, ...(name ? { name } : {}) }, summary, archive, idempotency_key: idem
-  })
+  }
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
+      // Для общей установки без ключа подтверждаем конкретное тело запроса.
+      // Каждая попытка получает новый nonce, номер повтора заявки остаётся прежним.
+      const payload = JSON.stringify(key ? data : { ...data, hosted_nonce: randomUUID() })
+      if (!key && !await deps.authorizeHosted?.(createHash('sha256').update(payload).digest('hex'))) return { status: 503 }
       const res = await deps.request('https://license.bx-shef.by/api/v1/support', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: payload,
-        redirect: 'error', signal: AbortSignal.timeout(5000)
+        redirect: 'error', signal: AbortSignal.timeout(10000)
       })
       if (res.status >= 500) continue
       if (!res.ok) return { status: res.status === 429 ? 429 : 502 }
-      const data = await res.json() as { ok?: boolean, ticket?: unknown }
-      if (data.ok === true && typeof data.ticket === 'string' && /^S-\d{6}-\d{4,}$/.test(data.ticket)) {
-        return { status: 200, ticket: data.ticket }
+      const reply = await res.json() as { ok?: boolean, ticket?: unknown }
+      if (reply.ok === true && typeof reply.ticket === 'string' && /^S-\d{6}-\d{4,}$/.test(reply.ticket)) {
+        return { status: 200, ticket: reply.ticket }
       }
       return { status: 502 }
     } catch {

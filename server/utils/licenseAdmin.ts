@@ -3,12 +3,19 @@ import { bankIdentity, bankLicenseAllows, bankPortalHost, validBankCertificate }
 import { isHostedLicense, licenseEnv } from './checkBankLicense'
 import { portalLicense } from './portalLicense'
 
+// В старых фреймах домен может прийти в форме HTTPS-адреса.
+// Не принимаем произвольные пути, учётные данные или нестандартные порты.
+export function licenseHost(raw: string) {
+  const host = raw.trim().toLowerCase().replace(/^https:\/\//, '').replace(/\/$/, '').replace(/:443$/, '').replace(/\.$/, '')
+  return /^[a-z0-9][a-z0-9.-]+[a-z0-9]$/.test(host) ? host : ''
+}
+
 export async function licenseAdmin(domain: string, token: string, deps: {
   member: (host: string) => Promise<string | null>
   profile: (host: string, auth: string) => Promise<{ ADMIN?: unknown, ID?: unknown } | undefined>
   sameApp: (member: string, host: string, auth: string) => Promise<boolean>
 }) {
-  if (!token || !/^[a-z0-9][a-z0-9.-]+[a-z0-9]$/.test(domain)) return { status: 401 }
+  if (!token || !domain || domain !== licenseHost(domain)) return { status: 401 }
   const member = await deps.member(domain)
   if (!member) return { status: 401 }
   const profile = await deps.profile(domain, token)
