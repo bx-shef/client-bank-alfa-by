@@ -35,8 +35,8 @@ build-local:
 	docker compose up --build
 
 # ─── Прод (на сервере, /home/bitrix/bank-import) ─────────────────────
-# Требует общий nginx-proxy + Watchtower на хосте (ставятся один раз вместе с
-# currency-converter) и docker-сеть proxy-net. Свой Watchtower НЕ поднимаем —
+# Требует общий reverse proxy + Watchtower на хосте (см. docs/DEPLOY.md)
+# и docker-сеть proxy-net. Свой Watchtower НЕ поднимаем —
 # хостовый подхватывает контейнер по метке (см. docs/DEPLOY.md).
 
 # Автообновление по git этого стека (docs/DEPLOY_BITRIXVM.md, шаг 6): каталог с `deploy.env` у

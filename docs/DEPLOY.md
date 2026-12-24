@@ -1,9 +1,10 @@
 # Деплой (фронтенд-лендинг + backend B24)
 
-> Last reviewed: 2026-12-19
+> Last reviewed: 2026-12-24
 
-Фронтенд — статика (`nuxt generate`), раздаётся nginx. Схема та же, что у соседнего
-`currency-converter`: **GHCR + Watchtower за общим nginx-proxy** (TLS — Let's Encrypt).
+Фронтенд — статика (`nuxt generate`), раздаётся nginx. На сервере BX-SHEF основная схема —
+**GHCR + Watchtower за статическим nginx**, TLS — Certbot webroot. Для клиентских
+серверов предусмотрены самостоятельные варианты ниже.
 
 > **Эксплуатация после запуска** (health, диагностика очередей, типовые сбои, сломанный выпуск, эскалация) —
 > отдельный runbook [`OPERATIONS.md`](OPERATIONS.md) (#246). Здесь — только как *развернуть*.
@@ -60,7 +61,7 @@ Redis, не отсутствие воркера). Поэтому compose под�
 (#78, `docs/OBSERVABILITY.md`): app-side инструментирование сделано (DEFAULT OFF); приёмная станция (коллектор + ClickHouse + Grafana) собрана в [`telemetry-station/`](../telemetry-station/README.md) и разворачивается отдельно.
 
 **Один домен, три роли-контейнера (прод).** `docker-compose.prod.yml` поднимает `app` + `backend` + `worker` + `db` + `redis`.
-Наружу (за nginx-proxy) смотрит только `app`: nginx отдаёт статику лендинга/UI, а `location /api/`
+Наружу (за общим reverse proxy) смотрит только `app`: nginx отдаёт статику лендинга/UI, а `location /api/`
 проксирует в `backend:3000` по внутренней docker-сети `internal`. Поэтому **одного домена достаточно**:
 `https://<DOMAIN>/` — лендинг/UI, `https://<DOMAIN>/api/b24/events` — обработчик событий Б24
 (без CORS, тот же origin). `backend` и `db` host-портов не публикуют. Образы — **два** в GHCR
@@ -74,20 +75,20 @@ Watchtower.
 > **Требование к внешнему прокси (для rate-limit логина, #64).** `app` восстанавливает
 > реальный IP клиента из `X-Forwarded-For` (`real_ip`, доверяя приватным диапазонам), и на
 > этом IP строится `limit_req` для `POST /api/auth/login`. Это безопасно только если внешний
-> `nginx-proxy` **дописывает** реальный peer-IP в конец `X-Forwarded-For`
-> (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` — поведение по умолчанию у
-> `nginxproxy/nginx-proxy`), а не пробрасывает клиентский заголовок как есть: тогда крайний
+> reverse proxy **дописывает** реальный peer-IP в конец `X-Forwarded-For`
+> (`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), а не пробрасывает
+> клиентский заголовок как есть: тогда крайний
 > правый (недоверенный) адрес — настоящий клиент, и подделать его нельзя. Если прокси
 > настроить на проброс сырого XFF, атакующий сможет распылить брутфорс по фейковым IP и обойти
 > лимит. Стандартный образ append'ит — менять эту настройку нельзя.
 >
 > **`X-Forwarded-Proto` (для `Secure`-cookie логина, #242 P2).** TLS терминируется на внешнем
-> `nginx-proxy`, а `app` видит только plain http на :8080, поэтому `Secure`-флаг сессионной cookie
+> nginx, а `app` видит только plain http на :8080, поэтому `Secure`-флаг сессионной cookie
 > оператора (`server/api/auth/login.post.ts` `isSecure`) выводится из `X-Forwarded-Proto`. Внутренний
 > `app`-nginx **сохраняет** значение внешнего прокси (map `$forwarded_proto` в `nginx.conf`, фолбэк на
 > `$scheme` при отсутствии — для локального compose без edge), а не перетирает его на `http`. Требование
-> к внешнему прокси: он должен ставить `X-Forwarded-Proto https` (у `nginxproxy/nginx-proxy` — по
-> умолчанию). Доверие тем же обоснованием, что и XFF: `app`/`backend` наружу не опубликованы, дотянуться
+> к внешнему прокси: он должен ставить `X-Forwarded-Proto https` для HTTPS-запросов. Требование
+> доверия совпадает с XFF: `app`/`backend` наружу не опубликованы, дотянуться
 > до них можно только через edge.
 
 ## Конвейер CI/CD (`.github/workflows/ci.yml`)
@@ -155,21 +156,134 @@ HTML и подставляет в `nginx.conf` (плейсхолдер `__CSP_SC
 
 ## Прод (на сервере)
 
-На сервере уже крутится `currency-converter` по той же схеме, поэтому **общая инфраструктура
-ставится один раз** и переиспользуется:
+Фактическая инфраструктура BX-SHEF проверена 24.12.2026.
 
-1. **Reverse-proxy** (`nginx-proxy` + `acme-companion`, docker-сеть `proxy-net`) — канонический
-   compose в `currency-converter/docker-compose.nginxproxy.yml`. Здесь не дублируем.
-2. **Watchtower** — один на хост (тоже из `currency-converter`, запущен с `--label-enable`). Он сам
-   подхватит наш контейнер по метке `com.centurylinklabs.watchtower.enable=true`. Поэтому в нашем
-   `docker-compose.prod.yml` своего `watchtower` **нет** — второй экземпляр конфликтует по
-   `container_name: watchtower` и плодит двойные перезапуски.
-3. **GHCR-пакеты должны быть публичными** — **оба наших**: `ghcr.io/bx-shef/client-bank-alfa-by`
-   (лендинг) и `ghcr.io/bx-shef/client-bank-alfa-by-backend` (node). Плюс **чужой**
-   `ghcr.io/bx-shef/bee2-tls-gateway` ([репозиторий шлюза](https://github.com/bx-shef/bee2-tls-gateway)) — но только
-   если сервис `crypto-gw` включён; выключенный (как сейчас) в `pull` не участвует. Тогда ни серверу, ни Watchtower не нужен
-   `docker login`. Если приватные — перед `up -d` сделать `docker login ghcr.io` (PAT с
-   `read:packages`) и настроить креды Watchtower (см. «Если репозиторий приватный»).
+- Edge — контейнер `proxy` (`nginx:1.31.10-alpine`), Docker-публикация 80/443. Источник
+  действующего контура на сервере — `/home/bitrix/b24-proxy/docker-compose.proxy.yml`,
+  `conf.d/*.conf` и `renew-certs.sh`. Отдельный Git-репозиторий этого контура там не
+  обнаружен. Согласование ссылок общей инфраструктуры ведётся в
+  [currency-converter #216](https://github.com/bx-shef/currency-converter/issues/216).
+- Сеть `proxy-net` связывает edge и `client-bank-alfa-by:8080`. Vhost Bank Import
+  находится в `conf.d/default.conf`. Новые домены добавляются отдельным файлом
+  (проверенный пример — `token-gauge.conf`). Статический nginx не читает
+  `VIRTUAL_HOST`/ `LETSENCRYPT_HOST`, эти переменные сохранены для альтернативного автоматического прокси.
+- TLS — Certbot HTTP-01 webroot. Тома `b24-ui_html` (webroot `/usr/share/nginx/html`),
+  `b24_letsencrypt` (состояние Certbot), `b24-ui_certs` (сертификаты nginx).
+  `renew-certs.sh` запускается по понедельникам в 04:17 из crontab владельца контура
+  и продлевает сертификаты с остатком не более 30 дней.
+- Watchtower — один на хосте, `/home/bitrix/watchtower/watchtower.compose.yml`.
+  Обновляет контейнеры по меткам; у Bank Import своего Watchtower нет.
+
+Замер: `nginx -t` успешен; HTTP → HTTPS 301; сертификат Let’s Encrypt действителен
+до 24.01.2027; HTTPS главной и `/api/ready` — 200, DB/Redis доступны, app/backend/worker
+healthy. Действующий vhost использует Docker DNS `127.0.0.11` и upstream
+`client-bank-alfa-by:8080`. Глобальные карты дописывают peer-IP к `X-Forwarded-For`
+и передают `X-Forwarded-Proto` с фолбэком на схему (на HTTPS без входящего заголовка — https).
+Для новых vhost на публичном TLS-edge протокол задаётся явно.
+
+### Добавление домена на общем сервере BX-SHEF
+
+Выполняет администратор общей инфраструктуры, согласовав домен и upstream. Это
+пример нового домена, повторно применять к действующему Bank Import не нужно.
+
+1. Проверьте DNS A/AAAA, доступность upstream в `proxy-net`, отсутствие конфликта
+   имени vhost и слушателей. Сохраните копию изменяемого конфига вне `conf.d`.
+   Не запускайте второй edge на 80/443, второй Watchtower или отдельный Certbot-демон.
+2. Добавьте HTTP-блок в `/home/bitrix/b24-proxy/conf.d/<новый-домен>.conf`.
+   В примерах замените `bank-app.example.by` на согласованный домен.
+
+```nginx
+server {
+    listen 80;
+    server_name bank-app.example.by;
+    location ^~ /.well-known/acme-challenge/ {
+        root /usr/share/nginx/html;
+        try_files $uri =404;
+    }
+    location / { return 404; }
+}
+```
+
+   `docker exec proxy nginx -t && docker exec proxy nginx -s reload`.
+   Для контрольного HTTP-запроса временно положите тестовый файл в webroot
+   `b24-ui_html` по пути `.well-known/acme-challenge/`, затем удалите только его.
+3. Выпустите сертификат через существующие тома Certbot. Замените обе переменные,
+   сначала проверка dry-run, затем выпуск (при любой ошибке остановиться):
+
+```bash
+DOMAIN=bank-app.example.by
+MAIL=admin@example.by
+docker run --rm -v b24_letsencrypt:/etc/letsencrypt \
+  -v b24-ui_html:/usr/share/nginx/html certbot/certbot certonly \
+  --webroot -w /usr/share/nginx/html -d "$DOMAIN" --cert-name "$DOMAIN" \
+  --non-interactive --agree-tos --email "$MAIL" --dry-run
+
+docker run --rm -v b24_letsencrypt:/etc/letsencrypt \
+  -v b24-ui_html:/usr/share/nginx/html certbot/certbot certonly \
+  --webroot -w /usr/share/nginx/html -d "$DOMAIN" --cert-name "$DOMAIN" \
+  --non-interactive --agree-tos --email "$MAIL"
+
+docker run --rm -v b24_letsencrypt:/le:ro -v b24-ui_certs:/certs alpine \
+  sh -ec 'umask 077; cp "/le/live/$1/fullchain.pem" "/certs/$1.crt"; cp "/le/live/$1/privkey.pem" "/certs/$1.key"; cp "/le/live/$1/chain.pem" "/certs/$1.chain.pem"' sh "$DOMAIN"
+```
+
+   Ключ остаётся на сервере. HTTPS-блок добавляйте только после появления сертификата.
+4. В HTTP-блоке замените location / на `location / { return 301 https://$host$request_uri; }`
+   и добавьте HTTPS-блок в тот же отдельный файл (заменить домен и upstream):
+
+```nginx
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name bank-app.example.by;
+    ssl_certificate /etc/nginx/certs/bank-app.example.by.crt;
+    ssl_certificate_key /etc/nginx/certs/bank-app.example.by.key;
+    ssl_session_tickets off;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    location / {
+        set $up "client-bank-alfa-by:8080";
+        proxy_pass http://$up;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $proxy_connection;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+    }
+}
+```
+
+   `$proxy_connection` определена в общей карте `default.conf`; сохраните применимые
+   общие настройки действующего vhost. После проверки синтаксиса и reload:
+
+```bash
+docker exec proxy nginx -t && docker exec proxy nginx -s reload
+curl -fsS "https://$DOMAIN/" -o /dev/null
+curl -fsS "https://$DOMAIN/api/ready" # для Bank Import: ready=true, db/redis=true
+curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' "http://$DOMAIN/"
+openssl s_client -connect "$DOMAIN:443" -servername "$DOMAIN" </dev/null 2>/dev/null |
+  openssl x509 -noout -subject -issuer -dates
+```
+
+   Проверьте прежний Bank Import и его readiness. `docker compose ps` показывает
+   состояние контейнеров, readiness — зависимостей, `nginx -t` — синтаксис edge.
+5. Добавьте имя нового домена в список DOMAINS существующего `renew-certs.sh`:
+   скрипт добавляет суффикс `.bx-shef.by`, для другой зоны адаптацию согласуйте
+   с администратором. Сверьте `crontab -l`, затем `renew.log` и дату сертификата
+   после следующего запуска. Скрипт публикует fullchain/key/chain в том nginx,
+   проверяет конфигурацию и делает reload. Его ручной полный запуск затронет
+   все домены контура, поэтому ради одного нового домена он не требуется.
+6. Если конфигурация или проверка не прошли, восстановите сохранённый файл либо
+   уберите только новый vhost из `conf.d`, выполните `nginx -t && nginx -s reload`
+   и проверьте прежние HTTPS-адреса. Не удаляйте общие тома сертификатов.
+   Это откат конфигурации edge; выпуск приложения исправляется новым коммитом
+   по [OPERATIONS.md](OPERATIONS.md).
+
+GHCR-пакеты собственного контура могут быть публичными. Для приватных образов
+нужны авторизация с `read:packages` и доступ Watchtower (см. ниже). Крипто-шлюз,
+если включён, имеет отдельный образ `ghcr.io/bx-shef/bee2-tls-gateway`.
 
 ### ⚠ После выката #496: права приложения изменились (ре-consent)
 
@@ -204,7 +318,7 @@ mkdir -p /home/bitrix/bank-import && cd /home/bitrix/bank-import
 curl -fsSL -O https://raw.githubusercontent.com/bx-shef/client-bank-alfa-by/main/docker-compose.prod.yml
 curl -fsSL -O https://raw.githubusercontent.com/bx-shef/client-bank-alfa-by/main/Makefile
 
-# 2. .env (DNS A-запись DOMAIN должна указывать на сервер ДО подъёма — иначе acme не выпустит TLS)
+# 2. .env (DNS A-запись DOMAIN должна указывать на сервер; TLS и vhost создаются отдельно на статическом edge)
 cat > .env <<'EOF'
 DOMAIN=bank-import.bx-shef.by
 LETSENCRYPT_EMAIL=you@example.com
@@ -278,50 +392,48 @@ nginx в backend). Он указывается **один раз** — в фор
    служебного пользователя (или на установившего, если события не было), но не на пользователя
    соседнего.
 
-## Если nginx-proxy / Watchtower ещё не стоят
+## Если reverse proxy / Watchtower ещё не стоят
 
-Реверс-прокси и Watchtower — общая инфраструктура хоста, ставится **один раз** (обычно вместе с
-`currency-converter`). Сначала проверь, что уже есть:
+Это альтернативный вариант для нового независимого сервера. Для клиентской копии
+сначала выберите схему из [CLIENT_VERSION.md](CLIENT_VERSION.md): свой GHCR, лицензия,
+свои банковские регистрации. На выделенной Linux-ВМ возможен nginx хоста с клиентским
+оверлеем и loopback.
+
+На существующем хосте сначала проверьте слушателей и сеть:
 
 ```bash
 docker network ls | grep proxy-net
-docker ps --format '{{.Names}}\t{{.Image}}' | grep -E 'nginx-proxy|acme-companion|watchtower'
+docker ps --format '{{.Names}}\t{{.Image}}\t{{.Ports}}'
+ss -lnt | grep -E ':(80|443)[[:space:]]'
 ```
 
-**Нет сети `proxy-net`:**
+Если прокси уже работает, интегрируйте приложение в него. Для Docker-edge подключите
+его к `proxy-net`, либо настройте выбранную внешнюю сеть. Если сети нет, создайте её один раз:
+
 ```bash
 docker network create proxy-net
 ```
 
-**Нет nginx-proxy + acme-companion** (TLS Let's Encrypt). Канонический compose —
-`currency-converter/docker-compose.nginxproxy.yml`. Если репозиторий `currency-converter` на сервере:
-```bash
-cd /path/to/currency-converter
-echo "LETSENCRYPT_EMAIL=you@example.com" > .env.prod   # контакт для сертификатов
-docker compose -f docker-compose.nginxproxy.yml --env-file .env.prod up -d
-```
-`nginx-proxy` и `acme-companion` поднимутся в сети `proxy-net` и будут обслуживать все сайты хоста
-по их `VIRTUAL_HOST` (наш — `DOMAIN`).
+Для нового пустого хоста с **автоматическим** Docker-edge допустим альтернативный
+`currency-converter/docker-compose.nginxproxy.yml` (nginx-proxy + acme-companion).
+Он использует `VIRTUAL_HOST`, `VIRTUAL_PORT`, `LETSENCRYPT_HOST` и
+`LETSENCRYPT_EMAIL` для автоматической маршрутизации и TLS. Проверьте DNS,
+настройки выбранного прокси и доступность HTTPS. Этот compose не является
+актуальным источником инфраструктуры BX-SHEF.
 
-**Нет Watchtower** (автообновление образов). Один на хост, с `--label-enable`:
+Если выбран Watchtower для основного compose и его ещё нет, один экземпляр на хосте:
+
 ```bash
 docker run -d --name watchtower --restart unless-stopped \
   -e DOCKER_API_VERSION=1.47 \
   -v /var/run/docker.sock:/var/run/docker.sock \
   containrrr/watchtower:1.7.1 --interval 300 --cleanup --label-enable
 ```
-Он обновит наш контейнер по метке `com.centurylinklabs.watchtower.enable=true`. Без Watchtower
-деплой работает — обновления катятся вручную: `make prod-redeploy`.
 
-**Прокси уже есть, но в другой docker-сети** (наш контейнер на `proxy-net`, а прокси — нет; тогда
-сайт снаружи не открывается, хотя оба контейнера `Up`). Подключить прокси к нашей сети:
-```bash
-docker network connect proxy-net <имя-контейнера-прокси>
-```
-или переключить `external`-сеть в `docker-compose.prod.yml` на ту, где живёт прокси. Проверить сети:
-```bash
-docker inspect <имя-прокси> --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}'
-```
+Он обновляет приложения с `com.centurylinklabs.watchtower.enable=true`. Без него
+базовый production обновляется вручную по [OPERATIONS.md](OPERATIONS.md).
+С клиентским оверлеем и git-poll-автообновлением не используйте Watchtower для тех же
+контейнеров. Клиентский администратор сопровождает собственный прокси, сертификаты и Docker.
 
 ## Если репозиторий приватный
 
@@ -334,9 +446,9 @@ docker inspect <имя-прокси> --format '{{range $k,$v := .NetworkSettings
 `prod-doctor.sh`/`queue-stats.sh` рядом с `compose` (тем же `git clone` с токеном из шага 1) и звать
 их напрямую, `bash ./prod-doctor.sh`.
 
-**1. Файлы `compose`/`Makefile`** — `git clone` с токеном или копия вручную:
+**1. Файлы `compose`/`Makefile`** — `git clone` через согласованный SSH-доступ или копия вручную:
 ```bash
-git clone https://<PAT>@github.com/bx-shef/client-bank-alfa-by.git /home/bitrix/bank-import
+git clone git@github.com:bx-shef/client-bank-alfa-by.git /home/bitrix/bank-import
 # или со своей машины: scp docker-compose.prod.yml Makefile bitrix@<SERVER>:/home/bitrix/bank-import/
 ```
 
@@ -347,10 +459,10 @@ make prod-up
 ```
 Креды сохранятся в `/home/bitrix/.docker/config.json` (если на хосте нет credential-helper'а).
 
-**3. Watchtower** должен уметь тянуть приватный образ — примонтируй ему этот docker-config
-(перезапусти контейнер с доп. volume):
+**3. Watchtower** должен уметь тянуть приватный образ — на существующем сервере добавьте
+docker-config в его действующий compose и примените конфигурацию в согласованное окно.
+Для нового независимого хоста пример отдельного контейнера (если Watchtower ещё нет):
 ```bash
-docker rm -f watchtower
 docker run -d --name watchtower --restart unless-stopped \
   -e DOCKER_API_VERSION=1.47 \
   -v /var/run/docker.sock:/var/run/docker.sock \
@@ -370,7 +482,7 @@ docker run -d --name watchtower --restart unless-stopped \
 | `NUXT_PUBLIC_AUTHOR_NAME` / `NUXT_PUBLIC_AUTHOR_URL` | автор в подвале (пусто — «ООО «БэИксШефБай»» → `offer.bx-shef.by`, #758) |
 | `NUXT_PUBLIC_METRIKA_ID` | счётчик Яндекс.Метрики на лендинге (пусто — наш вне локального режима, в локальном — нет; `0` или нецифры — выключен, #758) |
 | `NUXT_PUBLIC_B24_FORM_*` | CRM-форма заявок на лендинге (пусто — наша вне локального режима, в локальном — заглушка, #758) |
-| `DOMAIN` | домен прод-образа (`VIRTUAL_HOST`/`LETSENCRYPT_HOST` для nginx-proxy) |
-| `LETSENCRYPT_EMAIL` | контакт для TLS-сертификата (acme-companion); необязателен |
+| `DOMAIN` | домен приложения; на статическом edge указывается в vhost |
+| `LETSENCRYPT_EMAIL` | контакт для альтернативного acme-companion; статический edge использует Certbot |
 
 В CI автор берётся из `vars.NUXT_PUBLIC_AUTHOR_*` (repo variables), не из секретов — это не секреты.
