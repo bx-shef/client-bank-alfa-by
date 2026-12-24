@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> Last reviewed: 2026-12-19
+> Last reviewed: 2026-12-24
 
 Приложение Bitrix24 для импорта выписки из клиент-банка: онлайн из Альфа-Банка
 Беларусь (портал может быть в любой стране) или ручной загрузкой любой стандартной
@@ -3525,8 +3525,8 @@ OG-картинка (`public/og.png`, 1200×630) генерируется из H
 
 ## Деплой
 
-Фронтенд (лендинг + B24-iframe-UI) деплоится как статика за nginx — по той же схеме, что
-`currency-converter`: **GHCR + Watchtower за общим nginx-proxy**. Подробности — [`docs/DEPLOY.md`](docs/DEPLOY.md)
+Фронтенд (лендинг + B24-iframe-UI) деплоится как статика за nginx: **GHCR + Watchtower
+за статическим nginx BX-SHEF и Certbot webroot**. Подробности — [`docs/DEPLOY.md`](docs/DEPLOY.md)
 (как деплоить) + [`docs/OPERATIONS.md`](docs/OPERATIONS.md) (пост-запускной runbook: health, диагностика
 очередей, сломанный выпуск, эскалация — #246).
 
@@ -3570,9 +3570,12 @@ OG-картинка (`public/og.png`, 1200×630) генерируется из H
   `real_ip` из `X-Forwarded-For`, `burst=5 nodelay` → 429) — антибрутфорс общего пароля оператора (#64, см. `docs/AUTH.md`).
 - `docker-compose.yml` — локальная сборка: `app` (статика лендинга, nginx), `backend` (node-сервер,
   эндпоинт вебхуков Б24) и `db` (Postgres). `docker-compose.prod.yml` — прод `app`+`backend`+`db`
-  (GHCR-образы + Watchtower за nginx-proxy); один домен — nginx `app` проксирует `/api/*` в backend.
-  Общий reverse-proxy (`nginx-proxy` + `acme-companion`, сеть `proxy-net`) ставится на сервере один
-  раз — см. `currency-converter/docker-compose.nginxproxy.yml`, не дублируем здесь.
+  (GHCR-образы + Watchtower за статическим nginx); один домен — nginx `app` проксирует `/api/*` в backend.
+  Общий edge, сеть `proxy-net` и Watchtower обслуживаются один раз на хосте;
+  действующий источник и порядок добавления домена — [docs/DEPLOY.md](docs/DEPLOY.md).
+  Для клиента — своя копия репозитория, GHCR и отдельные банковские регистрации до первого
+  подключения счёта. Секреты нашей регистрации на сервер заказчика не переносятся.
+  Сквозной регламент, вариант отдельной Linux-ВМ и отзыв доступа — [docs/CLIENT_VERSION.md](docs/CLIENT_VERSION.md).
 - **Backend** — `Dockerfile` target `backend` (`nuxt build`, node-сервер). Приём событий Б24 и хранилище
   токенов **реализованы** (этап 3, слайс; #35); OAuth Альфы/опрос/дела/чат — далее (этапы 4–6). Env и
   запуск — `.env.example`, [`docs/DEPLOY.md`](docs/DEPLOY.md), [`docs/B24_EVENTS.md`](docs/B24_EVENTS.md).
