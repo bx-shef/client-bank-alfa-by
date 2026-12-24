@@ -49,6 +49,7 @@
 | Документ | О чём |
 |---|---|
 | [`DEPLOY.md`](DEPLOY.md) | развернуть с нуля и обновлять (основной путь: GHCR + Watchtower + nginx) |
+| [`LANDING_RELEASE.md`](LANDING_RELEASE.md) | источник посадочной, проверка статической сборки и порядок публикации |
 | [`DEPLOY_VIBECODE.md`](DEPLOY_VIBECODE.md) | альтернативный таргет: Битрикс24 Вайбкод Black Hole |
 | [`DEPLOY_BITRIXVM.md`](DEPLOY_BITRIXVM.md) | альтернативный таргет: рядом с порталом на виртуальной машине Битрикс24 |
 | [`CLIENT_VERSION.md`](CLIENT_VERSION.md) | своя версия приложения у клиента: сквозной чек-лист, свои регистрации в банках, что отзывать при уходе |

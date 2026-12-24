@@ -18,16 +18,24 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # Manual redeploy: re-run the pipeline on `main` (build + push to GHCR) so a
-  # changed repo variable/secret (e.g. NUXT_PUBLIC_SITE_URL) is re-baked without a
-  # code commit. Deploy still only pushes on the `main` ref (the deploy job's `if`).
+  # Manual publication from main can rebuild the static image without rebuilding
+  # or publishing the backend image.
   workflow_dispatch:
+    inputs:
+      publish_target:
+        description: 'Images to publish. Static includes the landing and Bitrix24 UI.'
+        type: choice
+        required: true
+        default: both
+        options:
+          - both
+          - static
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # Cancel only superseded PR runs; never abort an in-flight `main` deploy
-  # mid-push to GHCR.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # PR checks cancel superseded jobs below. Releases share one queue, so a
+  # manual static publication cannot replace a pending two-image release.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  queue: max
 
 permissions:
   contents: read
@@ -43,6 +51,9 @@ jobs:
     name: ci
     # Only on PR / manual run: on push to main the same commit was already checked in its PR.
     if: github.event_name != 'push'
+    concurrency:
+      group: validate-ci-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     # The `nuxt` Vitest project boots a Nuxt runtime on top of lint/typecheck/generate.
     timeout-minutes: 20
@@ -85,6 +96,9 @@ jobs:
   visual:
     name: visual
     if: github.event_name != 'push'
+    concurrency:
+      group: validate-visual-${{ github.ref }}
+      cancel-in-progress: true
     # Визуальные регресс-тесты (#3): собранная статика × ключевые экраны × light/dark ×
     # mobile/desktop, сравнение с эталонами из tests/visual/__screenshots__.
     #
@@ -153,6 +167,9 @@ jobs:
     # breakage before it reaches main and the GHCR deploy. No push.
     # Runs on Dependabot PRs too — that is exactly where a node bump would surface.
     if: github.event_name == 'pull_request'
+    concurrency:
+      group: validate-image-${{ github.ref }}-${{ matrix.target }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -192,7 +209,7 @@ jobs:
   deploy:
     name: Build & Push to GHCR
     # No `needs: ci`: checks run on the PR (required `ci`), not again on push (bx-shef/toolsai#312). Only the main branch deploys (via a push or a manual
-    # workflow_dispatch redeploy). Publishes two images:
+    # workflow_dispatch redeploy). A push to main publishes both images:
     #   runner  → ghcr.io/<repo>          (nginx static landing + B24-iframe UI)
     #   backend → ghcr.io/<repo>-backend  (Nitro node: B24 webhooks + token store)
     # The BY-crypto TLS gateway used for Priorbank prod is a SEPARATE product now and
@@ -210,16 +227,21 @@ jobs:
       # from reaching GHCR.
       fail-fast: false
       matrix:
-        include:
-          - target: runner
-            suffix: ''
-            context: .
-          - target: backend
-            suffix: '-backend'
-            context: .
+        target: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.publish_target == 'static' && '["runner"]' || '["runner","backend"]') }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Confirm static release is still at main HEAD
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_target == 'static'
+        shell: bash
+        run: |
+          main_ref=$(git ls-remote --exit-code origin refs/heads/main)
+          read -r main_sha _ <<< "$main_ref"
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::The static release must run from the current main HEAD."
+            exit 1
+          fi
 
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -241,7 +263,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/${{ github.repository }}${{ matrix.suffix }}
+          images: ghcr.io/${{ github.repository }}${{ matrix.target == 'backend' && '-backend' || '' }}
           tags: |
             type=raw,value=latest
             type=sha,prefix=sha-
@@ -249,7 +271,7 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ${{ matrix.context }}
+          context: .
           target: ${{ matrix.target }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
