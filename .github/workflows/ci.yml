@@ -32,10 +32,10 @@ on:
           - static
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # Cancel only superseded PR runs; never abort an in-flight `main` deploy
-  # mid-push to GHCR.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # PR checks cancel superseded jobs below. Releases share one queue, so a
+  # manual static publication cannot replace a pending two-image release.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  queue: max
 
 permissions:
   contents: read
@@ -51,6 +51,9 @@ jobs:
     name: ci
     # Only on PR / manual run: on push to main the same commit was already checked in its PR.
     if: github.event_name != 'push'
+    concurrency:
+      group: validate-ci-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     # The `nuxt` Vitest project boots a Nuxt runtime on top of lint/typecheck/generate.
     timeout-minutes: 20
@@ -93,6 +96,9 @@ jobs:
   visual:
     name: visual
     if: github.event_name != 'push'
+    concurrency:
+      group: validate-visual-${{ github.ref }}
+      cancel-in-progress: true
     # Визуальные регресс-тесты (#3): собранная статика × ключевые экраны × light/dark ×
     # mobile/desktop, сравнение с эталонами из tests/visual/__screenshots__.
     #
@@ -161,6 +167,9 @@ jobs:
     # breakage before it reaches main and the GHCR deploy. No push.
     # Runs on Dependabot PRs too — that is exactly where a node bump would surface.
     if: github.event_name == 'pull_request'
+    concurrency:
+      group: validate-image-${{ github.ref }}-${{ matrix.target }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -222,6 +231,17 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Confirm static release is still at main HEAD
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_target == 'static'
+        shell: bash
+        run: |
+          main_ref=$(git ls-remote --exit-code origin refs/heads/main)
+          read -r main_sha _ <<< "$main_ref"
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::The static release must run from the current main HEAD."
+            exit 1
+          fi
 
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
