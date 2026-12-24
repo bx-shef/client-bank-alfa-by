@@ -13,7 +13,10 @@ import type { CrmSyncJob, FetchJob } from '../server/queue/topology'
 import type { ActivitySettings, ChatSettings, ChatTarget, PortalSettings, RecognitionSettings } from '../app/utils/settings'
 import { defaultActivitySettings } from '../app/utils/settings'
 import type { RecognitionIntent } from '../app/utils/recognitionIntent'
-import type { IntentResolution } from '../server/utils/intentResolver'
+import { resolveIntentsForOp, type IntentResolution } from '../server/utils/intentResolver'
+import { findCompanyByAccount, findMyCompanyByAccount, type RestCall } from '../server/utils/companyLookup'
+import { findInvoicesByNumber } from '../server/utils/invoiceLookup'
+import { metricsFromSummary } from '../server/utils/metricsStore'
 
 function item(docId: string, direction: 'credit' | 'debit' = 'credit', purpose = 'p'): StatementItem {
   return {
@@ -1009,6 +1012,96 @@ describe('handleCrmSyncJob', () => {
   const invoiceMatrix: RecognitionSettings = {
     alphabet: 'cyrillic', configFields: {}, matrices: [{ mask: 'СЧ-dddd', kind: 'invoice-number' }]
   }
+
+  it('#501 проверяет сопоставление, цели, оповещения и метрики на одной синтетической пачке', async () => {
+    const pay = (id: string, ourAccount: string, payerAccount: string, purpose?: string): StatementItem => {
+      const payment = item(id, 'credit', purpose)
+      return { ...payment, account: ourAccount, counterparty: { ...payment.counterparty, account: payerAccount } }
+    }
+    const payments = [
+      pay('found', 'OUR', 'CLIENT', 'Оплата по счету СЧ-1234'),
+      pay('fallback', 'OUR', 'UNKNOWN'),
+      pay('no-owner', 'NO-OUR', 'UNKNOWN'),
+      pay('no-target', 'OUR', 'CLIENT', 'Оплата по счету СЧ-5678')
+    ]
+    const invoiceQueries: unknown[] = []
+    const call: RestCall = async (method, params) => {
+      const filter = params.filter as Record<string, unknown>
+      switch (method) {
+        case 'crm.requisite.bankdetail.list':
+          return { result: [
+            { ENTITY_ID: '11', RQ_ACC_NUM: 'CLIENT' },
+            { ENTITY_ID: '12', RQ_ACC_NUM: 'OUR' }
+          ].filter(row => row.RQ_ACC_NUM === filter.RQ_ACC_NUM) }
+        case 'crm.requisite.list':
+          return { result: [
+            { ID: '11', ENTITY_ID: '42' },
+            { ID: '12', ENTITY_ID: '43' }
+          ].filter(row => Array.isArray(filter.ID) && filter.ID.includes(row.ID)) }
+        case 'crm.item.list':
+          if (params.entityTypeId === 4) {
+            expect(filter).toMatchObject({ id: ['43'], isMyCompany: 'Y' })
+            return { result: { items: [{ id: 43 }] } }
+          }
+          expect(params.entityTypeId).toBe(31)
+          expect(filter.companyId).toBe('42')
+          invoiceQueries.push(filter)
+          return {
+            result: {
+              items: filter.accountNumber === 'СЧ-1234'
+                ? [{ id: 7, opportunity: 10, currencyId: 'BYN', stageId: 'DT31_11:N' }]
+                : []
+            }
+          }
+        default:
+          throw new Error(`Неожиданный REST-вызов: ${method}`)
+      }
+    }
+    const unexpectedLookup = async (): Promise<never> => {
+      throw new Error('Неожиданный поиск цели')
+    }
+    const { deps, calls } = fakeDeps({ recognition: invoiceMatrix, errorChat: { dialogId: 'err' }, autoDistribute: false })
+    deps.findCompany = payment => findCompanyByAccount(payment.counterparty.account, call)
+    deps.findMyCompany = payment => findMyCompanyByAccount(payment.account, call)
+    deps.resolveIntents = (intents, companyId, _memberId, isNegativeStage, configFields) => resolveIntentsForOp(
+      intents,
+      { companyId, isNegativeStage, configFields },
+      call,
+      {
+        findInvoicesByNumber,
+        findCandidateById: unexpectedLookup,
+        findCandidateByField: unexpectedLookup,
+        findCompanyDealPayments: unexpectedLookup,
+        findOrderPaymentIds: unexpectedLookup,
+        findDocumentEntities: unexpectedLookup
+      }
+    )
+
+    const summary = await handleCrmSyncJob(job(payments), deps)
+
+    expect(invoiceQueries).toEqual([
+      { accountNumber: 'СЧ-1234', companyId: '42' },
+      { accountNumber: 'СЧ-5678', companyId: '42' }
+    ])
+    expect(calls.activity).toEqual([
+      ['found', '42', 'M', 'act-1'],
+      ['fallback', '43', 'M', 'act-2'],
+      ['no-target', '42', 'M', 'act-3']
+    ])
+    expect(calls.chatTo).toEqual([['found', 'chat1'], ['no-target', 'chat1']])
+    expect(calls.activityNote).toContainEqual(['fallback', '43', expect.stringContaining('Клиент не определён')])
+    expect(calls.unmatchedNotify).toEqual([
+      ['fallback', true, 'err', 'M'],
+      ['no-owner', false, 'err', 'M']
+    ])
+    expect(calls.unresolvedChat).toEqual([['no-target', ['СЧ-5678'], 'err', 'M', false]])
+    expect(calls.allocApply).toEqual([])
+    expect(calls.trigApply).toEqual([])
+    expect(metricsFromSummary(summary)).toMatchObject({
+      processed: 4, created: calls.activity.length, notified: calls.chatTo.length,
+      recognized: 2, resolved: 1, unmatched: 2, unresolved: 1, allocated: 0, distributed: 0
+    })
+  })
 
   it('recognizes an identifier and reports its routed intent (log-only)', async () => {
     const { deps, calls } = fakeDeps({ recognition: invoiceMatrix })
