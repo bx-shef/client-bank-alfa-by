@@ -147,6 +147,7 @@ async function readListRows(
 ): Promise<Record<string, unknown>[]> {
   const rows: Record<string, unknown>[] = []
   let offset = 0
+  let expectedTotal: number | undefined
   const seenIds = new Set<string>()
   for (let page = 0; page < 1000; page++) {
     const resp = await call(method, { ...params, ...(offset ? { start: offset } : {}) })
@@ -156,8 +157,14 @@ async function readListRows(
     const items = resp.result as Record<string, unknown>[]
     rows.push(...items)
     const total = Number(resp.total)
+    // SDK может опустить total или вернуть 0 на последующих страницах. Не забываем уже известное число строк.
+    if (Number.isSafeInteger(total) && total > 0) {
+      if (expectedTotal !== undefined && expectedTotal !== total) throw new Error(`Некорректная пагинация ${method}`)
+      expectedTotal = total
+    }
+    if (expectedTotal !== undefined && rows.length > expectedTotal) throw new Error(`Некорректная пагинация ${method}`)
     const hasNext = resp.next !== undefined && resp.next !== null && resp.next !== false
-    const hasMore = hasNext || (Number.isFinite(total) && offset + items.length < total)
+    const hasMore = hasNext || (expectedTotal !== undefined && rows.length < expectedTotal)
     // Если точный фильтр вернул посторонние строки и ещё страницы, не сканируем всю CRM.
     if (checkPage && !await checkPage(items, hasMore, offset === 0)) {
       if (offset) throw new Error(`Некорректная пагинация ${method}`)

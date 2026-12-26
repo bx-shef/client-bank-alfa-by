@@ -68,6 +68,24 @@ describe('дозапись элемента реестра (#578)', () => {
     expect(await writePaymentRegistry.mock.calls[0]![5]!()).toBe(77)
   })
 
+  it('старые Prior-задачи дозаписи удаляют личный ID, новые сохраняют проверенный УНП', async () => {
+    const writePaymentRegistry = vi.fn<RegistryWriteJobDeps['writePaymentRegistry']>(async () => '101')
+    const job = { ...REGISTRY_JOB, providerId: 'prior-by' as const,
+      item: { ...REGISTRY_JOB.item, counterparty: { ...REGISTRY_JOB.item.counterparty, unp: '190123456' } } }
+    const deps = registryDeps({ writePaymentRegistry })
+    await handleRegistryWriteJob(job, deps)
+    await handleRegistryWriteJob({ ...job, priorTaxIdValidated: true }, deps)
+    await handleRegistryWriteJob({ ...job, priorTaxIdValidated: 2 }, deps)
+    expect(writePaymentRegistry.mock.calls[0]![0].counterparty.unp).toBe('')
+    expect(writePaymentRegistry.mock.calls[1]![0].counterparty.unp).toBe('')
+    expect(writePaymentRegistry.mock.calls[2]![0].counterparty.unp).toBe('190123456')
+    expect(job.item.counterparty.unp).toBe('190123456')
+    await handleRegistryWriteJob({ ...job, providerId: 'manual' }, deps)
+    await handleRegistryWriteJob({ ...job, providerId: 'manual', manualTaxIdValidated: true }, deps)
+    expect(writePaymentRegistry.mock.calls[3]![0].counterparty.unp).toBe('')
+    expect(writePaymentRegistry.mock.calls[4]![0].counterparty.unp).toBe('190123456')
+  })
+
   it('не узнали ответственного — задача падает, а не пишет элемент «на кого придётся»', async () => {
     // Ответственный спрашивается внутри записи, только на ветке создания; его отказ — отказ записи.
     await expect(handleRegistryWriteJob(REGISTRY_JOB, registryDeps({

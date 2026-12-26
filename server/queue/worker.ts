@@ -564,7 +564,11 @@ export function liveHandlerDeps(): HandlerDeps {
     enqueueRegistryRetry: async (item, companyId, memberId, provider, paymentSp) => {
       try {
         if (isDemoAccount(item.account)) return
-        await enqueueRegistryWrite({ memberId, providerId: provider, item, companyId, paymentSp })
+        await enqueueRegistryWrite({
+          memberId, providerId: provider, item, companyId, paymentSp,
+          ...(provider === 'prior-by' ? { priorTaxIdValidated: 2 } as const : {}),
+          ...(provider === 'manual' ? { manualTaxIdValidated: true } as const : {})
+        })
       } catch (e) {
         crmLog.warning(`portal ${memberId}: дозапись реестра не поставлена — ${logSafe(String((e as Error)?.message ?? e))}`)
       }

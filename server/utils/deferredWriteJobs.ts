@@ -65,10 +65,15 @@ export interface RegistryWriteJobDeps {
 export async function handleRegistryWriteJob(job: RegistryWriteJob, deps: RegistryWriteJobDeps): Promise<void> {
   const call = await deps.resolvePortalCall(job.memberId)
   if (!call) throw new Error(`registry retry: no portal token for ${job.memberId} — retry (pending)`)
+  // Старые задачи могли содержать личный ID, произвольные цифры или конфликтующий УНП.
+  const item = (job.providerId === 'prior-by' && job.priorTaxIdValidated !== 2)
+    || (job.providerId === 'manual' && job.manualTaxIdValidated !== true)
+    ? { ...job.item, counterparty: { ...job.item.counterparty, unp: '' } }
+    : job.item
   let id: string
   try {
     id = await deps.withResponsible(job.memberId,
-      responsible => deps.writePaymentRegistry(job.item, job.companyId, job.providerId, job.paymentSp, call, responsible))
+      responsible => deps.writePaymentRegistry(item, job.companyId, job.providerId, job.paymentSp, call, responsible))
   } catch (e) {
     // Текст приходит ОТ ПОРТАЛА — в лог только через `logSafe` (PRIVACY.md §Логи). Синхронный
     // близнец в `worker.ts` делает ровно это; без обёртки сырая строка ушла бы в лог падений

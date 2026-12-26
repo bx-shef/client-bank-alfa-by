@@ -99,6 +99,28 @@ describe('normalizePriorTransaction — edge cases', () => {
     expect(item.counterparty.unp).toBe('N/A')
     expect(item.amount).toBe(0)
   })
+  it('не выбирает первый из конфликтующих налоговых идентификаторов Приора', () => {
+    const tx = { creditDebitIndicator: 'Credit', debtor: { organisationIdentification: [
+      { identification: '190123456' }, { code: 'TXID', identification: 'INN190123457' }
+    ] } }
+    expect(normalizePriorTransaction(tx, { account: 'A' }).counterparty.unp).toBe('')
+    tx.debtor.organisationIdentification[0]!.identification = '190123457'
+    expect(normalizePriorTransaction(tx, { account: 'A' }).counterparty.unp).toBe('190123457')
+  })
+
+  it('сверяет налоговый номер организации с явно маркированным номером и игнорирует личный ID', () => {
+    const transaction = (identification: string) => normalizePriorTransaction({
+      creditDebitIndicator: 'Credit',
+      debtor: {
+        organisationIdentification: [{ code: 'TXID', identification: '190123456' }],
+        privateIdentification: [{ identification }, { identification: 'ID3012345678' }]
+      }
+    }, { account: 'A' }).counterparty.unp
+    expect(transaction('INN190123457')).toBe('')
+    expect(transaction('INN190123456')).toBe('190123456')
+    expect(transaction('190123457')).toBe('190123456')
+  })
+
   it('не переносит личный идентификатор в УНП', () => {
     const item = normalizePriorTransaction(
       { creditDebitIndicator: 'Credit', debtor: { name: 'ИП Иванов', privateIdentification: [{ identification: 'ID3012345678' }] } },

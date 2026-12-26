@@ -53,12 +53,14 @@ export type PriorAccountContext = NormalizeContext
  *  Личный идентификатор физлица не является УНП и не передаётся в поиск или чат.
  *  Из privateIdentification допустим только явно маркированный налоговый номер. */
 function extractUnp(party?: PriorTxParty): string {
-  const organisation = party?.organisationIdentification?.find(entry =>
-    !entry.code || /^(?:TXID|INN|UNP|ИНН|УНП)$/i.test(entry.code))?.identification
-  if (organisation) return normalizeStatementTaxId(organisation)
-  const taxId = party?.privateIdentification?.find(entry =>
-    /^(?:УНП|ИНН|UNP|INN)\s*[:=]?\s*\d+$/i.test((entry.identification ?? '').trim()))?.identification
-  return normalizeStatementTaxId(taxId)
+  const organisations = (party?.organisationIdentification ?? []).filter(entry =>
+    !entry.code || /^(?:TXID|INN|UNP|ИНН|УНП)$/i.test(entry.code))
+  const privateIds = (party?.privateIdentification ?? []).filter(entry =>
+    /^(?:УНП|ИНН|UNP|INN)\s*[:=]?\s*\d+$/i.test((entry.identification ?? '').trim()))
+  const taxIds = [...new Set([...organisations, ...privateIds]
+    .map(entry => normalizeStatementTaxId(entry.identification)).filter(Boolean))]
+  // Несогласованные налоговые идентификаторы не дают основания выбрать первого контрагента.
+  return taxIds.length === 1 ? taxIds[0]! : ''
 }
 
 /**
