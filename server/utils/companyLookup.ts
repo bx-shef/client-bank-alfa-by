@@ -143,7 +143,7 @@ async function readListRows(
   method: string,
   params: Record<string, unknown>,
   call: RestCall,
-  checkPage?: (items: Record<string, unknown>[], hasMore: boolean) => Promise<boolean>
+  checkPage?: (items: Record<string, unknown>[], hasMore: boolean, firstPage: boolean) => Promise<boolean>
 ): Promise<Record<string, unknown>[]> {
   const rows: Record<string, unknown>[] = []
   let offset = 0
@@ -159,7 +159,7 @@ async function readListRows(
     const hasNext = resp.next !== undefined && resp.next !== null && resp.next !== false
     const hasMore = hasNext || (Number.isFinite(total) && offset + items.length < total)
     // Если точный фильтр вернул посторонние строки и ещё страницы, не сканируем всю CRM.
-    if (checkPage && !await checkPage(items, hasMore)) {
+    if (checkPage && !await checkPage(items, hasMore, offset === 0)) {
       if (offset) throw new Error(`Некорректная пагинация ${method}`)
       return []
     }
@@ -186,11 +186,11 @@ const unsupportedAccountFields = new WeakMap<RestCall, Set<string>>()
 /** Формальное описание полей запрашивается только при подозрении на игнорируемый фильтр.
  *  Отсутствующее поле подтверждаем метаданными, а ошибка API не становится промахом. */
 async function bankDetailPageMatches(
-  items: Record<string, unknown>[], hasMore: boolean, field: string, account: string, call: RestCall
+  items: Record<string, unknown>[], hasMore: boolean, firstPage: boolean, field: string, account: string, call: RestCall
 ): Promise<boolean> {
   if (!items.length) return true
   const missingField = items.some(row => !row || !Object.hasOwn(row, field))
-  if (missingField && items.every(row => !row || !Object.hasOwn(row, field))) {
+  if (firstPage && missingField && items.every(row => !row || !Object.hasOwn(row, field))) {
     const resp = await call('crm.requisite.bankdetail.fields', {})
     const fields = resp.result
     if (Object.hasOwn(resp, 'error') || !fields || typeof fields !== 'object' || Array.isArray(fields)
@@ -214,7 +214,7 @@ async function bankDetailPageMatches(
 /** Все компании со счётом. Для контрагента проверяем оба исторически поддерживаемых
  *  поля, чтобы дубликат в другом поле не делал выбор произвольным. Поиск нашей
  *  компании сохраняет прежний приоритет RQ_ACC_NUM → RQ_IIK. */
-export async function resolveCompanyIdsByAccount(account: string, call: RestCall, allFields = false): Promise<string[]> {
+export async function resolveCompanyIdsByAccount(account: string, call: RestCall, allFields = false): Promise<string[] | null> {
   const acc = normalizeAccount(account)
   // Запрос с шаблоном может привести к полному сканированию CRM.
   if (!acc || /[%_*]/.test(acc)) return []
@@ -223,7 +223,7 @@ export async function resolveCompanyIdsByAccount(account: string, call: RestCall
   for (const field of ACCOUNT_FIELDS) {
     if (unsupportedAccountFields.get(call)?.has(field)) continue
     const rows = await readListRows('crm.requisite.bankdetail.list', bankDetailFilter(acc, field), call,
-      (items, hasMore) => bankDetailPageMatches(items, hasMore, field, acc, call))
+      (items, hasMore, firstPage) => bankDetailPageMatches(items, hasMore, firstPage, field, acc, call))
     for (const id of matchingEntityIds({ result: rows }, field, acc)) requisiteIds.add(id)
     if (requisiteIds.size && !allFields) break
   }
@@ -251,7 +251,12 @@ export async function resolveCompanyIdsByAccount(account: string, call: RestCall
       if (!/^[1-9]\d*$/.test(companyId)) throw new Error('Некорректный ID компании реквизита')
       companies.add(companyId)
     }
-    if (received.size !== expected.size) throw new Error('Неполный ответ crm.requisite.list по найденным реквизитам')
+    if (received.size !== expected.size && allFields) {
+      // После удаления компании B24 может оставлять банковский реквизит без доступного владельца.
+      // Успешный, но неполный список не подтверждает ни уникальность, ни отсутствие счёта.
+      log.warning('Неполный ответ crm.requisite.list по найденным реквизитам; контрагент не определён')
+      return null
+    }
   }
   return [...companies]
 }
@@ -259,7 +264,7 @@ export async function resolveCompanyIdsByAccount(account: string, call: RestCall
 /** Однозначный поиск контрагента по расчётному счёту. */
 export async function findCompanyByAccount(account: string, call: RestCall): Promise<string | null> {
   const companies = await resolveCompanyIdsByAccount(account, call, true)
-  return companies.length === 1 ? companies[0]! : null
+  return companies?.length === 1 ? companies[0]! : null
 }
 
 /** УНП организации Беларуси — девять цифр, без произвольных преобразований.
@@ -274,6 +279,7 @@ function normalizeUnp(unp: string): string | null {
  *  совпадений по счёту ищем точный УНП в реквизитах компании. */
 export async function findCounterpartyCompany(account: string, unp: string, call: RestCall): Promise<string | null> {
   const companies = await resolveCompanyIdsByAccount(account, call, true)
+  if (companies === null) return null
   if (companies.length) return companies.length === 1 ? companies[0]! : null
 
   const value = normalizeUnp(unp)
@@ -319,7 +325,7 @@ export async function findCounterpartyCompany(account: string, unp: string, call
  */
 export async function findMyCompanyByAccount(account: string, call: RestCall): Promise<string | null> {
   const companyIds = await resolveCompanyIdsByAccount(account, call)
-  if (!companyIds.length) return null
+  if (!companyIds?.length) return null
   const mine = await call('crm.item.list', myCompanyFilter(companyIds))
   return extractItemIds(mine)[0] ?? null
 }
