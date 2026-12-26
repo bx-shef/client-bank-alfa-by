@@ -204,7 +204,7 @@ export function buildActivityMarkerUpdate(item: Pick<StatementItem, 'account' | 
  *
  * ⚠ ОТДЕЛЬНЫЙ вызов, а не поле в вызове маркера: отказ маркера компенсируется УДАЛЕНИЕМ дела, и
  * портал, не принявший закрытие, терял бы КАЖДУЮ операцию в вечном ретрае. Цена — ещё один вызов
- * на операцию, и только у порталов с включённой настройкой. ⚠ НЕ ЗАМЕРЕНО на живом портале, что
- * `crm.activity.update` с `COMPLETED` закрывает дело, созданное `todo.add`.
+ * на операцию, и только у порталов с включённой настройкой. Замерено 26.12.2026 на тестовом портале: `crm.activity.update` с `COMPLETED` закрывает дело,
+ * созданное `todo.add` (#843, docs/LIVE_RUN_CHECKLIST.md).
  */
 export const ACTIVITY_COMPLETE_FIELDS: Readonly<Record<string, unknown>> = { COMPLETED: 'Y' }
