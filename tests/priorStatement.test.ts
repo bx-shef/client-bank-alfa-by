@@ -99,12 +99,19 @@ describe('normalizePriorTransaction — edge cases', () => {
     expect(item.counterparty.unp).toBe('N/A')
     expect(item.amount).toBe(0)
   })
-  it('reads the УНП from privateIdentification (physical-person counterparty)', () => {
+  it('не переносит личный идентификатор в УНП', () => {
     const item = normalizePriorTransaction(
       { creditDebitIndicator: 'Credit', debtor: { name: 'ИП Иванов', privateIdentification: [{ identification: 'ID3012345678' }] } },
       { account: 'A' }
     )
-    expect(item.counterparty.unp).toBe('3012345678')
+    expect(item.counterparty.unp).toBe('')
+  })
+  it('не принимает личный девятизначный ID за УНП, но явный налоговый номер допустим', () => {
+    const tx = (identification: string) => normalizePriorTransaction({
+      creditDebitIndicator: 'Credit', debtor: { privateIdentification: [{ identification }] }
+    }, { account: 'A' })
+    expect(tx('190123456').counterparty.unp).toBe('')
+    expect(tx('INN190123456').counterparty.unp).toBe('190123456')
   })
   it('yields an empty УНП when there is no identification at all', () => {
     const item = normalizePriorTransaction(

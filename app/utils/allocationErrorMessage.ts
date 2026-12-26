@@ -15,6 +15,7 @@
 import type { StatementItem } from '~/types/statement'
 import type { AllocationCandidate, AllocationDecision } from '~/utils/allocation'
 import { buildActivityTitle, neutralizeBb } from '~/utils/activity'
+import { formatCounterpartyUnp } from '~/utils/chatMessage'
 
 /** Human label per target kind (§2 taxonomy). Exhaustive over AllocationTargetKind. */
 const KIND_RU: Record<AllocationCandidate['kind'], string> = {
@@ -51,6 +52,7 @@ export function buildAllocationErrorMessage(item: StatementItem, decision: Alloc
     return [
       '[b]⚠️ Неоднозначное разнесение[/b]',
       headline,
+      `УНП: ${formatCounterpartyUnp(item.counterparty.unp)}`,
       `Разнесли на ${targetLabel(decision.target)} (минимальный id), но подошли и другие цели:`,
       ...decision.alternatives.map(a => `• ${targetLabel(a)}`),
       'Проверьте вручную.'
@@ -61,6 +63,7 @@ export function buildAllocationErrorMessage(item: StatementItem, decision: Alloc
     return [
       '[b]⚠️ Не удалось разнести автоматически[/b]',
       headline,
+      `УНП: ${formatCounterpartyUnp(item.counterparty.unp)}`,
       'Нет точного совпадения по сумме — в очередь ручного разбора. Кандидаты:',
       ...decision.candidates.map(c => `• ${targetLabel(c)}`)
     ].join('\n')
@@ -92,6 +95,7 @@ export function buildUnresolvedMessage(
   return [
     '[b]⚠️ Платёж не привязан: цель по распознанному номеру не найдена[/b]',
     headline,
+    `УНП: ${formatCounterpartyUnp(item.counterparty.unp)}`,
     'В назначении распознаны номера, но подходящих счетов, сделок или заказов у этого клиента нет:',
     ...identifiers.map(id => `• ${neutralizeBb(id)}`),
     // Проверены не все номера — молчать об этом нельзя: неполный список читается как полный.

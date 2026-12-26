@@ -1,9 +1,8 @@
+import { normalizeStatementTaxId,
+  amountVerdict, dedupKey, directionFromOperType, isDirectionEnabled, isExcludedOperation, parseRuleLines,
+  shouldImportOperation, shouldNotifyChat, splitByDirection } from '~/utils/statement'
 import { describe, expect, it } from 'vitest'
 import type { StatementItem } from '~/types/statement'
-import {
-  amountVerdict, dedupKey, directionFromOperType, isDirectionEnabled, isExcludedOperation, parseRuleLines,
-  shouldImportOperation, shouldNotifyChat, splitByDirection
-} from '~/utils/statement'
 
 function makeItem(over: Partial<StatementItem> = {}): StatementItem {
   return {
@@ -254,5 +253,13 @@ describe('amountVerdict — последний рубеж по сумме (#735)
     expect(amountVerdict(op(Number.NaN))).toBe('unreadable')
     expect(amountVerdict(op(Number.POSITIVE_INFINITY))).toBe('unreadable')
     expect(amountVerdict({ ...op(0), amount: undefined as unknown as number })).toBe('unreadable')
+  })
+})
+describe('нормализация налогового номера выписки', () => {
+  it.each(['УНП190123456', 'INN190123456', 'ИНН: 190123456', '190123456'])('распознаёт известный формат %s', (value) => {
+    expect(normalizeStatementTaxId(value)).toBe('190123456')
+  })
+  it.each(['unknown190123456', '190%23456', 'ABC 190123456'])('сохраняет некорректный идентификатор %s', (value) => {
+    expect(normalizeStatementTaxId(value)).toBe(value)
   })
 })

@@ -1,5 +1,5 @@
 // Text for the UNMATCHED-client case (#91, PROCESSING.md §2 Этап C.2 / §5): the payer company
-// (counterparty) was not found by its settlement account. Per the spec the operation is NOT
+// (counterparty) was not identified uniquely by its settlement account or UNP. Per the spec the operation is NOT
 // lost — it is recorded on MY company's timeline with a reason, and a notice goes to the error
 // chat so the accountant can fix it. Pure text builders (no I/O): the card note goes into the
 // activity description; the chat message is sent to the error chat by the transport.
@@ -24,7 +24,7 @@
 // приписывала элементу свойство, которого у него нет.
 //
 // ⚠ ТИП компании называется по направлению платежа: приход — «Клиент», расход — «Поставщик».
-// Это подсказка ЧЕЛОВЕКУ, куда заводить; на поиск тип не влияет — приложение ищет только по счёту
+// Это подсказка ЧЕЛОВЕКУ, куда заводить; на поиск тип не влияет — приложение ищет по счёту, затем по УНП
 // в реквизитах. Оговорка вынесена и в сам текст: админ, заведший контрагента как «Партнёр», иначе
 // решит, что импорт не сработал именно поэтому, и пойдёт чинить не то.
 //
@@ -40,9 +40,10 @@
 import type { StatementItem } from '~/types/statement'
 import { formatMoney, neutralizeBb } from '~/utils/activity'
 import { pluralRu } from '~/utils/importStatus'
+import { formatCounterpartyUnp } from '~/utils/chatMessage'
 
 /** Тип карточки контрагента по направлению платежа — подсказка человеку, куда его заводить.
- *  Приложение ищет компанию ТОЛЬКО по счёту в реквизитах, тип на поиск не влияет. */
+ *  Тип компании на поиск по счёту и УНП не влияет. */
 function counterpartyKind(item: StatementItem): string {
   return item.direction === 'credit' ? 'Клиент' : 'Поставщик'
 }
@@ -50,11 +51,11 @@ function counterpartyKind(item: StatementItem): string {
 /** Reason block shown on the my-company fallback activity: the payer wasn't identified. */
 export function unmatchedClientNote(item: StatementItem): string {
   const acc = neutralizeBb(item.counterparty.account) || '—'
-  return `Клиент не определён: компания по расчётному счёту контрагента ${acc} не найдена в CRM. `
+  return `Клиент не определён: компания контрагента не определена однозначно в CRM (счёт ${acc}, УНП: ${formatCounterpartyUnp(item.counterparty.unp)}). `
     + 'Операция записана в вашу компанию. '
     + `Как исправить: завести компанию контрагента (тип «${counterpartyKind(item)}» — на поиск он не `
-    + `влияет, приложение ищет по счёту) и вписать счёт ${acc} в её реквизиты, затем удалить это `
-    + 'дело — при следующем импорте операция запишется на контрагента. Удалить дело обязательно: '
+    + `влияет, приложение ищет по счёту, затем по УНП) или исправить её реквизиты, затем удалить это `
+    + 'дело — при следующем импорте операция запишется на однозначно определённого контрагента. Удалить дело обязательно: '
     + 'пока оно есть, импорт считает операцию уже записанной. Элемент смарт-процесса «Платежи» '
     + 'удалите заодно — иначе он останется без ссылки на контрагента. '
     + 'Перепривязать это дело к другой компании нельзя: Bitrix24 не даёт сменить владельца '
@@ -73,10 +74,10 @@ export function buildUnmatchedMessage(item: StatementItem, recordedToMyCompany: 
   const money = `${formatMoney(item.amount)} ${item.currency}`
   const tail = recordedToMyCompany
     ? `Записано в вашу компанию. Чтобы платёж встал к контрагенту, заведите его в CRM (тип `
-    + `«${counterpartyKind(item)}») со счётом ${acc} в реквизитах и удалите это дело — порядок `
+    + `«${counterpartyKind(item)}») или исправьте её реквизиты и удалите это дело — порядок `
     + 'в справке приложения. Перепривязать созданное дело вручную нельзя.'
     : 'В CRM не записано: не найдена и ваша компания по нашему счёту — заведите реквизит и повторите.'
-  return `[Импорт выписки из клиент-банка] Клиент не определён: ${kind} ${money}, счёт контрагента ${acc}. ${tail}`
+  return `[Импорт выписки из клиент-банка] Клиент не определён: ${kind} ${money}, счёт контрагента ${acc}, УНП: ${formatCounterpartyUnp(item.counterparty.unp)}. ${tail}`
 }
 
 // ─── Свёртка потока (#696) ──────────────────────────────────────────────────────────────────────
@@ -99,7 +100,7 @@ export function buildUnmatchedMessage(item: StatementItem, recordedToMyCompany: 
  *  про «причин много, покажи начало». */
 export const MAX_UNMATCHED_NOTICES = 5
 
-/** Сколько счетов контрагентов перечисляет итог. Выписка на тысячу плательщиков иначе превращает
+/** Сколько пар счёт/УНП контрагентов перечисляет итог. Выписка на тысячу плательщиков иначе превращает
  *  сообщение в простыню, которую не читают, — а непоказанные ЧЕСТНО называются числом. */
 export const MAX_SUMMARY_ACCOUNTS = 20
 
@@ -108,8 +109,8 @@ export interface UnmatchedSummary {
   hidden: number
   /** Из них не записано в CRM ВООБЩЕ (не нашлось ни контрагента, ни «моей компании»). */
   hiddenUnrecorded: number
-  /** Счета контрагентов скрытых операций — без повторов, в порядке появления. */
-  accounts: readonly string[]
+  /** Счёт и УНП скрытых операций — уникальные пары в порядке появления. */
+  counterparties: readonly { account: string, unp: string }[]
 }
 
 /**
@@ -133,22 +134,22 @@ export function buildUnmatchedSummaryMessage(s: UnmatchedSummary): string | null
   else if (s.hiddenUnrecorded >= s.hidden) parts.push('Ни одна из них не записана в CRM.')
   else parts.push(`Из них ${s.hiddenUnrecorded} не ${pluralRu(s.hiddenUnrecorded, ['записана', 'записаны', 'записаны'])} в CRM.`)
 
-  const accounts = s.accounts.map(a => neutralizeBb(a)).filter(a => a.length > 0)
+  const accounts = s.counterparties.map(p => `${neutralizeBb(p.account) || '—'} (УНП: ${formatCounterpartyUnp(p.unp)})`)
   if (accounts.length > 0) {
     const shown = accounts.slice(0, MAX_SUMMARY_ACCOUNTS)
     const rest = accounts.length - shown.length
-    const head = `Уникальных счетов контрагентов — ${accounts.length}`
+    const head = `Уникальных пар счёт/УНП контрагентов — ${accounts.length}`
     // ⚠ Непоказанные называются числом ВСЕГДА. Молча обрезанный список читается как полный, и
     // человек решил бы, что завёл всех.
     // ⚠ Склоняется и хвост: при 21 счёте невыключенное число давало «остальные 1 не показаны»
     // (находка панели ревью, 2026-09-15) — рядом с уже склоняемыми формами это читается как брак.
-    const restWord = pluralRu(rest, ['не показан', 'не показаны', 'не показаны'])
+    const restWord = pluralRu(rest, ['не показана', 'не показаны', 'не показаны'])
     parts.push(rest > 0
-      ? `${head}, первые ${shown.length}: ${shown.join(', ')} (остальные ${rest} ${restWord}).`
+      ? `${head}, первые ${shown.length}: ${shown.join(', ')} (ещё ${rest} ${restWord}).`
       : `${head}: ${shown.join(', ')}.`)
     // ⚠ «СВОИМ», а не «этим»: указательное приехало из поштучного сообщения, где номер был один и
     // назван тут же. В итоге счетов много и ни один вторым разом не назван.
-    parts.push('Заведите их в CRM компаниями со своим счётом в реквизитах — порядок в справке приложения.')
+    parts.push('Проверьте компании и их реквизиты в CRM — порядок в справке приложения.')
   }
   return parts.join(' ')
 }

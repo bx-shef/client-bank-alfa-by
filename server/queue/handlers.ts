@@ -373,7 +373,8 @@ export async function handleFetchJob(
   // получил бы вашу выписку себе в CRM), а боевая Альфа полученный счёт среди своих не называла,
   // так что раздача не включалась ни разу.
   const chained = await deps.enqueueCrmSync({
-    memberId: job.memberId, providerId: job.providerId, source: 'fetch', batchId, items
+    memberId: job.memberId, providerId: job.providerId, source: 'fetch', batchId, items,
+    ...(job.providerId === 'prior-by' ? { priorTaxIdValidated: true } as const : {})
   })
   return { fetched: items.length, chained }
 }
@@ -451,8 +452,11 @@ export async function handleCrmSyncJob(
     if (seen.has(key)) return false
     seen.add(key)
     return true
-  })
+  }).map(item => job.providerId === 'prior-by' && job.priorTaxIdValidated !== true
+    ? { ...item, counterparty: { ...item.counterparty, unp: '' } }
+    : item)
 
+  // В старых Prior-задачах УНП мог быть личным ID; счёт и дедуп сохраняются.
   // Resolve the portal settings ONCE per job (not per op) — else every operation would
   // do a fresh app.option REST read. One read feeds both chat (target + rules) and
   // recognition (matrices). null ⇒ unavailable/not installed ⇒ chat + recognition off.
@@ -580,7 +584,7 @@ export async function handleCrmSyncJob(
   // честной, ровно как у `unresolved`.
   let unmatchedNotices = 0
   // ⚠ Свёрнутые операции копятся СЫРЫМИ и заявляются уже у отправки итога — см. довод там же.
-  const unmatchedPending: { key: string, recorded: boolean, ourAccount: string, counterpartyAccount: string }[] = []
+  const unmatchedPending: { key: string, recorded: boolean, ourAccount: string, counterpartyAccount: string, counterpartyUnp: string }[] = []
   // ⚠ Причина ОДНА на прогон, а не список: отказ портала «такого поля нет» одинаков для каждой
   // операции, и накопление дало бы сотню одинаковых строк. Храним первую увиденную.
   let misconfigured = 0
@@ -1022,7 +1026,8 @@ export async function handleCrmSyncJob(
           key,
           recorded: activityId !== null,
           ourAccount: item.account,
-          counterpartyAccount: item.counterparty.account.trim()
+          counterpartyAccount: item.counterparty.account.trim(),
+          counterpartyUnp: (item.counterparty.unp ?? '').trim()
         })
       }
     }
@@ -1183,7 +1188,7 @@ export async function handleCrmSyncJob(
   if (unmatchedPending.length > 0 && errorChat?.dialogId) {
     // ⚠ Set, а не массив: список отвечает на вопрос «кого завести», а один контрагент платит много
     // раз. Порядок вставки Set сохраняет — первыми показываются встретившиеся раньше.
-    const accounts = new Set<string>()
+    const counterparties = new Map<string, { account: string, unp: string }>()
     let hidden = 0
     let hiddenUnrecorded = 0
     let summaryAccount = ''
@@ -1191,12 +1196,13 @@ export async function handleCrmSyncJob(
       if (!(pending.recorded || await deps.claimUnmatchedNotice(job.memberId, pending.key, pending.ourAccount))) continue
       hidden++
       if (!pending.recorded) hiddenUnrecorded++
-      if (pending.counterpartyAccount) accounts.add(pending.counterpartyAccount)
+      const party = { account: pending.counterpartyAccount, unp: pending.counterpartyUnp }
+      counterparties.set(JSON.stringify([party.account, party.unp]), party)
       if (!summaryAccount) summaryAccount = pending.ourAccount
     }
     if (hidden > 0) {
       await deps.notifyUnmatchedSummary(
-        { hidden, hiddenUnrecorded, accounts: [...accounts] },
+        { hidden, hiddenUnrecorded, counterparties: [...counterparties.values()] },
         errorChat.dialogId,
         job.memberId,
         summaryAccount

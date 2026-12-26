@@ -10,7 +10,7 @@ const groups = [
 ]
 const parts = [
   '# Импорт выписки в CRM. Вопросы сотрудников',
-  '> Last reviewed: 2026-12-19',
+  '> Last reviewed: 2026-12-26',
   '<!-- Источник ответов в app/utils/faq.ts. Обновить командой node --experimental-strip-types scripts/client-faq.mjs -->',
   FAQ_INTRO,
   'В Битрикс24 откройте базу знаний «Импорт выписки в CRM». Порядок действий и обращение в поддержку описаны в [инструкции сотрудникам](CLIENT_GUIDE.md).'

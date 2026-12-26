@@ -43,7 +43,7 @@ describe('unmatchedClientNote', () => {
 
   // ⚠ Оговорка обязана быть в ТЕКСТЕ, а не только в JSDoc (находка ревью #43): админ, заведший
   // контрагента как «Партнёр», иначе решит, что импорт не сработал из-за типа, и пойдёт чинить
-  // не то. Приложение ищет компанию ТОЛЬКО по счёту в реквизитах.
+  // не то. Приложение ищет компанию по счёту, затем по УНП в реквизитах.
   it('текст оговаривает, что тип компании на поиск не влияет — #43', () => {
     expect(unmatchedClientNote(makeItem())).toMatch(/на поиск он не влияет|ищет по счёту/i)
   })
@@ -59,6 +59,14 @@ describe('unmatchedClientNote', () => {
 })
 
 describe('buildUnmatchedMessage', () => {
+  it('УНП присутствует в сообщении и карточке, пустое значение обозначено явно', () => {
+    expect(buildUnmatchedMessage(makeItem(), true)).toContain('УНП: 190000000')
+    expect(unmatchedClientNote(makeItem())).toContain('УНП: 190000000')
+    const missing = makeItem({ counterparty: { name: 'X', account: '', unp: '' } })
+    expect(buildUnmatchedMessage(missing, false)).toContain('УНП: не указан')
+    expect(unmatchedClientNote(missing)).toContain('УНП: не указан')
+  })
+
   it('recorded-to-my-company variant: app prefix, direction, money, account, manual-link tail', () => {
     const msg = buildUnmatchedMessage(makeItem(), true)
     expect(msg).toContain('[Импорт выписки из клиент-банка]')
@@ -95,7 +103,7 @@ describe('buildUnmatchedMessage', () => {
 
 describe('buildUnmatchedSummaryMessage', () => {
   const S = (p: Partial<UnmatchedSummary> = {}): UnmatchedSummary =>
-    ({ hidden: 0, hiddenUnrecorded: 0, accounts: [], ...p })
+    ({ hidden: 0, hiddenUnrecorded: 0, counterparties: [], ...p })
 
   it('прятать нечего → null (пустой итог читался бы как «было что-то ещё»)', () => {
     expect(buildUnmatchedSummaryMessage(S())).toBeNull()
@@ -103,7 +111,7 @@ describe('buildUnmatchedSummaryMessage', () => {
   })
 
   it('все скрытые записаны в мою компанию → так и сказано', () => {
-    const t = buildUnmatchedSummaryMessage(S({ hidden: 3, accounts: ['BY1'] }))!
+    const t = buildUnmatchedSummaryMessage(S({ hidden: 3, counterparties: [{ account: 'BY1', unp: '190123456' }] }))!
     expect(t).toContain('Все записаны в вашу компанию.')
     expect(t).not.toContain('не записана')
   })
@@ -119,42 +127,43 @@ describe('buildUnmatchedSummaryMessage', () => {
   })
 
   it('счетов меньше капа → перечислены все, без «остальные»', () => {
-    const t = buildUnmatchedSummaryMessage(S({ hidden: 2, accounts: ['BY1', 'BY2'] }))!
-    expect(t).toContain('Уникальных счетов контрагентов — 2: BY1, BY2.')
+    const t = buildUnmatchedSummaryMessage(S({ hidden: 2, counterparties: [{ account: 'BY1', unp: '190123456' }, { account: 'BY2', unp: '' }] }))!
+    expect(t).toContain('Уникальных пар счёт/УНП контрагентов — 2: BY1 (УНП: 190123456), BY2 (УНП: не указан).')
     expect(t).not.toContain('не показаны')
   })
 
   it('счетов больше капа → показаны первые, а НЕПОКАЗАННЫЕ названы числом', () => {
     const accounts = Array.from({ length: MAX_SUMMARY_ACCOUNTS + 7 }, (_, i) => `BY${i + 1}`)
-    const t = buildUnmatchedSummaryMessage(S({ hidden: 99, accounts }))!
+    const t = buildUnmatchedSummaryMessage(S({ hidden: 99, counterparties: accounts.map(account => ({ account, unp: '' })) }))!
     // ⚠ Общее число — ПОЛНОЕ, а не длина показанного куска: иначе обрезанный список читается как
     // полный, и человек решит, что завёл всех.
-    expect(t).toContain(`Уникальных счетов контрагентов — ${accounts.length}`)
+    expect(t).toContain(`Уникальных пар счёт/УНП контрагентов — ${accounts.length}`)
     expect(t).toContain(`первые ${MAX_SUMMARY_ACCOUNTS}`)
-    expect(t).toContain('(остальные 7 не показаны)')
+    expect(t).toContain('(ещё 7 не показаны)')
     expect(t).not.toContain(`BY${MAX_SUMMARY_ACCOUNTS + 1},`)
   })
 
-  it('непоказанный ровно ОДИН → форма согласована («остальные 1 не показан»)', () => {
+  it('непоказанный ровно ОДИН → форма согласована («ещё 1 не показана»)', () => {
     // ⚠ Достижимый край: 21 уникальный счёт у неотстроенного портала — обычное дело, а рядом стоят
     // уже склоняемые формы, поэтому рассогласование читается как брак (находка панели ревью).
     const accounts = Array.from({ length: MAX_SUMMARY_ACCOUNTS + 1 }, (_, i) => `BY${i + 1}`)
-    const t = buildUnmatchedSummaryMessage(S({ hidden: 30, accounts }))!
-    expect(t).toContain('(остальные 1 не показан)')
-    expect(t).not.toContain('остальные 1 не показаны')
+    const t = buildUnmatchedSummaryMessage(S({ hidden: 30, counterparties: accounts.map(account => ({ account, unp: '' })) }))!
+    expect(t).toContain('(ещё 1 не показана)')
+    expect(t).not.toContain('ещё 1 не показаны')
   })
 
   it('счетов нет вовсе → ни перечисления, ни совета «заведите их»', () => {
     const t = buildUnmatchedSummaryMessage(S({ hidden: 4, hiddenUnrecorded: 4 }))!
-    expect(t).not.toContain('Уникальных счетов')
+    expect(t).not.toContain('Уникальных пар')
     expect(t).not.toContain('Заведите')
   })
 
   it('счёт контрагента пишет ПЛАТЕЛЬЩИК → BB-скобки нейтрализуются', () => {
-    const t = buildUnmatchedSummaryMessage(S({ hidden: 1, accounts: ['[URL=http://evil]BY1[/URL]'] }))!
+    const t = buildUnmatchedSummaryMessage(S({ hidden: 1, counterparties: [{ account: '[URL=http://evil]BY1[/URL]', unp: '[user=1]x[/user]' }] }))!
     expect(t).not.toContain('[URL=')
     expect(t).not.toContain('[/URL]')
     expect(t).toContain('BY1')
+    expect(t).not.toContain('[user=1]')
   })
 
   it('число операций склоняется', () => {
