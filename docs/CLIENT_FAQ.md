@@ -1,6 +1,6 @@
 # Импорт выписки в CRM. Вопросы сотрудников
 
-> Last reviewed: 2026-12-19
+> Last reviewed: 2026-12-26
 
 <!-- Источник ответов в app/utils/faq.ts. Обновить командой node --experimental-strip-types scripts/client-faq.mjs -->
 
