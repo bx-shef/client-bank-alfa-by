@@ -49,12 +49,12 @@ export interface PriorTransaction {
  * to the account currency). */
 export type PriorAccountContext = NormalizeContext
 
-/** УНП из налогового идентификатора организации, включая код TXID Приорбанка.
+/** УНП из налогового идентификатора организации, включая коды TXID и INN Приорбанка.
  *  Личный идентификатор физлица не является УНП и не передаётся в поиск или чат.
  *  Из privateIdentification допустим только явно маркированный налоговый номер. */
 function extractUnp(party?: PriorTxParty): string {
   const organisation = party?.organisationIdentification?.find(entry =>
-    !entry.code || entry.code.toUpperCase() === 'TXID')?.identification
+    !entry.code || /^(?:TXID|INN|UNP|ИНН|УНП)$/i.test(entry.code))?.identification
   if (organisation) return normalizeStatementTaxId(organisation)
   const taxId = party?.privateIdentification?.find(entry =>
     /^(?:УНП|ИНН|UNP|INN)\s*[:=]?\s*\d+$/i.test((entry.identification ?? '').trim()))?.identification
