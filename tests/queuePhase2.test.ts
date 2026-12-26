@@ -1034,7 +1034,7 @@ describe('handleCrmSyncJob', () => {
           return { result: [
             { ENTITY_ID: '11', RQ_ACC_NUM: 'CLIENT' },
             { ENTITY_ID: '12', RQ_ACC_NUM: 'OUR' }
-          ].filter(row => row.RQ_ACC_NUM === filter.RQ_ACC_NUM) }
+          ].filter(row => row.RQ_ACC_NUM === filter['=RQ_ACC_NUM']) }
         case 'crm.requisite.list':
           return { result: [
             { ID: '11', ENTITY_TYPE_ID: '4', ENTITY_ID: '42' },
@@ -1123,7 +1123,7 @@ describe('handleCrmSyncJob', () => {
           { ENTITY_ID: '11', RQ_ACC_NUM: 'DUP' },
           { ENTITY_ID: '12', RQ_ACC_NUM: 'DUP' }
         ]
-        return { result: rows.filter(row => row.RQ_ACC_NUM === filter.RQ_ACC_NUM) }
+        return { result: rows.filter(row => row.RQ_ACC_NUM === filter['=RQ_ACC_NUM']) }
       }
       if (method === 'crm.requisite.list') {
         const rows = [
@@ -1152,7 +1152,7 @@ describe('handleCrmSyncJob', () => {
     }
     const first = await handleCrmSyncJob(job(payments), deps)
     expect(first).toMatchObject({ created: 4, unmatched: 2, notified: 2 })
-    expect(calls.activity.map(row => row.slice(0, 2))).toEqual([
+    expect(calls.activity.map(row => (row as unknown[]).slice(0, 2))).toEqual([
       ['account', '42'], ['unp', '43'], ['ambiguous', 'MY'], ['no-unp', 'MY']
     ])
     expect(texts).toHaveLength(2)

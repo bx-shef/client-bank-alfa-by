@@ -49,16 +49,16 @@ export interface PriorTransaction {
  * to the account currency). */
 export type PriorAccountContext = NormalizeContext
 
-/** Пull the УНП/tax id out of a party's org/private identification. Priorbank
- * prefixes it (`INN191167894`); a known tax-number prefix is removed (BY УНП is 9 digits — length
- * is not validated here, a foreign counterparty may differ). Falls back to the
- * raw string if the format is unrecognized. Reads `organisationIdentification` first,
- * then `privateIdentification` (physical-person counterparty). */
+/** УНП из налогового идентификатора организации, включая код TXID Приорбанка.
+ *  Личный идентификатор физлица не является УНП и не передаётся в поиск или чат.
+ *  Из privateIdentification допустим только явно маркированный налоговый номер. */
 function extractUnp(party?: PriorTxParty): string {
-  const raw = party?.organisationIdentification?.[0]?.identification
-    ?? party?.privateIdentification?.[0]?.identification
-    ?? ''
-  return normalizeStatementTaxId(raw)
+  const organisation = party?.organisationIdentification?.find(entry =>
+    !entry.code || entry.code.toUpperCase() === 'TXID')?.identification
+  if (organisation) return normalizeStatementTaxId(organisation)
+  const taxId = party?.privateIdentification?.find(entry =>
+    /^(?:УНП|ИНН|UNP|INN)\s*[:=]?\s*\d+$/i.test((entry.identification ?? '').trim()))?.identification
+  return normalizeStatementTaxId(taxId)
 }
 
 /**

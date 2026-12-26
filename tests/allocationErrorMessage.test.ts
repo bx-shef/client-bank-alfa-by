@@ -6,7 +6,7 @@ import type { StatementItem } from '~/types/statement'
 function item(partial: Partial<StatementItem> = {}): StatementItem {
   return {
     account: 'A', docId: 'd1', direction: 'credit', amount: 1840, currency: 'BYN',
-    purpose: 'оплата', counterparty: { name: 'ООО Ромашка', unp: '1', account: 'BY1' },
+    purpose: 'оплата', counterparty: { name: 'ООО Ромашка', unp: '190123456', account: 'BY1' },
     acceptDate: '2026-07-01T00:00:00.000Z', ...partial
   }
 }
@@ -31,6 +31,7 @@ describe('buildAllocationErrorMessage', () => {
   it('builds an ambiguous heads-up with the chosen target + alternatives', () => {
     const msg = buildAllocationErrorMessage(item(), ambiguous)!
     expect(msg).toContain('Неоднозначное разнесение')
+    expect(msg).toContain('УНП: 190123456')
     expect(msg).toContain('смарт-счёт #5') // chosen (smallest id)
     expect(msg).toContain('оплата сделки #9') // alternative
     expect(msg).toContain('Проверьте вручную')
@@ -39,6 +40,7 @@ describe('buildAllocationErrorMessage', () => {
   it('builds a manual notice listing the candidates', () => {
     const msg = buildAllocationErrorMessage(item(), manual)!
     expect(msg).toContain('Не удалось разнести автоматически')
+    expect(msg).toContain('УНП: 190123456')
     expect(msg).toContain('смарт-счёт #7')
   })
 
@@ -49,7 +51,7 @@ describe('buildAllocationErrorMessage', () => {
 
   it('neutralizes BB-code in the payer-controlled counterparty name', () => {
     // The headline carries the counterparty name; a crafted name must not inject BB.
-    const msg = buildAllocationErrorMessage(item({ counterparty: { name: '[url=http://evil]x[/url]', unp: '1', account: 'BY1' } }), manual)!
+    const msg = buildAllocationErrorMessage(item({ counterparty: { name: '[url=http://evil]x[/url]', unp: '190123456', account: 'BY1' } }), manual)!
     expect(msg).not.toContain('[url=') // neutralized (brackets → fullwidth)
   })
 })
@@ -60,6 +62,7 @@ describe('buildUnresolvedMessage', () => {
   it('называет распознанные номера и говорит, что проверять', () => {
     const msg = buildUnresolvedMessage(item(), ids)!
     expect(msg).toContain('Платёж не привязан')
+    expect(msg).toContain('УНП: 190123456')
     expect(msg).toContain('• СЧ-1234')
     expect(msg).toContain('Проверьте номер')
   })

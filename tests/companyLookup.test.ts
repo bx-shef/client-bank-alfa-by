@@ -41,7 +41,7 @@ describe('filters', () => {
   it('bankDetailFilter targets one account field', () => {
     // ⚠ The field rides in `select` next to ENTITY_ID: the post-check (`matchingEntityIds`)
     // verifies each row against it — the B24 filter cannot be trusted (see its tests below).
-    expect(bankDetailFilter('ACC1', 'RQ_ACC_NUM')).toEqual({ filter: { RQ_ACC_NUM: 'ACC1' }, select: ['ENTITY_ID', 'RQ_ACC_NUM'], order: { ID: 'ASC' } })
+    expect(bankDetailFilter('ACC1', 'RQ_ACC_NUM')).toEqual({ filter: { '=RQ_ACC_NUM': 'ACC1' }, select: ['ENTITY_ID', 'RQ_ACC_NUM'], order: { ID: 'ASC' } })
   })
   it('requisiteFilter restricts to company requisites by id array', () => {
     expect(requisiteFilter(['5', '6'])).toEqual({
@@ -138,7 +138,7 @@ describe('matchingEntityIds — the B24 filter cannot be trusted (measured live)
 describe('findCompanyByAccount', () => {
   it('resolves company via bankdetail → requisite (RQ_ACC_NUM hit)', async () => {
     const { call, calls } = fakeCall({
-      'crm.requisite.bankdetail.list': () => ({ result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC-1' }] }),
+      'crm.requisite.bankdetail.list': () => ({ result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC-1', RQ_IIK: '' }] }),
       'crm.requisite.list': () => ({ result: [{ ID: '11', ENTITY_TYPE_ID: '4', ENTITY_ID: '42' }] })
     })
     expect(await findCompanyByAccount('ACC-1', call)).toBe('42')
@@ -151,21 +151,21 @@ describe('findCompanyByAccount', () => {
   it('falls back to RQ_IIK when RQ_ACC_NUM finds nothing', async () => {
     const { call, calls } = fakeCall({
       'crm.requisite.bankdetail.list': params =>
-        (params.filter as Record<string, unknown>).RQ_IIK ? { result: [{ ENTITY_ID: '7', RQ_IIK: 'BY13' }] } : { result: [] },
+        (params.filter as Record<string, unknown>)['=RQ_IIK'] ? { result: [{ ENTITY_ID: '7', RQ_IIK: 'BY13' }] } : { result: [] },
       'crm.requisite.list': () => ({ result: [{ ID: '7', ENTITY_TYPE_ID: '4', ENTITY_ID: '99' }] })
     })
     expect(await findCompanyByAccount('BY13', call)).toBe('99')
     const fields = calls.filter(c => c.method === 'crm.requisite.bankdetail.list')
       .map(c => Object.keys(c.params.filter as object)[0])
-    expect(fields).toEqual([...ACCOUNT_FIELDS])
+    expect(fields).toEqual(ACCOUNT_FIELDS.map(field => `=${field}`))
   })
 
   it('не выбирает компанию при нескольких совпадениях счёта', async () => {
     // Confirmed live: the same settlement account can sit on several companies —
-    // findCompanyByAccount collects every requisite id and returns the first company.
+    // findCompanyByAccount collects every requisite id and rejects ambiguity.
     const { call, calls } = fakeCall({
       'crm.requisite.bankdetail.list': () => ({
-        result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC-DUP' }, { ENTITY_ID: '12', RQ_ACC_NUM: 'ACC-DUP' }]
+        result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC-DUP', RQ_IIK: '' }, { ENTITY_ID: '12', RQ_ACC_NUM: 'ACC-DUP', RQ_IIK: '' }]
       }),
       'crm.requisite.list': () => ({ result: [{ ID: '11', ENTITY_TYPE_ID: '4', ENTITY_ID: '42' }, { ID: '12', ENTITY_TYPE_ID: '4', ENTITY_ID: '43' }] })
     })
@@ -217,7 +217,7 @@ describe('findCompanyByAccount', () => {
 
   it('returns null when the requisite is not a company', async () => {
     const { call } = fakeCall({
-      'crm.requisite.bankdetail.list': () => ({ result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC-1' }] }),
+      'crm.requisite.bankdetail.list': () => ({ result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC-1', RQ_IIK: '' }] }),
       'crm.requisite.list': () => ({ result: [] }) // ENTITY_TYPE_ID=4 filter excluded it
     })
     expect(await findCompanyByAccount('ACC-1', call)).toBeNull()
@@ -247,11 +247,11 @@ describe('findCompanyByAccount', () => {
 
   it('normalizes the account before querying', async () => {
     const { call, calls } = fakeCall({
-      'crm.requisite.bankdetail.list': () => ({ result: [{ ENTITY_ID: '1', RQ_ACC_NUM: 'ACC1' }] }),
+      'crm.requisite.bankdetail.list': () => ({ result: [{ ENTITY_ID: '1', RQ_ACC_NUM: 'ACC1', RQ_IIK: '' }] }),
       'crm.requisite.list': () => ({ result: [{ ID: '1', ENTITY_TYPE_ID: '4', ENTITY_ID: '2' }] })
     })
     await findCompanyByAccount(' AC C1 ', call)
-    expect((calls[0]!.params.filter as Record<string, unknown>).RQ_ACC_NUM).toBe('ACC1')
+    expect((calls[0]!.params.filter as Record<string, unknown>)['=RQ_ACC_NUM']).toBe('ACC1')
   })
 })
 
@@ -263,7 +263,7 @@ describe('поиск контрагента по счёту и УНП (#869)', (
 
   it('однозначный счёт имеет приоритет, УНП не запрашивается', async () => {
     const { call, calls } = fakeCall({
-      'crm.requisite.bankdetail.list': () => ({ result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC' }] }),
+      'crm.requisite.bankdetail.list': () => ({ result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC', RQ_IIK: '' }] }),
       'crm.requisite.list': () => ({ result: [row('11', '42', '999999999')] })
     })
     expect(await findCounterpartyCompany('ACC', unp, call)).toBe('42')
@@ -297,9 +297,9 @@ describe('поиск контрагента по счёту и УНП (#869)', (
 
   it('дубликат счёта в RQ_IIK не разрешается даже при единственном УНП', async () => {
     const { call, calls } = fakeCall({
-      'crm.requisite.bankdetail.list': params => (params.filter as Record<string, unknown>).RQ_IIK
+      'crm.requisite.bankdetail.list': params => (params.filter as Record<string, unknown>)['=RQ_IIK']
         ? { result: [{ ENTITY_ID: '12', RQ_IIK: 'ACC' }] }
-        : { result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC' }] },
+        : { result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC', RQ_IIK: '' }] },
       'crm.requisite.list': () => ({ result: [row('11', '42'), row('12', '43')] })
     })
     expect(await findCounterpartyCompany('ACC', unp, call)).toBeNull()
@@ -309,16 +309,67 @@ describe('поиск контрагента по счёту и УНП (#869)', (
   it('учитывает вторую страницу счёта и реквизитов, не выбирает первую компанию', async () => {
     const { call } = fakeCall({
       'crm.requisite.bankdetail.list': (params) => {
-        if ((params.filter as Record<string, unknown>).RQ_IIK) return { result: [] }
+        if ((params.filter as Record<string, unknown>)['=RQ_IIK']) return { result: [] }
         return params.start
-          ? { result: [{ ENTITY_ID: '12', RQ_ACC_NUM: 'ACC' }] }
-          : { result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC' }], next: true }
+          ? { result: [{ ENTITY_ID: '12', RQ_ACC_NUM: 'ACC', RQ_IIK: '' }] }
+          : { result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC', RQ_IIK: '' }], next: true }
       },
       'crm.requisite.list': params => params.start
         ? { result: [row('12', '43')] }
         : { result: [row('11', '42')], total: 2 }
     })
     expect(await findCounterpartyCompany('ACC', unp, call)).toBeNull()
+  })
+
+  it('не сканирует весь список для неподдерживаемого поля банковского реквизита', async () => {
+    const { call, calls } = fakeCall({
+      'crm.requisite.bankdetail.list': params => (params.filter as Record<string, unknown>)['=RQ_IIK']
+        ? { result: [{ ENTITY_ID: '12' }], total: 50000 }
+        : { result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC', RQ_IIK: '' }] },
+      'crm.requisite.bankdetail.fields': () => ({ result: { ENTITY_ID: {}, RQ_ACC_NUM: {} } }),
+      'crm.requisite.list': () => ({ result: [row('11', '42')] })
+    })
+    expect(await findCounterpartyCompany('ACC', unp, call)).toBe('42')
+    expect(calls.filter(c => c.method === 'crm.requisite.bankdetail.list')).toHaveLength(2)
+    expect(await findCounterpartyCompany('ACC', unp, call)).toBe('42')
+    expect(calls.filter(c => c.method === 'crm.requisite.bankdetail.fields')).toHaveLength(1)
+    expect(calls.filter(c => c.method === 'crm.requisite.bankdetail.list')).toHaveLength(3)
+  })
+
+  it('не сканирует страницы, если поддерживаемый фильтр возвращает посторонние счета', async () => {
+    const { call, calls } = fakeCall({
+      'crm.requisite.bankdetail.list': () => ({ result: [{ ENTITY_ID: '12', RQ_ACC_NUM: 'OTHER' }], total: 50000 })
+    })
+    await expect(findCounterpartyCompany('ACC', unp, call)).rejects.toThrow('фильтр')
+    expect(calls).toHaveLength(1)
+  })
+
+  it('не переключается на УНП при неполном ответе по счёту', async () => {
+    const { call, calls } = fakeCall({
+      'crm.requisite.bankdetail.list': () => ({ result: [{ ENTITY_ID: '11', RQ_ACC_NUM: 'ACC', RQ_IIK: '' }] }),
+      'crm.requisite.list': () => ({ result: [{ ID: '11', ENTITY_ID: '42' }] })
+    })
+    await expect(findCounterpartyCompany('ACC', unp, call)).rejects.toThrow('тип владельца')
+    expect(calls.filter(c => c.method === 'crm.requisite.list')).toHaveLength(1)
+  })
+
+  it('не скрывает неоднозначность при неполном совпадающем реквизите по УНП', async () => {
+    const { call } = fakeCall({ 'crm.requisite.list': () => ({ result: [row('11', '42'), { RQ_INN: unp, ENTITY_ID: '43' }] }) })
+    await expect(findCounterpartyCompany('', unp, call)).rejects.toThrow('тип владельца')
+  })
+
+  it('не принимает числовой next, пропускающий строки', async () => {
+    const { call, calls } = fakeCall({
+      'crm.requisite.list': () => ({ result: [row('11', '42')], next: 2, total: 3 })
+    })
+    await expect(findCounterpartyCompany('', unp, call)).rejects.toThrow('Некорректная пагинация')
+    expect(calls).toHaveLength(1)
+  })
+
+  it('номер счёта с шаблоном не отправляется в фильтр', async () => {
+    const { call, calls } = fakeCall({ 'crm.requisite.list': () => ({ result: [row('11', '42')] }) })
+    expect(await findCounterpartyCompany('BY%123', unp, call)).toBe('42')
+    expect(calls.map(c => c.method)).toEqual(['crm.requisite.list'])
   })
 
   it('пагинация УНП проверяет неоднозначность на второй странице', async () => {
