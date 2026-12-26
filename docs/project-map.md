@@ -195,8 +195,8 @@
 |---|---|
 | [#862](https://github.com/bx-shef/client-bank-alfa-by/issues/862) | ✅ Актуализирован DEPLOY.md: статический nginx и Certbot на сервере BX-SHEF; отдельный сценарий клиента. Production проверен 24 декабря. |
 | [#755](https://github.com/bx-shef/client-bank-alfa-by/issues/755) | ✅ Актуализирован CLIENT_VERSION.md: собственные регистрации, отдельная Linux-ВМ и BitrixVM, проверены различные client_id и собственный callback первой установки. |
-| [#829](https://github.com/bx-shef/client-bank-alfa-by/issues/829), [#830](https://github.com/bx-shef/client-bank-alfa-by/issues/830) | ✅ Приняты исправления #837: переменные и отсутствие чужого fallback проверены тестами; REST_APP_URI с useRestVersion=Y подтверждён в коробке историческим замером и в облаке живым переходом 26 декабря. |
-| [#828](https://github.com/bx-shef/client-bank-alfa-by/issues/828), [#836](https://github.com/bx-shef/client-bank-alfa-by/issues/836) | ✅ Приняты исправления #837: матрица загрузилась в облаке и коробке, проверены тесты копирования ключа, переиздания токена и миграции PostgreSQL. [Протокол](LIVE_RUN_CHECKLIST.md). |
+| [#829](https://github.com/bx-shef/client-bank-alfa-by/issues/829), [#830](https://github.com/bx-shef/client-bank-alfa-by/issues/830) | Приняты исправления #837: 🧪 #829 — переменные и отсутствие чужого fallback проверены тестами; ✅ #830 — REST_APP_URI с useRestVersion=Y подтверждён историческим коробочным замером и живым переходом в облаке 26 декабря. |
+| [#828](https://github.com/bx-shef/client-bank-alfa-by/issues/828), [#836](https://github.com/bx-shef/client-bank-alfa-by/issues/836) | Приняты исправления #837: ✅ #828 — матрица загрузилась в облаке и коробке; 🧪 #836 — тестами подтверждены копирование ключа, переиздание токена и миграция PostgreSQL. [Протокол](LIVE_RUN_CHECKLIST.md). |
 | [#761](https://github.com/bx-shef/client-bank-alfa-by/issues/761) | Замерить соответствие домена установки OAuth-гранту на поддерживаемых типах портала; принять решение о проверке домена. |
 
 ### 2. Функциональность для клиентов
