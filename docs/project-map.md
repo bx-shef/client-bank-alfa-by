@@ -259,7 +259,7 @@
 | [#437](https://github.com/bx-shef/client-bank-alfa-by/issues/437), [#438](https://github.com/bx-shef/client-bank-alfa-by/issues/438) | Пересмотреть требования к оформлению с учётом отказа от публикации в Маркете. |
 | [#323](https://github.com/bx-shef/client-bank-alfa-by/issues/323), [#324](https://github.com/bx-shef/client-bank-alfa-by/issues/324) | Отложить первый деплой Black Hole и исправления для режима PUBLIC. |
 | [#568](https://github.com/bx-shef/client-bank-alfa-by/issues/568), [#560](https://github.com/bx-shef/client-bank-alfa-by/issues/560) | Отложить ручное распределение оплат и асинхронный пересчёт до отдельного решения владельца. |
-| [#661](https://github.com/bx-shef/client-bank-alfa-by/issues/661) | Приоритетная, внешняя зависимость: 26 декабря подтверждены методы CRM REST v3 по типам сущностей, но два одинаковых POST с ключом создали разные дела; [протокол](REST_METHODS.md#возможность-идемпотентной-записи-rest-v3-661). |
+| [#661](https://github.com/bx-shef/client-bank-alfa-by/issues/661) | Приоритетная, внешняя зависимость: 26 декабря обнаружены методы CRM REST v3 по типам сущностей; для компании два одинаковых POST с ключом создали разные дела; [протокол](REST_METHODS.md#возможность-идемпотентной-записи-rest-v3-661). |
 | [#712](https://github.com/bx-shef/client-bank-alfa-by/issues/712) | Развернуть станцию телеметрии и включить экспорт при росте количества клиентов. |
 | [#95](https://github.com/bx-shef/client-bank-alfa-by/issues/95) | Ассистент для анализа выписок на DeepSeek или совместимом LLM. |
 
