@@ -1166,6 +1166,16 @@ describe('handleCrmSyncJob', () => {
     expect(calls.allocApply).toEqual([])
   })
 
+  it('старый Prior-пакет не использует личный ID как УНП; новый пакет использует налоговый номер', async () => {
+    const { deps, calls } = fakeDeps({ myCompany: 'MY', errorChat: { dialogId: 'err' }, autoDistribute: false })
+    const base = { ...item('prior-old'), counterparty: { name: 'Тест', account: '', unp: '190123456' } }
+    deps.findCompany = async payment => payment.counterparty.unp === '190123456' ? 'CO' : null
+    await handleCrmSyncJob({ ...job([base]), providerId: 'prior-by' }, deps)
+    expect(calls.activity[0]).toEqual(expect.arrayContaining(['prior-old', 'MY']))
+    await handleCrmSyncJob({ ...job([{ ...base, docId: 'prior-new' }]), providerId: 'prior-by', priorTaxIdValidated: true }, deps)
+    expect(calls.activity[1]).toEqual(expect.arrayContaining(['prior-new', 'CO']))
+  })
+
   it('recognizes an identifier and reports its routed intent (log-only)', async () => {
     const { deps, calls } = fakeDeps({ recognition: invoiceMatrix })
     const r = await handleCrmSyncJob(job([item('d1', 'credit', 'Оплата по счету СЧ-1234')]), deps)

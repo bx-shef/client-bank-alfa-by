@@ -5,7 +5,7 @@
 // A bank detail's ENTITY_ID points at the requisite it belongs to; a requisite's
 // ENTITY_TYPE_ID/ENTITY_ID point at the CRM object (company = 4). So the lookup is:
 //   1. crm.requisite.bankdetail.list  filter {=RQ_ACC_NUM: acc}  → requisite ids (ENTITY_ID)
-//   2. crm.requisite.list  filter {@ID: [ids], ENTITY_TYPE_ID: 4}  → company id (ENTITY_ID)
+//   2. crm.requisite.list  filter {@ID: [ids]} (verify owner type)  → company id (ENTITY_ID)
 //
 // Belarusian portals often keep the account in RQ_IIK (ИИК) rather than RQ_ACC_NUM,
 // so the counterparty lookup checks both fields; the my-company lookup retains the
@@ -69,7 +69,7 @@ export function extractEntityIds(resp: Record<string, unknown>): string[] {
  *  itself alongside `ENTITY_ID` so the caller can VERIFY each returned row (see
  *  `matchingEntityIds` — the filter alone cannot be trusted to have applied). */
 export function bankDetailFilter(account: string, field: string): Record<string, unknown> {
-  return { filter: { [`=${field}`]: account }, select: ['ENTITY_ID', field], order: { ID: 'ASC' } }
+  return { filter: { [`=${field}`]: account }, select: ['ID', 'ENTITY_ID', field], order: { ID: 'ASC' } }
 }
 
 /**
@@ -111,10 +111,10 @@ export function matchingEntityIds(resp: Record<string, unknown>, field: string, 
   return ids
 }
 
-/** Requisite filter restricting to COMPANY requisites with the given ids.
- *  `@ID` — документированный IN-фильтр CRM; порядок ID стабилизирует пагинацию. */
+/** Запрашиваем все найденные ID реквизитов: тип владельца проверяем в ответе.
+ *  Иначе контакт и неполный ответ по компании становятся неразличимыми. */
 export function requisiteFilter(requisiteIds: string[]): Record<string, unknown> {
-  return { filter: { '@ID': requisiteIds, 'ENTITY_TYPE_ID': CRM_ENTITY_TYPE_COMPANY }, select: ['ID', 'ENTITY_TYPE_ID', 'ENTITY_ID'], order: { ID: 'ASC' } }
+  return { filter: { '@ID': requisiteIds }, select: ['ID', 'ENTITY_TYPE_ID', 'ENTITY_ID'], order: { ID: 'ASC' } }
 }
 
 /** `crm.item.list` params to keep only the «my company» rows among `companyIds`.
@@ -147,6 +147,7 @@ async function readListRows(
 ): Promise<Record<string, unknown>[]> {
   const rows: Record<string, unknown>[] = []
   let offset = 0
+  const seenIds = new Set<string>()
   for (let page = 0; page < 1000; page++) {
     const resp = await call(method, { ...params, ...(offset ? { start: offset } : {}) })
     if (!Array.isArray(resp.result) || Object.hasOwn(resp, 'error')) {
@@ -161,6 +162,13 @@ async function readListRows(
     if (checkPage && !await checkPage(items, hasMore)) {
       if (offset) throw new Error(`Некорректная пагинация ${method}`)
       return []
+    }
+    if (offset || hasMore) {
+      for (const row of items) {
+        const id = String(row?.ID ?? '')
+        if (!/^[1-9]\d*$/.test(id) || seenIds.has(id)) throw new Error(`Некорректная пагинация ${method}`)
+        seenIds.add(id)
+      }
     }
     if (!hasMore) return rows
     const next = resp.next === true || !hasNext ? offset + items.length : Number(resp.next)
@@ -224,11 +232,18 @@ export async function resolveCompanyIdsByAccount(account: string, call: RestCall
   const companies = new Set<string>()
   for (let i = 0; i < ids.length; i += 50) {
     const chunk = ids.slice(i, i + 50)
-    const rows = await readListRows('crm.requisite.list', requisiteFilter(chunk), call)
     const expected = new Set(chunk)
+    const rows = await readListRows('crm.requisite.list', requisiteFilter(chunk), call, async (items, hasMore) => {
+      if (hasMore && items.some(row => !expected.has(String(row?.ID ?? '')))) {
+        throw new Error('Некорректная пагинация или фильтр crm.requisite.list')
+      }
+      return true
+    })
+    const received = new Set<string>()
     for (const row of rows) {
       if (!/^[1-9]\d*$/.test(String(row?.ID ?? ''))) throw new Error('Некорректный ID реквизита')
       if (!expected.has(String(row.ID))) continue
+      received.add(String(row.ID))
       const type = String(row.ENTITY_TYPE_ID ?? '')
       if (!/^[1-9]\d*$/.test(type)) throw new Error('Некорректный тип владельца реквизита')
       if (type !== String(CRM_ENTITY_TYPE_COMPANY)) continue
@@ -236,6 +251,7 @@ export async function resolveCompanyIdsByAccount(account: string, call: RestCall
       if (!/^[1-9]\d*$/.test(companyId)) throw new Error('Некорректный ID компании реквизита')
       companies.add(companyId)
     }
+    if (received.size !== expected.size) throw new Error('Неполный ответ crm.requisite.list по найденным реквизитам')
   }
   return [...companies]
 }

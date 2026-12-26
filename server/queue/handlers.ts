@@ -373,7 +373,8 @@ export async function handleFetchJob(
   // получил бы вашу выписку себе в CRM), а боевая Альфа полученный счёт среди своих не называла,
   // так что раздача не включалась ни разу.
   const chained = await deps.enqueueCrmSync({
-    memberId: job.memberId, providerId: job.providerId, source: 'fetch', batchId, items
+    memberId: job.memberId, providerId: job.providerId, source: 'fetch', batchId, items,
+    ...(job.providerId === 'prior-by' ? { priorTaxIdValidated: true } as const : {})
   })
   return { fetched: items.length, chained }
 }
@@ -451,8 +452,11 @@ export async function handleCrmSyncJob(
     if (seen.has(key)) return false
     seen.add(key)
     return true
-  })
+  }).map(item => job.providerId === 'prior-by' && job.priorTaxIdValidated !== true
+    ? { ...item, counterparty: { ...item.counterparty, unp: '' } }
+    : item)
 
+  // В старых Prior-задачах УНП мог быть личным ID; счёт и дедуп сохраняются.
   // Resolve the portal settings ONCE per job (not per op) — else every operation would
   // do a fresh app.option REST read. One read feeds both chat (target + rules) and
   // recognition (matrices). null ⇒ unavailable/not installed ⇒ chat + recognition off.

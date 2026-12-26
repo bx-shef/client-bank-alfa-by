@@ -136,6 +136,8 @@ export interface CrmSyncJob {
   providerId: BankProviderId
   /** Where the batch came from — for logging/metrics. */
   source: 'fetch' | 'parse'
+  /** Новый нормализатор Prior отделяет налоговые идентификаторы от личных. */
+  priorTaxIdValidated?: true
   /** Stable id of the producing batch (fetch window or file hash). */
   batchId: string
   /** Normalized operations to analyse and write into CRM (see limitation above). */

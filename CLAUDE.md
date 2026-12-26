@@ -2841,8 +2841,8 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
     `/api/ready` и `/queues`. Env — только на cron-инстансе (иначе N копий от реплик воркера);
     порядок работы — [`OPERATIONS.md`](docs/OPERATIONS.md) «Оповещения оператору».
   - `server/utils/companyLookup.ts` — **чистое ядро поиска компании CRM по счёту** (DI над `RestCall`,
-    тесты): `crm.requisite.bankdetail.list` по `RQ_ACC_NUM`→фолбэк `RQ_IIK` (ИИК Беларуси) → id реквизитов →
-    `crm.requisite.list` (`ENTITY_TYPE_ID=4`) → id компании (шаги 1-2 вынесены в `resolveCompanyIdsByAccount`).
+    тесты): `crm.requisite.bankdetail.list` по `RQ_ACC_NUM` и `RQ_IIK` (для своей компании — последовательно) → id реквизитов →
+    `crm.requisite.list` (`@ID`, проверка типа владельца) → id компании (шаги 1-2 вынесены в `resolveCompanyIdsByAccount`).
     `findCounterpartyCompany` — уникальная компания контрагента по счёту (оба поля), при отсутствии
     совпадений — по точному УНП в `RQ_INN`. При нескольких компаниях результат неопределён (#863, #869). `findMyCompanyByAccount`
     — **моя компания по нашему счёту** (§2 Этап C): те же шаги + фильтр `crm.item.list` `isMyCompany='Y'`
