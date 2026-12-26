@@ -318,6 +318,12 @@ describe('handleEventJob', () => {
 
 describe('handleFetchJob / handleParseJob → crm-sync', () => {
   const fetchJob: FetchJob = { memberId: 'M', providerId: 'alfa-by', account: 'ACC', dateFrom: '2026-07-01', dateTo: '2026-07-31' }
+  it('новый опрос Приорбанка ставит признак безопасной нормализации УНП', async () => {
+    const { deps, calls } = fakeDeps([item('d1')])
+    await handleFetchJob({ ...fetchJob, providerId: 'prior-by' }, deps)
+    expect((calls.crm[0] as CrmSyncJob).priorTaxIdValidated).toBe(2)
+  })
+
   it('chains a non-empty batch onto crm-sync with a window+CONTENT batchId', async () => {
     const { deps, calls } = fakeDeps([item('d1'), item('d2')])
     const r = await handleFetchJob(fetchJob, deps)
@@ -389,6 +395,7 @@ describe('handleFetchJob / handleParseJob → crm-sync', () => {
     )
     const chained = calls.crm[0] as CrmSyncJob
     expect(chained.providerId).toBe('manual')
+    expect(chained.manualTaxIdValidated).toBe(true)
     expect(chained.source).toBe('parse')
 
     const r = await handleCrmSyncJob(chained, deps)
@@ -1166,14 +1173,26 @@ describe('handleCrmSyncJob', () => {
     expect(calls.allocApply).toEqual([])
   })
 
+  it('старый ручной пакет не использует извлечённые цифры как УНП; новый парсер разрешает поиск', async () => {
+    const { deps, calls } = fakeDeps({ myCompany: 'MY', errorChat: { dialogId: 'err' }, autoDistribute: false })
+    const base = { ...item('manual-old'), counterparty: { name: 'Тест', account: '', unp: '190123456' } }
+    deps.findCompany = async payment => payment.counterparty.unp === '190123456' ? 'CO' : null
+    await handleCrmSyncJob({ ...job([base]), providerId: 'manual', source: 'parse' }, deps)
+    expect(calls.activity[0]).toEqual(expect.arrayContaining(['manual-old', 'MY']))
+    await handleCrmSyncJob({ ...job([{ ...base, docId: 'manual-new' }]), providerId: 'manual', source: 'parse', manualTaxIdValidated: true }, deps)
+    expect(calls.activity[1]).toEqual(expect.arrayContaining(['manual-new', 'CO']))
+  })
+
   it('старый Prior-пакет не использует личный ID как УНП; новый пакет использует налоговый номер', async () => {
     const { deps, calls } = fakeDeps({ myCompany: 'MY', errorChat: { dialogId: 'err' }, autoDistribute: false })
     const base = { ...item('prior-old'), counterparty: { name: 'Тест', account: '', unp: '190123456' } }
     deps.findCompany = async payment => payment.counterparty.unp === '190123456' ? 'CO' : null
     await handleCrmSyncJob({ ...job([base]), providerId: 'prior-by' }, deps)
     expect(calls.activity[0]).toEqual(expect.arrayContaining(['prior-old', 'MY']))
-    await handleCrmSyncJob({ ...job([{ ...base, docId: 'prior-new' }]), providerId: 'prior-by', priorTaxIdValidated: true }, deps)
-    expect(calls.activity[1]).toEqual(expect.arrayContaining(['prior-new', 'CO']))
+    await handleCrmSyncJob({ ...job([{ ...base, docId: 'prior-v1' }]), providerId: 'prior-by', priorTaxIdValidated: true }, deps)
+    expect(calls.activity[1]).toEqual(expect.arrayContaining(['prior-v1', 'MY']))
+    await handleCrmSyncJob({ ...job([{ ...base, docId: 'prior-new' }]), providerId: 'prior-by', priorTaxIdValidated: 2 }, deps)
+    expect(calls.activity[2]).toEqual(expect.arrayContaining(['prior-new', 'CO']))
   })
 
   it('recognizes an identifier and reports its routed intent (log-only)', async () => {

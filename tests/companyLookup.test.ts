@@ -321,6 +321,26 @@ describe('поиск контрагента по счёту и УНП (#869)', (
     expect(await findCounterpartyCompany('ACC', unp, call)).toBeNull()
   })
 
+  it('не забывает total на поздней странице и проверяет полноту выборки УНП', async () => {
+    const { call } = fakeCall({
+      'crm.requisite.list': params => params.start === 2
+        ? { result: [row('13', '43')] }
+        : params.start === 1
+          ? { result: [row('12', '42')], total: 0 }
+          : { result: [row('11', '42')], total: 3, next: 1 }
+    })
+    expect(await findCounterpartyCompany('', unp, call)).toBeNull()
+  })
+
+  it('отклоняет потерянную страницу или противоречивый total', async () => {
+    for (const finalPage of [{ result: [] }, { result: [row('12', '42')], total: 2 }]) {
+      const { call } = fakeCall({
+        'crm.requisite.list': params => params.start ? finalPage : { result: [row('11', '42')], total: 3, next: 1 }
+      })
+      await expect(findCounterpartyCompany('', unp, call)).rejects.toThrow('Некорректная пагинация')
+    }
+  })
+
   it('не сканирует весь список для неподдерживаемого поля банковского реквизита', async () => {
     const { call, calls } = fakeCall({
       'crm.requisite.bankdetail.list': params => (params.filter as Record<string, unknown>)['=RQ_IIK']

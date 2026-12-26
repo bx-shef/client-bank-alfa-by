@@ -1,6 +1,6 @@
 # Dependabot — как работать
 
-> Last reviewed: 2026-12-19
+> Last reviewed: 2026-12-26
 
 Как у нас устроены автообновления зависимостей и что с ними делать день в день.
 Извлечено из базы знаний `ai-agent` (`docs/08_git-ci-di/03_repo_protection_ci.md`,
@@ -25,6 +25,20 @@ Dependabot включается в **двух местах**, и обе нужн
 > **Renovate мы не используем** — версии ведёт Dependabot. (Если бы использовали
 > Renovate, version updates Dependabot отключали бы, чтобы два бота не плодили
 > дублирующие PR; alerts + security updates оставляли бы включёнными.)
+
+## Аудит зависимостей 26 декабря 2026 года
+
+До обновления `pnpm audit --prod` показал 32 advisory (1 critical, 24 high,
+5 moderate, 2 low). Обновлены транзитивные `axios`, `cross-spawn`, `tar`,
+`minimatch`, `node-forge`, `terser` `glob` и `brace-expansion` через точечные overrides;
+устаревшее исключение GHSA-mh99-v99m-4gvg снято. После установки обновлённого
+lockfile `pnpm audit --prod` и `pnpm audit` показали 0 предупреждений.
+Это результат проверки npm-зависимостей по lockfile, а не сканирование
+всего образа или сервера. Отдельное разрешение дерева OTel preload из `otel-preload-package.json` в одноразовой папке и `npm audit --omit=dev` также дали 0 предупреждений.
+
+Dependabot Alerts отключены по ответу GitHub API, у текущей учётной записи
+нет административных прав. Включение выполняет владелец репозитория.
+В CI добавлена проверка `pnpm audit --audit-level high` по всему lockfile.
 
 ## Наш `dependabot.yml` — что он делает
 

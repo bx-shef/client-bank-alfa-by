@@ -136,8 +136,10 @@ export interface CrmSyncJob {
   providerId: BankProviderId
   /** Where the batch came from — for logging/metrics. */
   source: 'fetch' | 'parse'
-  /** Новый нормализатор Prior отделяет налоговые идентификаторы от личных. */
-  priorTaxIdValidated?: true
+  /** Версия 2 исключает конфликтующие налоговые ID; true — прежний, недостаточный признак. */
+  priorTaxIdValidated?: true | 2
+  /** Новый парсер ручной выписки сохраняет налоговый номер без извлечения произвольных цифр. */
+  manualTaxIdValidated?: true
   /** Stable id of the producing batch (fetch window or file hash). */
   batchId: string
   /** Normalized operations to analyse and write into CRM (see limitation above). */
@@ -221,6 +223,10 @@ export interface TriggerFireJob {
 export interface RegistryWriteJob {
   memberId: string
   providerId: BankProviderId
+  /** Версия 2: налоговый номер обработан с учётом конфликтов в crm-sync. */
+  priorTaxIdValidated?: true | 2
+  /** Новый парсер ручной выписки сохраняет налоговый номер без извлечения произвольных цифр. */
+  manualTaxIdValidated?: true
   /** The statement operation — the source of all eight registry columns. */
   item: StatementItem
   /** CRM id of the payer company, when it was identified. */

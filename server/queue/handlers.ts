@@ -374,7 +374,7 @@ export async function handleFetchJob(
   // так что раздача не включалась ни разу.
   const chained = await deps.enqueueCrmSync({
     memberId: job.memberId, providerId: job.providerId, source: 'fetch', batchId, items,
-    ...(job.providerId === 'prior-by' ? { priorTaxIdValidated: true } as const : {})
+    ...(job.providerId === 'prior-by' ? { priorTaxIdValidated: 2 } as const : {})
   })
   return { fetched: items.length, chained }
 }
@@ -388,7 +388,8 @@ export async function handleParseJob(job: ParseJob, deps: HandlerDeps): Promise<
         providerId: job.providerId,
         source: 'parse',
         batchId: job.fileHash,
-        items
+        items,
+        manualTaxIdValidated: true
       })
     : false
   return { parsed: items.length, chained }
@@ -452,7 +453,8 @@ export async function handleCrmSyncJob(
     if (seen.has(key)) return false
     seen.add(key)
     return true
-  }).map(item => job.providerId === 'prior-by' && job.priorTaxIdValidated !== true
+  }).map(item => (job.providerId === 'prior-by' && job.priorTaxIdValidated !== 2)
+    || ((job.source === 'parse' || job.providerId === 'manual') && job.manualTaxIdValidated !== true)
     ? { ...item, counterparty: { ...item.counterparty, unp: '' } }
     : item)
 
