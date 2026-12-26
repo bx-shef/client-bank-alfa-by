@@ -30,7 +30,7 @@ Dependabot включается в **двух местах**, и обе нужн
 
 До обновления `pnpm audit --prod` показал 32 advisory (1 critical, 24 high,
 5 moderate, 2 low). Обновлены транзитивные `axios`, `cross-spawn`, `tar`,
-`minimatch`, `node-forge`, `terser` `glob` и `brace-expansion` через точечные overrides;
+`minimatch`, `node-forge`, `terser`, `glob` и `brace-expansion` через точечные overrides;
 устаревшее исключение GHSA-mh99-v99m-4gvg снято. После установки обновлённого
 lockfile `pnpm audit --prod` и `pnpm audit` показали 0 предупреждений.
 Это результат проверки npm-зависимостей по lockfile, а не сканирование
