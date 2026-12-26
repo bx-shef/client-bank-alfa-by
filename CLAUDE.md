@@ -2843,7 +2843,8 @@ pnpm generate     # сборка статики (nuxt generate, SSG) — то ж
   - `server/utils/companyLookup.ts` — **чистое ядро поиска компании CRM по счёту** (DI над `RestCall`,
     тесты): `crm.requisite.bankdetail.list` по `RQ_ACC_NUM`→фолбэк `RQ_IIK` (ИИК Беларуси) → id реквизитов →
     `crm.requisite.list` (`ENTITY_TYPE_ID=4`) → id компании (шаги 1-2 вынесены в `resolveCompanyIdsByAccount`).
-    `findCompanyByAccount` — компания контрагента (первая; `RQ_ACC_NUM` не уникален). `findMyCompanyByAccount`
+    `findCounterpartyCompany` — уникальная компания контрагента по счёту (оба поля), при отсутствии
+    совпадений — по точному УНП в `RQ_INN`. При нескольких компаниях результат неопределён (#863, #869). `findMyCompanyByAccount`
     — **моя компания по нашему счёту** (§2 Этап C): те же шаги + фильтр `crm.item.list` `isMyCompany='Y'`
     (подтверждён вживую). **Оба проведены в `crm-sync`** (#91): `findCompany` — клиент; `findMyCompany` —
     UNMATCHED-фолбэк. Клиент `null` → пишем в мою компанию (с причиной) + чат ошибок; и моя `null` → не

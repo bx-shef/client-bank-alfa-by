@@ -61,7 +61,7 @@ import { resolveOpLogMode, runSummaryLine } from '../../app/utils/opLogPolicy'
 import { useServerLogger } from '../utils/serverLogger'
 import { buildOpLogLine } from '../utils/opLogLine'
 import { logSafe } from '../utils/logSafe'
-import { findCompanyByAccount, findMyCompanyByAccount, readCompanyResponsible } from '../utils/companyLookup'
+import { findCounterpartyCompany, findMyCompanyByAccount, readCompanyResponsible } from '../utils/companyLookup'
 import { writeTodoActivityViaRest } from '../utils/todoActivityWrite'
 import { writePaymentRegistryViaRest, backfillPaymentRegistryViaRest } from '../utils/paymentRegistryWrite'
 import { bindActivityViaRest } from '../utils/activityBindingsWrite'
@@ -236,7 +236,7 @@ export function liveHandlerDeps(): HandlerDeps {
       }
       const call = await resolvePortalCall(memberId)
       if (!call) return null
-      return findCompanyByAccount(item.counterparty.account, call)
+      return findCounterpartyCompany(item.counterparty.account, item.counterparty.unp, call)
     },
     // Look up MY company by OUR account (item.account) — the UNMATCHED-client fallback owner (#91).
     // Demo gated; no portal token → null. Uses the SAME memoised per-portal RestCall as findCompany.

@@ -14,7 +14,7 @@ export interface StatementParty {
   name: string
   /** Tax id (УНП / corrUnp). */
   unp: string
-  /** Settlement account (р/счёт, corrNumber) — the CRM company lookup key. */
+  /** Settlement account (р/счёт, corrNumber) — the primary CRM company lookup key. */
   account: string
   bank?: string
   bic?: string

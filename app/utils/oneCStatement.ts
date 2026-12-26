@@ -15,6 +15,7 @@
 //    number", so the dedup id is `Номер|Дата`.
 
 import type { OneCExchange, OneCRecord } from '~/types/oneCExchange'
+import { normalizeStatementTaxId } from '~/utils/statement'
 import type { NormalizeContext, OperationDirection, StatementItem, StatementNormalizer, StatementParty } from '~/types/statement'
 import { clientBankDateToIso, isBelarusianAccount } from '~/utils/clientBankStatement'
 
@@ -23,8 +24,6 @@ function money(value: string | undefined): number {
   const n = Number.parseFloat((value ?? '').replace(/\s/g, ''))
   return Number.isFinite(n) ? Math.abs(n) : 0
 }
-
-const digitsOnly = (s: string | undefined): string => (s ?? '').replace(/\D/g, '')
 
 /** Currency inferred from an account number: the 3-digit code embedded in a
  * Russian 20-digit account (positions 6–8), else a Belarusian account → `BYN`,
@@ -77,7 +76,7 @@ export function normalizeOneCDocument(doc: OneCRecord, account: string, currency
   const cp = direction === 'debit' ? 'Получатель' : 'Плательщик'
   const counterparty: StatementParty = {
     name: pick(doc, `${cp}1`, cp),
-    unp: digitsOnly(pick(doc, `${cp}ИНН`)),
+    unp: normalizeStatementTaxId(pick(doc, `${cp}ИНН`)),
     account: pick(doc, `${cp}Счет`, `${cp}РасчСчет`),
     ...(pick(doc, `${cp}Банк1`, `${cp}Банк`) ? { bank: pick(doc, `${cp}Банк1`, `${cp}Банк`) } : {}),
     ...(pick(doc, `${cp}БИК`) ? { bic: pick(doc, `${cp}БИК`) } : {})

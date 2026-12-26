@@ -215,3 +215,11 @@ export function amountVerdict(item: StatementItem): AmountVerdict {
   if (amount < 0) return 'unreadable'
   return amount === 0 ? 'non-payment' : 'ok'
 }
+
+/** Убираем только известный префикс налогового номера.
+ *  Произвольный текст сохраняем: нельзя превращать испорченный идентификатор в УНП для поиска. */
+export function normalizeStatementTaxId(raw: string | undefined): string {
+  const value = (raw ?? '').trim()
+  const stripped = value.replace(/^(?:УНП|ИНН|UNP|INN)\s*[:=]?\s*/i, '')
+  return /^\d+$/.test(stripped) ? stripped : value
+}

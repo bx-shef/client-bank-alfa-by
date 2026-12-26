@@ -10,6 +10,7 @@
 // normalizer is the provider's `StatementNormalizer` (raw = the parsed struct).
 
 import type { ClientBankParsed, ClientBankRow } from '~/types/clientBankText'
+import { normalizeStatementTaxId } from '~/utils/statement'
 import type { NormalizeContext, OperationDirection, StatementItem, StatementNormalizer, StatementParty } from '~/types/statement'
 
 /** A `dd.mm.yyyy` or `dd.mm.yyyy hh:mm:ss` client-bank date → ISO 8601, or `''`
@@ -42,7 +43,6 @@ function money(value: string): number {
 }
 
 const ALPHA3 = /^[A-Z]{3}$/
-const digitsOnly = (s: string): string => s.replace(/\D/g, '')
 
 /**
  * Whether a Belarusian own-account (so its statement defaults to `BYN` when no
@@ -240,7 +240,7 @@ export function normalizeClientBankRow(
   const bic = BIC_RE.test(bicCandidate) ? bicCandidate : ''
   const counterparty: StatementParty = {
     name: (row.KorName ?? '').trim(),
-    unp: digitsOnly(row.KorUNP ?? row.UNNRec ?? ''),
+    unp: normalizeStatementTaxId(row.KorUNP ?? row.UNNRec ?? ''),
     account: (row.Acc ?? '').trim(),
     ...(bic ? { bic } : {})
   }

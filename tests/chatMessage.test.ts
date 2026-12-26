@@ -25,6 +25,14 @@ describe('buildChatHeadline', () => {
 })
 
 describe('buildChatMessage', () => {
+  it('явно сообщает об отсутствии УНП и нейтрализует внешнюю BB-разметку', () => {
+    expect(buildChatMessage(makeItem({ counterparty: { name: 'X', account: 'BY24X', unp: ' ' } })))
+      .toContain('УНП: не указан')
+    const msg = buildChatMessage(makeItem({ counterparty: { name: 'X', account: 'BY24X', unp: '[user=1]x[/user]' } }))
+    expect(msg).not.toContain('[user=1]')
+    expect(msg).toContain('УНП: ［user=1］x［/user］')
+  })
+
   it('ссылается на компанию текущего портала и отклоняет некорректный адрес', () => {
     expect(buildChatMessage(makeItem(), { id: '42', domain: 'crm.example.by' }))
       .toContain('[URL=https://crm.example.by/crm/company/details/42/]Открыть компанию[/URL]')
@@ -40,6 +48,7 @@ describe('buildChatMessage', () => {
     expect(msg).toContain('Назначение: Оплата по счёту №541')
     expect(msg).toContain('Документ №541 от 26.06.2026')
     expect(msg).toContain('Счёт: BY24X')
+    expect(msg).toContain('УНП: 191234567')
   })
 
   it('uses the plain document form when there is no docNum', () => {

@@ -24,6 +24,11 @@ export function buildChatHeadline(item: StatementItem): string {
   return neutralizeBb(buildActivityTitle(item))
 }
 
+/** УНП из выписки для сообщения; внешняя разметка нейтрализуется. */
+export function formatCounterpartyUnp(unp: string | undefined): string {
+  return neutralizeBb((unp ?? '').trim().replace(/\s+/g, ' ')) || 'не указан'
+}
+
 /**
  * The full chat message for an operation. Plain lines with a bold first line:
  *
@@ -48,6 +53,7 @@ export function buildChatMessage(item: StatementItem, company?: { id: string, do
   // Counterparty settlement account, for reconciliation:
   const account = item.counterparty.account.trim()
   if (account) lines.push(`Счёт: ${neutralizeBb(account)}`)
+  lines.push(`УНП: ${formatCounterpartyUnp(item.counterparty.unp)}`)
 
   // Адрес и идентификатор проверяем до добавления собственной BB-разметки.
   if (company && /^[1-9]\d*$/.test(company.id) && /^[a-z0-9.-]+(?::\d+)?$/i.test(company.domain)) {

@@ -8,13 +8,15 @@ import {
 } from '../server/queue/cron'
 import { provisionalAccountKey } from '../app/utils/bankAccountKey'
 import { dedupKey } from '../app/utils/statement'
+import { buildChatMessage } from '../app/utils/chatMessage'
+import { buildUnmatchedMessage } from '../app/utils/unmatchedNotice'
 import { runSummaryLine } from '../app/utils/opLogPolicy'
 import type { CrmSyncJob, FetchJob } from '../server/queue/topology'
 import type { ActivitySettings, ChatSettings, ChatTarget, PortalSettings, RecognitionSettings } from '../app/utils/settings'
 import { defaultActivitySettings } from '../app/utils/settings'
 import type { RecognitionIntent } from '../app/utils/recognitionIntent'
 import { resolveIntentsForOp, type IntentResolution } from '../server/utils/intentResolver'
-import { findCompanyByAccount, findMyCompanyByAccount, type RestCall } from '../server/utils/companyLookup'
+import { findCompanyByAccount, findCounterpartyCompany, findMyCompanyByAccount, type RestCall } from '../server/utils/companyLookup'
 import { findInvoicesByNumber } from '../server/utils/invoiceLookup'
 import { metricsFromSummary } from '../server/utils/metricsStore'
 
@@ -778,9 +780,9 @@ describe('handleCrmSyncJob', () => {
     expect(calls.unmatchedNotify).toHaveLength(5)
     expect(calls.unmatchedSummary).toHaveLength(1)
     const [summary, dialogId, memberId, account] = calls.unmatchedSummary[0] as [
-      { hidden: number, hiddenUnrecorded: number, accounts: string[] }, string, string, string
+      { hidden: number, hiddenUnrecorded: number, counterparties: { account: string, unp: string }[] }, string, string, string
     ]
-    expect(summary).toEqual({ hidden: 3, hiddenUnrecorded: 0, accounts: ['BY6', 'BY7', 'BY8'] })
+    expect(summary).toEqual({ hidden: 3, hiddenUnrecorded: 0, counterparties: ['BY6', 'BY7', 'BY8'].map(account => ({ account, unp: '1' })) })
     expect([dialogId, memberId, account]).toEqual(['err', 'M', 'A'])
   })
 
@@ -870,15 +872,15 @@ describe('handleCrmSyncJob', () => {
     expect(calls.unmatchedClaim).toEqual([])
   })
 
-  it('у скрытой операции пустой счёт контрагента → в список он не попадает', async () => {
+  it('у скрытой операции пустой счёт контрагента → УНП остаётся в списке', async () => {
     const { deps, calls } = fakeDeps({ company: null, myCompany: null, errorChat: { dialogId: 'err' } })
     const ops = unmatchedOps(8).map((it, i) => (
       i >= 5 && i !== 6 ? { ...it, counterparty: { ...it.counterparty, account: '  ' } } : it
     ))
     await handleCrmSyncJob(job(ops), deps)
-    const [summary] = calls.unmatchedSummary[0] as [{ hidden: number, accounts: string[] }]
+    const [summary] = calls.unmatchedSummary[0] as [{ hidden: number, counterparties: { account: string, unp: string }[] }]
     // Скрыты три (d6..d8), но счёт есть только у d7 — пустые в список не идут, а СЧИТАЮТСЯ.
-    expect(summary).toMatchObject({ hidden: 3, accounts: ['BY7'] })
+    expect(summary).toMatchObject({ hidden: 3, counterparties: [{ account: '', unp: '1' }, { account: 'BY7', unp: '1' }] })
   })
 
   it('часть скрытых записана в «мою компанию», часть нет → в итоге оба числа', async () => {
@@ -1035,9 +1037,9 @@ describe('handleCrmSyncJob', () => {
           ].filter(row => row.RQ_ACC_NUM === filter.RQ_ACC_NUM) }
         case 'crm.requisite.list':
           return { result: [
-            { ID: '11', ENTITY_ID: '42' },
-            { ID: '12', ENTITY_ID: '43' }
-          ].filter(row => Array.isArray(filter.ID) && filter.ID.includes(row.ID)) }
+            { ID: '11', ENTITY_TYPE_ID: '4', ENTITY_ID: '42' },
+            { ID: '12', ENTITY_TYPE_ID: '4', ENTITY_ID: '43' }
+          ].filter(row => Array.isArray(filter['@ID']) && filter['@ID'].includes(row.ID)) }
         case 'crm.item.list':
           if (params.entityTypeId === 4) {
             expect(filter).toMatchObject({ id: ['43'], isMyCompany: 'Y' })
@@ -1101,6 +1103,67 @@ describe('handleCrmSyncJob', () => {
       processed: 4, created: calls.activity.length, notified: calls.chatTo.length,
       recognized: 2, resolved: 1, unmatched: 2, unresolved: 1, allocated: 0, distributed: 0
     })
+  })
+
+  it('#863/#869: счёт приоритетен, УНП — резерв, неоднозначность остаётся проблемой, повтор не создаёт дубли', async () => {
+    const pay = (docId: string, account: string, unp: string) => ({
+      ...item(docId), counterparty: { name: 'Тест', account, unp }
+    })
+    const payments = [
+      pay('account', 'ACC', '190123456'),
+      pay('unp', 'MISSING', '190123456'),
+      pay('ambiguous', 'DUP', '190123456'),
+      pay('no-unp', 'MISSING', '')
+    ]
+    const call: RestCall = async (method, params) => {
+      const filter = params.filter as Record<string, unknown>
+      if (method === 'crm.requisite.bankdetail.list') {
+        const rows = [
+          { ENTITY_ID: '11', RQ_ACC_NUM: 'ACC' },
+          { ENTITY_ID: '11', RQ_ACC_NUM: 'DUP' },
+          { ENTITY_ID: '12', RQ_ACC_NUM: 'DUP' }
+        ]
+        return { result: rows.filter(row => row.RQ_ACC_NUM === filter.RQ_ACC_NUM) }
+      }
+      if (method === 'crm.requisite.list') {
+        const rows = [
+          { ID: '11', ENTITY_TYPE_ID: '4', ENTITY_ID: '42', RQ_INN: '190000001' },
+          { ID: '12', ENTITY_TYPE_ID: '4', ENTITY_ID: '43', RQ_INN: '190123456' }
+        ]
+        return { result: Array.isArray(filter['@ID'])
+          ? rows.filter(row => (filter['@ID'] as string[]).includes(row.ID))
+          : rows.filter(row => row.RQ_INN === filter['=RQ_INN']) }
+      }
+      throw new Error(`Неожиданный метод: ${method}`)
+    }
+    const { deps, calls } = fakeDeps({ myCompany: 'MY', errorChat: { dialogId: 'err' }, autoDistribute: false })
+    deps.findCompany = payment => findCounterpartyCompany(payment.counterparty.account, payment.counterparty.unp, call)
+    const texts: string[] = []
+    const errors: string[] = []
+    const notifyChat = deps.notifyChat
+    deps.notifyChat = async (...args) => {
+      texts.push(buildChatMessage(args[0]))
+      await notifyChat(...args)
+    }
+    const notifyUnmatched = deps.notifyUnmatched
+    deps.notifyUnmatched = async (...args) => {
+      errors.push(buildUnmatchedMessage(args[0], args[2]))
+      await notifyUnmatched(...args)
+    }
+    const first = await handleCrmSyncJob(job(payments), deps)
+    expect(first).toMatchObject({ created: 4, unmatched: 2, notified: 2 })
+    expect(calls.activity.map(row => row.slice(0, 2))).toEqual([
+      ['account', '42'], ['unp', '43'], ['ambiguous', 'MY'], ['no-unp', 'MY']
+    ])
+    expect(texts).toHaveLength(2)
+    expect(texts.every(text => text.includes('УНП: 190123456'))).toBe(true)
+    expect(errors[0]).toContain('УНП: 190123456')
+    expect(errors[1]).toContain('УНП: не указан')
+    await handleCrmSyncJob(job(payments), deps)
+    expect(calls.activity).toHaveLength(4)
+    expect(texts).toHaveLength(2)
+    expect(errors).toHaveLength(2)
+    expect(calls.allocApply).toEqual([])
   })
 
   it('recognizes an identifier and reports its routed intent (log-only)', async () => {

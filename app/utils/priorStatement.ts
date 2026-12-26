@@ -7,6 +7,7 @@
 // The counterparty is the OTHER side of the operation: the payer (`debtor`) on an
 // incoming credit (приход), the payee (`creditor`) on an outgoing debit (расход).
 
+import { normalizeStatementTaxId } from '~/utils/statement'
 import type { NormalizeContext, OperationDirection, StatementItem, StatementNormalizer, StatementParty } from '~/types/statement'
 
 /** A party (debtor/creditor) as Priorbank returns it. */
@@ -49,16 +50,15 @@ export interface PriorTransaction {
 export type PriorAccountContext = NormalizeContext
 
 /** Пull the УНП/tax id out of a party's org/private identification. Priorbank
- * prefixes it (`INN191167894`); we keep the digits (BY УНП is 9 digits — length
+ * prefixes it (`INN191167894`); a known tax-number prefix is removed (BY УНП is 9 digits — length
  * is not validated here, a foreign counterparty may differ). Falls back to the
- * raw string if there are no digits. Reads `organisationIdentification` first,
+ * raw string if the format is unrecognized. Reads `organisationIdentification` first,
  * then `privateIdentification` (physical-person counterparty). */
 function extractUnp(party?: PriorTxParty): string {
   const raw = party?.organisationIdentification?.[0]?.identification
     ?? party?.privateIdentification?.[0]?.identification
     ?? ''
-  const digits = raw.replace(/\D/g, '')
-  return digits || raw
+  return normalizeStatementTaxId(raw)
 }
 
 /**
